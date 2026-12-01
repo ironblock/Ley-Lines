@@ -136,13 +136,32 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 | command | what it does |
 |---|---|
 | `ley show` | Lists every name in the ledger. |
-| `ley show <name>` | Prints the rows with that name. If no row has exactly that name, prints each row whose name contains it; when those rows carry more than one name, each name's rows come under a line that gives it. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
+| `ley show <name>` | Prints the rows with that name. If no row has exactly that name, prints each row whose name contains it; when those rows carry more than one name, each name's rows come under `Rows named "<name>":`, in the order the names first appear. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
 | `ley since` | Walks back through git history and records the earliest commit at which each row held. |
 | `ley shapes` | Lists the commands `ley check` will run. |
 | `ley rules` | Prints the rules a ledger follows. |
 
 `ley --help` describes the file. So a reader who has only the program can still learn the format.
+
+When no row has exactly the name asked for, `ley show` prints each row whose name contains it. A row with only a command never says its name, so when the rows carry more than one name, `ley` puts each name's rows under a sentence that names it:
+
+```console
+$ cd examples/pipeline
+$ ley show quil
+Rows named "Quillon":
+Quillon is the codename for the nightly billing run.
+  Said by maintainer on 2026-11-10.
+
+If you run
+    rg -n -F Quillon docs/glossary.md
+it will show you the glossary line that defines Quillon: 1 result.
+
+Rows named "QUILLON-409":
+If you run
+    rg -n -F QUILLON-409 services
+it will show you the line that raises error QUILLON-409: 1 result.
+```
 
 `ley check` leaves each row with a command in one of five states:
 
