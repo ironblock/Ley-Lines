@@ -164,6 +164,8 @@ said = [{ by = "Claude Opus 5.5", on = 2026-12-01 }]
 name = "refusal"
 run = "rg -n -F 'pub const REFUSALS' src"
 shows = "the line where the list of refusals starts"
+since = 2026-12-01
+sha = "2ed6e1ef5349"
 
 [[row]]
 name = "rule"
@@ -214,8 +216,8 @@ name = "no stored output"
 run = "rg -l -F '# refused: stored-output' fixtures/invalid"
 shows = "the broken ledgers that show what this rule refuses"
 count = 2
-since = 2026-11-10
-sha = "e51337a717b4"
+since = 2026-12-01
+sha = "2ed6e1ef5349"
 
 [[row]]
 name = "a command or a source"
@@ -227,8 +229,8 @@ name = "a command or a source"
 run = "rg -l -F '# refused: source' fixtures/invalid"
 shows = "the broken ledgers that show what this rule refuses"
 count = 5
-since = 2026-11-11
-sha = "e69c5978b7eb"
+since = 2026-12-01
+sha = "2ed6e1ef5349"
 
 [[row]]
 name = "no grades"
@@ -253,8 +255,8 @@ name = "one field per line"
 run = "rg -l -F '# refused: layout' fixtures/invalid"
 shows = "the broken ledgers that show what this rule refuses"
 count = 2
-since = 2026-11-11
-sha = "0077862d8869"
+since = 2026-12-01
+sha = "2ed6e1ef5349"
 
 [[row]]
 name = "the same for every reader"
