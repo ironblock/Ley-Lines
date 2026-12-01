@@ -1,4 +1,4 @@
-# breaks: count
+# refused: count
 # `count` is how many results a command shows. There is no command.
 [[row]]
 name = "Quillon"

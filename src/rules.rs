@@ -34,7 +34,8 @@ pub fn describe() -> String {
         out.push_str(&wrap("   ", "   ", sentence.split_whitespace()));
         out.push('\n');
     }
-    out.push_str("`ley check` enforces the rules a program can check.\n");
+    out.push_str("`ley` refuses a ledger that breaks some of them.\n");
+    out.push_str("`ley check` reports a row that breaks others.\n");
     out
 }
 

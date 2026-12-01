@@ -1,6 +1,6 @@
 //! Ley Lines: a ledger of facts about one place, each with a command that shows it.
 //!
-//! - [`ledger`]: the file format and the rules a row must follow.
+//! - [`ledger`]: the file format, and the reasons `ley` refuses a ledger.
 //! - [`command`]: split a row's command into words, with no shell.
 //! - [`shape`]: the commands `ley check` is willing to run.
 //! - [`run`]: run one, and count what it shows.

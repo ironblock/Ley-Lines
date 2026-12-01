@@ -1,4 +1,4 @@
-# breaks: shows
+# refused: shows
 # `shows` states a conclusion. It must name what the command looks for. `count = 0` already says the command finds none.
 [[row]]
 name = "legacy"

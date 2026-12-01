@@ -1,4 +1,4 @@
-# breaks: name
+# refused: name
 # A row with no name cannot be looked up.
 [[row]]
 is = "the codename for the nightly billing run"

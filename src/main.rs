@@ -97,7 +97,7 @@ enum Cmd {
     /// Commands run in the ledger's directory, with no shell. `ley check` exits
     /// with 0 when every command that ran holds. It exits with 1 when a row
     /// differs, restates or could not run, so a path that is not there gives 1.
-    /// It exits with 1 too when the ledger breaks a rule, and then runs
+    /// It exits with 1 too when `ley` refuses the ledger, and then runs
     /// nothing. It exits with 2 when it finds no ledger, or cannot read it.
     Check {
         /// Also fail when a row is not checked

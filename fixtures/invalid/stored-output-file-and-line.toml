@@ -1,4 +1,4 @@
-# breaks: stored-output
+# refused: stored-output
 # The row records where the match was. That goes out of date the moment a line is added above it. The command finds it every time.
 [[row]]
 name = "Stage"

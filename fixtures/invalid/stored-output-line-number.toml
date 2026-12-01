@@ -1,4 +1,4 @@
-# breaks: stored-output
+# refused: stored-output
 # A line number is stored output too.
 [[row]]
 name = "Stage"

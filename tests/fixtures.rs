@@ -1,11 +1,11 @@
-//! Every rule has fixtures: ledgers that follow it, and ledgers that break it.
-//! Each broken ledger says, in its first lines, which rule it breaks and why.
+//! Every refusal has fixtures: ledgers that `ley` reads, and ledgers that it refuses.
+//! Each refused ledger says, in its first lines, which refusal it earns and why.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ley_lines::ledger::{self, RULES};
+use ley_lines::ledger::{self, REFUSALS};
 use ley_lines::{command, shape};
 
 fn files(dir: &str) -> Vec<PathBuf> {
@@ -21,7 +21,7 @@ fn files(dir: &str) -> Vec<PathBuf> {
 }
 
 #[test]
-fn valid_ledgers_break_no_rule() {
+fn valid_ledgers_earn_no_refusal() {
     for file in files("fixtures/valid") {
         let text = fs::read_to_string(&file).unwrap();
         if let Err(problems) = ledger::parse(&text) {
@@ -30,12 +30,12 @@ fn valid_ledgers_break_no_rule() {
     }
 }
 
-/// The rule an invalid fixture names in its first line: `# breaks: <rule>`.
-fn rule_named(file: &Path, text: &str) -> String {
+/// The refusal an invalid fixture names in its first line: `# refused: <refusal>`.
+fn refusal_named(file: &Path, text: &str) -> String {
     let first = text.lines().next().unwrap_or("");
-    let rule = first.strip_prefix("# breaks: ").unwrap_or_else(|| {
+    let refusal = first.strip_prefix("# refused: ").unwrap_or_else(|| {
         panic!(
-            "{}: the first line must be `# breaks: <rule>`",
+            "{}: the first line must be `# refused: <refusal>`",
             file.display()
         )
     });
@@ -45,26 +45,26 @@ fn rule_named(file: &Path, text: &str) -> String {
         "{}: the second line must say why, in plain words",
         file.display()
     );
-    rule.trim().to_string()
+    refusal.trim().to_string()
 }
 
 #[test]
-fn invalid_ledgers_break_exactly_the_rule_they_name() {
+fn invalid_ledgers_earn_exactly_the_refusal_they_name() {
     for file in files("fixtures/invalid") {
         let text = fs::read_to_string(&file).unwrap();
-        let rule = rule_named(&file, &text);
+        let refusal = refusal_named(&file, &text);
         assert!(
-            RULES.contains(&rule.as_str()),
-            "{}: `{rule}` is not a rule",
+            REFUSALS.contains(&refusal.as_str()),
+            "{}: `{refusal}` is not a refusal",
             file.display()
         );
-        let problems = ledger::parse(&text)
-            .err()
-            .unwrap_or_else(|| panic!("{} should break `{rule}`, but it is valid", file.display()));
-        let broken: BTreeSet<&str> = problems.iter().map(|p| p.rule).collect();
+        let problems = ledger::parse(&text).err().unwrap_or_else(|| {
+            panic!("{} should earn `{refusal}`, but it is read", file.display())
+        });
+        let earned: BTreeSet<&str> = problems.iter().map(|p| p.refusal).collect();
         assert_eq!(
-            broken,
-            BTreeSet::from([rule.as_str()]),
+            earned,
+            BTreeSet::from([refusal.as_str()]),
             "{}: {problems:#?}",
             file.display()
         );
@@ -75,15 +75,15 @@ fn invalid_ledgers_break_exactly_the_rule_they_name() {
 }
 
 #[test]
-fn every_rule_has_a_fixture_that_breaks_it() {
+fn every_refusal_has_a_fixture_that_earns_it() {
     let covered: BTreeSet<String> = files("fixtures/invalid")
         .iter()
-        .map(|file| rule_named(file, &fs::read_to_string(file).unwrap()))
+        .map(|file| refusal_named(file, &fs::read_to_string(file).unwrap()))
         .collect();
-    for rule in RULES {
+    for refusal in REFUSALS {
         assert!(
-            covered.contains(rule),
-            "no fixture in fixtures/invalid breaks `{rule}`"
+            covered.contains(refusal),
+            "no fixture in fixtures/invalid earns `{refusal}`"
         );
     }
 }
@@ -94,7 +94,7 @@ fn a_problem_names_the_line_its_row_starts_on() {
     let problems = ledger::parse(text).unwrap_err();
     assert_eq!(problems.len(), 1);
     assert_eq!(problems[0].line, 7);
-    assert_eq!(problems[0].rule, "empty-row");
+    assert_eq!(problems[0].refusal, "empty-row");
 }
 
 #[test]
@@ -115,7 +115,7 @@ struct Commands {
 struct Case {
     run: String,
     argv: Option<Vec<String>>,
-    refused: Option<String>,
+    not_checked: Option<String>,
     why: Option<String>,
 }
 
@@ -127,30 +127,31 @@ fn commands() -> Vec<Case> {
 }
 
 #[test]
-fn commands_run_or_are_refused_as_the_fixture_says() {
+fn commands_run_or_are_not_checked_as_the_fixture_says() {
     for case in commands() {
         let made = command::split(&case.run).and_then(|words| shape::plan(&words));
-        match (&case.argv, &case.refused) {
+        match (&case.argv, &case.not_checked) {
             (Some(argv), None) => {
-                let plan = made.unwrap_or_else(|why| panic!("{:?} was refused: {why}", case.run));
+                let plan =
+                    made.unwrap_or_else(|why| panic!("{:?} was not checked: {why}", case.run));
                 assert_eq!(&plan.argv, argv, "{:?}", case.run);
             }
-            (None, Some(refused)) => {
+            (None, Some(not_checked)) => {
                 let why = made
                     .err()
-                    .unwrap_or_else(|| panic!("{:?} should be refused", case.run));
+                    .unwrap_or_else(|| panic!("{:?} should not be checked", case.run));
                 assert!(
-                    why.contains(refused),
-                    "{:?} was refused with: {why}",
+                    why.contains(not_checked),
+                    "{:?} was not checked because: {why}",
                     case.run
                 );
                 assert!(
                     case.why.as_ref().is_some_and(|w| w.len() > 12),
-                    "{:?}: a refused command says why, in plain words",
+                    "{:?}: a command that is not checked says why, in plain words",
                     case.run
                 );
             }
-            _ => panic!("{:?}: give `argv` or `refused`, not both", case.run),
+            _ => panic!("{:?}: give `argv` or `not_checked`, not both", case.run),
         }
     }
 }

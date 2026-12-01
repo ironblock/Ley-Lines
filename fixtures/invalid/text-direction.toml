@@ -1,4 +1,4 @@
-# breaks: text
+# refused: text
 # The command holds a character that turns the text after it around. A reader would see `rg -n Stage services`, and `ley check` would run something else.
 [[row]]
 name = "Stage"
