@@ -1,4 +1,4 @@
-# breaks: type
+# refused: type
 # `is` is text.
 [[row]]
 name = "retries"

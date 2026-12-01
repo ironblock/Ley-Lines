@@ -1,4 +1,4 @@
-# breaks: unknown-key
+# refused: unknown-key
 # The key holds a line break and an escape character. Printed as it is, it would add a line that `ley` never wrote, and change the colour of the terminal.
 [[row]]
 name = "Stage"

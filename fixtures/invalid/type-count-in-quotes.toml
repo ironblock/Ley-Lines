@@ -1,4 +1,4 @@
-# breaks: type
+# refused: type
 # `count` is a number, not text.
 [[row]]
 name = "stage"

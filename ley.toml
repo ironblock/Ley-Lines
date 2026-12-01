@@ -14,7 +14,7 @@ said = [
 [[row]]
 name = "ledger"
 run = "ast-grep outline --type function --match '^parse$' --view signatures src"
-shows = "the function that reads a ledger and reports every rule it breaks"
+shows = "the function that reads a ledger and reports every reason it is refused"
 since = 2026-11-10
 sha = "e605d06fb4f4"
 
@@ -156,11 +156,14 @@ is = "something every ledger must follow; `ley` reports a ledger that breaks one
 said = [{ by = "Claude Opus 5.5", on = 2026-11-24 }]
 
 [[row]]
-name = "rule"
-run = "rg -n -F 'pub const RULES' src"
-shows = "the line where the list of rule names starts"
-since = 2026-11-10
-sha = "e605d06fb4f4"
+name = "refusal"
+is = "a reason `ley` refuses to read a ledger; each has a name in the code and a fixture that earns it"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-01 }]
+
+[[row]]
+name = "refusal"
+run = "rg -n -F 'pub const REFUSALS' src"
+shows = "the line where the list of refusals starts"
 
 [[row]]
 name = "rule"
@@ -208,7 +211,7 @@ said = [
 
 [[row]]
 name = "no stored output"
-run = "rg -l -F '# breaks: stored-output' fixtures/invalid"
+run = "rg -l -F '# refused: stored-output' fixtures/invalid"
 shows = "the broken ledgers that show what this rule refuses"
 count = 2
 since = 2026-11-10
@@ -221,7 +224,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
 
 [[row]]
 name = "a command or a source"
-run = "rg -l -F '# breaks: source' fixtures/invalid"
+run = "rg -l -F '# refused: source' fixtures/invalid"
 shows = "the broken ledgers that show what this rule refuses"
 count = 5
 since = 2026-11-11
@@ -247,7 +250,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-11 }]
 
 [[row]]
 name = "one field per line"
-run = "rg -l -F '# breaks: layout' fixtures/invalid"
+run = "rg -l -F '# refused: layout' fixtures/invalid"
 shows = "the broken ledgers that show what this rule refuses"
 count = 2
 since = 2026-11-11

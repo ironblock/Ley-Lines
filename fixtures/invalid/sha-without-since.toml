@@ -1,4 +1,4 @@
-# breaks: since
+# refused: since
 # A commit with no date. `ley since` writes both.
 [[row]]
 name = "Stage"

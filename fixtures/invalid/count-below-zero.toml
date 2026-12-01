@@ -1,4 +1,4 @@
-# breaks: count
+# refused: count
 # A command cannot show fewer than 0 results.
 [[row]]
 name = "stage"

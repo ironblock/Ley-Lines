@@ -1,4 +1,4 @@
-# breaks: text
+# refused: text
 # The text holds an escape character. On a terminal it could erase the line a reader is looking at.
 [[row]]
 name = "Quillon"

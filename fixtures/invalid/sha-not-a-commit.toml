@@ -1,4 +1,4 @@
-# breaks: since
+# refused: since
 # `sha` is 7 to 40 characters of 0-9 and a-f.
 [[row]]
 name = "Stage"

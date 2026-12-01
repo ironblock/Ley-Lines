@@ -1,4 +1,4 @@
-# breaks: name
+# refused: name
 # An empty name cannot be looked up either.
 [[row]]
 name = ""

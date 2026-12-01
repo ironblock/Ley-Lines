@@ -1,4 +1,4 @@
-# breaks: text
+# refused: text
 # Text starts with a space.
 [[row]]
 name = "Stage"

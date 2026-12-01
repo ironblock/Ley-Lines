@@ -1,4 +1,4 @@
-# breaks: unknown-key
+# refused: unknown-key
 # `show` is not a key. The author meant `shows`. Without this rule the row would silently lose its meaning.
 [[row]]
 name = "Stage"

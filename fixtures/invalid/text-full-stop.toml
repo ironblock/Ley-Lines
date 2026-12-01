@@ -1,4 +1,4 @@
-# breaks: text
+# refused: text
 # `ley` writes the sentence and adds the full stop. A second one would print "..".
 [[row]]
 name = "Quillon"

@@ -20,8 +20,11 @@ pub const KEYS: [&str; 8] = [
     "name", "is", "said", "run", "shows", "count", "since", "sha",
 ];
 
-/// Every rule `parse` enforces. Each has at least one file in `fixtures/invalid`.
-pub const RULES: [&str; 13] = [
+/// Every reason `parse` refuses a ledger: its refusals. Each has at least one file
+/// in `fixtures/invalid`, whose first line names it. A refusal is not one of the ten
+/// rules of the README. Some refusals carry out a rule, as `stored-output` carries out
+/// "no stored output", and some rules no program can check.
+pub const REFUSALS: [&str; 13] = [
     "toml",
     "top-level",
     "layout",
@@ -119,22 +122,22 @@ pub struct Since {
     pub sha: Option<String>,
 }
 
-/// One way a ledger breaks a rule.
+/// One reason a ledger is refused: where, which refusal, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub line: usize,
-    /// The rule broken: one of `RULES`.
-    pub rule: &'static str,
+    /// The refusal: one of `REFUSALS`.
+    pub refusal: &'static str,
     pub message: String,
 }
 
 impl Problem {
-    fn new(line: usize, rule: &'static str, message: impl Into<String>) -> Self {
-        debug_assert!(RULES.contains(&rule));
+    fn new(line: usize, refusal: &'static str, message: impl Into<String>) -> Self {
+        debug_assert!(REFUSALS.contains(&refusal));
         // A message may quote a key of the ledger. None of it is printed raw.
         Problem {
             line,
-            rule,
+            refusal,
             message: crate::text::shown(&message.into()),
         }
     }
@@ -172,7 +175,7 @@ pub fn load(path: &Path) -> Result<Ledger, LoadError> {
     })
 }
 
-/// Read every row, or report every rule the text breaks.
+/// Read every row, or report every reason the text is refused.
 pub fn parse(text: &str) -> Result<Vec<Row>, Vec<Problem>> {
     let table: Table = match toml::from_str(text) {
         Ok(table) => table,
@@ -337,12 +340,12 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         Some(_) => text(table, "name", line, problems),
     };
     let label = name.clone().unwrap_or_default();
-    let mut problem = |rule: &'static str, message: String| {
+    let mut problem = |refusal: &'static str, message: String| {
         let message = match label.as_str() {
             "" => message,
             label => format!("\"{label}\": {message}"),
         };
-        problems.push(Problem::new(line, rule, message));
+        problems.push(Problem::new(line, refusal, message));
     };
 
     for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
@@ -360,7 +363,7 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
     let run = text(table, "run", line, &mut local);
     let shows = text(table, "shows", line, &mut local);
     for p in local {
-        problem(p.rule, p.message);
+        problem(p.refusal, p.message);
     }
 
     for (key, value) in [("is", &is), ("shows", &shows)] {
@@ -988,7 +991,7 @@ mod tests {
         // A byte-order mark, a comment, and a blank line do not shift the count.
         let text = "\u{feff}# first\n\n[[row]]\nname = \"a\"\n";
         let problems = parse(text).unwrap_err();
-        assert_eq!((problems[0].line, problems[0].rule), (3, "empty-row"));
+        assert_eq!((problems[0].line, problems[0].refusal), (3, "empty-row"));
     }
 
     const TWO_ROWS: &str = "# a ledger\n[[row]]\nname = \"a\"\nrun = \"rg x src\"\nshows = \"x\"\n\n# kept\n[[row]]\nname  = \"b\"\nis    = \"lined up\"\nsaid  = [{ by = \"m\", on = 2026-11-10 }]\n";
@@ -1096,11 +1099,15 @@ mod tests {
         let text = "[[row]]\nname = \"a\"\nis = \"a thing\"\n\n[[row.said]]\nby = \"m\"\non = 2026-11-10\n";
         let problems = parse(text).unwrap_err();
         assert_eq!(problems.len(), 1, "{problems:#?}");
-        assert_eq!((problems[0].line, problems[0].rule), (5, "layout"));
+        assert_eq!((problems[0].line, problems[0].refusal), (5, "layout"));
         // So is a dotted key.
         let text = "[[row]]\nname = \"a\"\nis = \"a thing\"\nsaid.by = \"m\"\n";
         let problems = parse(text).unwrap_err();
-        assert!(problems.iter().any(|p| (p.line, p.rule) == (4, "layout")));
+        assert!(
+            problems
+                .iter()
+                .any(|p| (p.line, p.refusal) == (4, "layout"))
+        );
     }
 
     #[test]
@@ -1108,7 +1115,7 @@ mod tests {
         // `[name]` is not the row's `name = ` line, and `[ro]` is not `[[row]]`.
         let text = "[[row]]\nname = \"a\"\nrun = \"rg a src\"\nshows = \"a\"\n\n[name]\nx = 1\n\n[ro]\ny = 2\n";
         let problems = parse(text).unwrap_err();
-        let found: Vec<(usize, &str)> = problems.iter().map(|p| (p.line, p.rule)).collect();
+        let found: Vec<(usize, &str)> = problems.iter().map(|p| (p.line, p.refusal)).collect();
         assert_eq!(found, [(6, "top-level"), (9, "top-level")]);
     }
 
@@ -1166,7 +1173,7 @@ mod tests {
                 assert!(
                     problems
                         .iter()
-                        .all(|p| p.rule == "text" || p.rule == "name"),
+                        .all(|p| p.refusal == "text" || p.refusal == "name"),
                     "{field} with {hidden}: {problems:#?}"
                 );
             }
@@ -1175,7 +1182,7 @@ mod tests {
                 "[[row]]\nname = \"a\"\nis = \"b\"\nsaid = [{{ by = \"m{hidden}\", on = 2026-11-10 }}]\n"
             );
             let problems = parse(&text).unwrap_err();
-            assert_eq!(problems[0].rule, "source", "{hidden}");
+            assert_eq!(problems[0].refusal, "source", "{hidden}");
         }
         // A joiner that a script needs is refused too, for now. Nobody can see it.
         let text = "[[row]]\nname = \"a\"\nis = \"می\\u200Cخواهم\"\nsaid = [{ by = \"m\", on = 2026-11-10 }]\n";
@@ -1188,7 +1195,7 @@ mod tests {
     fn rows_written_on_one_line_are_refused() {
         let text = "row = [\n  { name = \"a\", run = \"rg x src\", shows = \"x\" },\n]\n";
         let problems = parse(text).unwrap_err();
-        assert_eq!((problems[0].line, problems[0].rule), (1, "layout"));
+        assert_eq!((problems[0].line, problems[0].refusal), (1, "layout"));
         // A list with nothing in it is a ledger with no rows.
         assert!(parse("row = []\n").unwrap().is_empty());
     }

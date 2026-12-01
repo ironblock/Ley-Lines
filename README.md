@@ -84,7 +84,7 @@ A definition is different. No command stands behind "Quillon is the codename for
 
 ## The rules
 
-A ledger follows ten rules. `ley` enforces the ones a program can enforce. Each of those has a fixture in [`fixtures`](fixtures): a small file that breaks the rule and says why.
+A ledger follows ten rules. `ley` enforces the ones a program can enforce, by refusing a ledger that breaks them. Each reason it refuses a ledger, a *refusal*, has a fixture in [`fixtures`](fixtures): a small file that earns that refusal and says why.
 
 1. **show, do not state.** A row gives a command that shows the thing, and says only what kind of thing the command shows. "The package manager this directory declares" stays true when the version changes. A sentence that names the version does not, and the row would go on holding. `ley check` reports a row whose `shows` repeats a value or a phrase that its command printed. It cannot find a paraphrase. It does not look for a value of fewer than four characters, such as `30` or `v2`: a short number is in every list of line numbers that a search prints.
 2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. Those are the first things to go out of date.
@@ -175,7 +175,7 @@ it will show you the line that raises error QUILLON-409: 1 result.
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
 
-It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When the ledger breaks a rule, `ley check` lists each problem, runs nothing, and exits with 1. When it finds no ledger, or cannot read it, it exits with 2.
+It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When `ley` refuses the ledger, `ley check` lists each reason, runs nothing, and exits with 1. When it finds no ledger, or cannot read it, it exits with 2.
 
 `ley since` reads the repository and writes one file, the ledger. It puts each commit's files into a temporary directory, through an index of its own. It registers no working tree and runs none of the repository's hooks. Your files, your index and your HEAD stay as they were. If it is stopped half way, what remains is that temporary directory.
 
