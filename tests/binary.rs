@@ -385,6 +385,37 @@ fn show_lists_a_name_once_whatever_its_capitals() {
     );
 }
 
+#[test]
+fn show_names_each_name_when_a_partial_match_finds_several() {
+    // A row with only a command never says its name. When a partial match brings up
+    // rows of two names, each name's rows come together, under its name.
+    let holder = tempfile::tempdir().unwrap();
+    fs::write(
+        holder.path().join("ley.toml"),
+        "[[row]]\nname = \"sentences\"\nrun = \"rg -n a src\"\nshows = \"a\"\n\n\
+         [[row]]\nname = \"Since\"\nrun = \"rg -n b src\"\nshows = \"b\"\n\n\
+         [[row]]\nname = \"sentences\"\nrun = \"rg -n c src\"\nshows = \"c\"\n\n\
+         [[row]]\nname = \"since\"\nis = \"a date\"\nsaid = [{ by = \"a tester\", on = 2026-12-01 }]\n",
+    )
+    .unwrap();
+    assert_eq!(
+        stdout(&ley(holder.path(), &["show", "nce"])),
+        "sentences:\n\
+         If you run\n    rg -n a src\nit will show you a: 1 result.\n\n\
+         If you run\n    rg -n c src\nit will show you c: 1 result.\n\n\
+         Since:\n\
+         If you run\n    rg -n b src\nit will show you b: 1 result.\n\n\
+         since is a date.\n  Said by a tester on 2026-12-01.\n"
+    );
+    // One name, matched exactly or in part, prints as it always has, with no name line.
+    let one = stdout(&ley(holder.path(), &["show", "since"]));
+    assert!(one.starts_with("If you run\n    rg -n b src"), "{one}");
+    assert_eq!(
+        stdout(&ley(holder.path(), &["show", "sentenc"])),
+        stdout(&ley(holder.path(), &["show", "sentences"]))
+    );
+}
+
 /// A ledger with one row about `alpha`, and any further lines the row carries.
 fn alpha_ledger(more: &str) -> String {
     format!(

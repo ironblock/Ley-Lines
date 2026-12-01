@@ -61,9 +61,33 @@ pub fn sentences(row: &Row) -> String {
 }
 
 /// Several rows, a blank line between them.
+///
+/// A partial match can select rows of several names, and a row with only a command
+/// never says its name. So when the rows carry more than one name, each name's rows
+/// are kept together, under a line that gives the name. Rows of one name print as
+/// they always have. Letter case is ignored here too, as in `select` and `index`.
 pub fn render(rows: &[&Row]) -> String {
-    rows.iter()
-        .map(|row| sentences(row))
+    let mut groups: Vec<(&str, Vec<&Row>)> = Vec::new();
+    for &row in rows {
+        let same = |name: &str| name.to_lowercase() == row.name.to_lowercase();
+        match groups.iter_mut().find(|(name, _)| same(name)) {
+            Some((_, group)) => group.push(row),
+            None => groups.push((&row.name, vec![row])),
+        }
+    }
+    let block = |group: &[&Row]| {
+        group
+            .iter()
+            .map(|row| sentences(row))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    if groups.len() < 2 {
+        return block(rows);
+    }
+    groups
+        .iter()
+        .map(|(name, group)| format!("{name}:\n{}", block(group)))
         .collect::<Vec<_>>()
         .join("\n")
 }

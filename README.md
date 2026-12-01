@@ -136,7 +136,7 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 | command | what it does |
 |---|---|
 | `ley show` | Lists every name in the ledger. |
-| `ley show <name>` | Prints the rows with that name. If no row has exactly that name, prints each row whose name contains it. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
+| `ley show <name>` | Prints the rows with that name. If no row has exactly that name, prints each row whose name contains it; when those rows carry more than one name, each name's rows come under a line that gives it. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
 | `ley since` | Walks back through git history and records the earliest commit at which each row held. |
 | `ley shapes` | Lists the commands `ley check` will run. |
