@@ -60,10 +60,44 @@ pub fn sentences(row: &Row) -> String {
     out
 }
 
+/// Whether two names are one name. `ley show` ignores letter case, so "Stage" and
+/// "stage" are one name in `select`, `render` and `index` alike.
+fn same_name(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
 /// Several rows, a blank line between them.
+///
+/// A partial match can select rows of several names, and a row with only a command
+/// never says its name. So when the rows carry more than one name, each name's rows
+/// are kept together, under a sentence `ley` writes: `Rows named "<name>":`. The
+/// name stays inside quotes, as `ley check` prints it, so that a name cannot read as
+/// a line of its own. The names come in the order each first appears in the ledger.
+/// Rows of one name print as they always have.
 pub fn render(rows: &[&Row]) -> String {
-    rows.iter()
-        .map(|row| sentences(row))
+    let mut groups: Vec<(&str, Vec<&Row>)> = Vec::new();
+    for &row in rows {
+        match groups
+            .iter_mut()
+            .find(|(name, _)| same_name(name, &row.name))
+        {
+            Some((_, group)) => group.push(row),
+            None => groups.push((&row.name, vec![row])),
+        }
+    }
+    let block = |group: &[&Row]| {
+        group
+            .iter()
+            .map(|row| sentences(row))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    if groups.len() < 2 {
+        return block(rows);
+    }
+    groups
+        .iter()
+        .map(|(name, group)| format!("Rows named \"{name}\":\n{}", block(group)))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -74,9 +108,10 @@ pub fn index(ledger: &Ledger) -> String {
     for row in &ledger.rows {
         let what = row.definition().is_some();
         let how = row.pointer().is_some();
-        // `ley show` ignores letter case, so "Stage" and "stage" are one name here too.
-        let same = |name: &str| name.to_lowercase() == row.name.to_lowercase();
-        match names.iter_mut().find(|(name, _, _)| same(name)) {
+        match names
+            .iter_mut()
+            .find(|(name, _, _)| same_name(name, &row.name))
+        {
             Some(entry) => {
                 entry.1 |= what;
                 entry.2 |= how;

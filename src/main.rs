@@ -59,7 +59,9 @@ enum Cmd {
     ///
     /// With no name, lists every name in the ledger. With a name, prints each
     /// row that has that name. If no row has exactly that name, prints each row
-    /// whose name contains it. Letter case is ignored. Nothing is run.
+    /// whose name contains it; when those rows carry more than one name, each
+    /// name's rows come together under `Rows named "<name>":`, in the order the
+    /// names first appear in the ledger. Letter case is ignored. Nothing is run.
     ///
     /// A name of several words needs no quotes: `ley show no stored output`.
     /// The words are always read as one name. To look up two names, run
