@@ -214,7 +214,7 @@ pub fn plan(words: &[String]) -> Result<Plan, String> {
 /// A row's glob may only leave files out. A glob that includes files also makes the
 /// program search what git ignores and what is hidden, `.git` among it.
 ///
-/// A glob can leave out every file, as `!*` does. That is not refused: no list of
+/// A glob can leave out every file, as `!*` does. That fits: no list of
 /// spellings would be complete. See "A count of zero that cannot fail" in LATER.md.
 fn leaves_out(name: &str, glob: &str, program: &str) -> Result<(), String> {
     if glob.starts_with('!') {
@@ -421,7 +421,7 @@ mod tests {
     }
 
     #[test]
-    fn refusals_say_why() {
+    fn a_command_that_does_not_fit_says_why() {
         for (command, why) in [
             ("cargo test", "no shape for `cargo`"),
             ("ast-grep new rule", "no shape for `ast-grep new`"),
@@ -462,8 +462,8 @@ mod tests {
             ("ast-grep scan src", "needs one of"),
             ("ast-grep scan --rule /tmp/r.yml src", "is not relative"),
         ] {
-            let refusal = fit(command).unwrap_err();
-            assert!(refusal.contains(why), "{command:?} gave {refusal:?}");
+            let said = fit(command).unwrap_err();
+            assert!(said.contains(why), "{command:?} gave {said:?}");
         }
     }
 }

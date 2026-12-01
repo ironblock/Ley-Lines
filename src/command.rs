@@ -1,8 +1,8 @@
 //! Split a row's command into words.
 //!
 //! The words are split the way a POSIX shell splits them. Anything a shell would
-//! interpret is refused: a pipe, a variable, a glob, a redirect. So a command that
-//! passes means the same thing to `ley` and to the shell of whoever reads the row.
+//! interpret is not split, and its row is not checked: a pipe, a variable, a glob, a
+//! redirect. So a command that is split means the same thing to `ley` and to the shell of whoever reads the row.
 //! `ley` never starts a shell.
 
 /// Characters a shell interprets when they are not quoted.
@@ -147,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_what_a_shell_would_interpret() {
+    fn splits_nothing_a_shell_would_interpret() {
         for command in [
             "rg Stage src | wc -l",
             "rg Stage src > out",
@@ -170,7 +170,7 @@ mod tests {
             "",
             "   ",
         ] {
-            assert!(split(command).is_err(), "should refuse: {command:?}");
+            assert!(split(command).is_err(), "should not split: {command:?}");
         }
     }
 }

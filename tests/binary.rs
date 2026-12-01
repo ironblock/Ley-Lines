@@ -199,7 +199,7 @@ fn a_command_with_no_shape_is_shown_and_not_run() {
 }
 
 #[test]
-fn a_ledger_that_breaks_a_rule_runs_nothing() {
+fn a_refused_ledger_runs_nothing() {
     let dir = repository().join("fixtures/invalid");
     for command in ["check", "show"] {
         let output = ley(&dir, &["--ledger", "source-missing.toml", command]);
@@ -1314,7 +1314,7 @@ fn a_link_into_git_in_capitals_is_not_followed() {
         return;
     }
     // Where the file system tells capitals apart, `.GIT` is a directory of its own.
-    // Where it does not, `.GIT` is `.git`. A link into either is refused.
+    // Where it does not, `.GIT` is `.git`. A link into either is not followed.
     let history = History::new();
     history.commit("src/notes.txt", "notes\n", "2026-01-01");
     fs::create_dir_all(history.dir.join(".GIT")).unwrap();

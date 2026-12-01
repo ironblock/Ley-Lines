@@ -84,7 +84,7 @@ A definition is different. No command stands behind "Quillon is the codename for
 
 ## The rules
 
-A ledger follows ten rules. `ley` enforces the ones a program can enforce, by refusing a ledger that breaks them. Each reason it refuses a ledger, a *refusal*, has a fixture in [`fixtures`](fixtures): a small file that earns that refusal and says why.
+A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that breaks them, and `ley check` reports a row that breaks others: a row that restates, is not checked, or could not run. No program can keep some of them. Each reason `ley` refuses a ledger, a *refusal*, has a fixture in [`fixtures`](fixtures): a small file that earns that refusal and says why.
 
 1. **show, do not state.** A row gives a command that shows the thing, and says only what kind of thing the command shows. "The package manager this directory declares" stays true when the version changes. A sentence that names the version does not, and the row would go on holding. `ley check` reports a row whose `shows` repeats a value or a phrase that its command printed. It cannot find a paraphrase. It does not look for a value of fewer than four characters, such as `30` or `v2`: a short number is in every list of line numbers that a search prints.
 2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. Those are the first things to go out of date.
@@ -127,7 +127,7 @@ A row has `is`, or `run`, or both. What kind of row it is follows from the keys 
 
 A row is a `[[row]]` block, and every field of the row sits inside it, on a line of its own. TOML has other ways to write the same rows: all the fields on one line, or the sources in a `[[row.said]]` block of their own. `ley` refuses both, so a row is written one way only. The `=` signs may be lined up or not: `ley` does not mind, and `ley since` writes its two lines to match the block.
 
-Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The rule has no exception, and it refuses some honest text. A few scripts need a joiner that has no shape of its own, and many emoji are typed with a mark that asks for their coloured form. A ledger can hold neither yet. Letters that look alike across scripts are not found.
+Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that has no shape of its own, and many emoji are typed with a mark that asks for their coloured form. A ledger can hold neither yet. Letters that look alike across scripts are not found.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
 
@@ -175,7 +175,7 @@ it will show you the line that raises error QUILLON-409: 1 result.
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
 
-It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When `ley` refuses the ledger, `ley check` lists each reason, runs nothing, and exits with 1. When it finds no ledger, or cannot read it, it exits with 2.
+It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When `ley` refuses the ledger, `ley check` lists each problem, runs nothing, and exits with 1. When it finds no ledger, or cannot read it, it exits with 2.
 
 `ley since` reads the repository and writes one file, the ledger. It puts each commit's files into a temporary directory, through an index of its own. It registers no working tree and runs none of the repository's hooks. Your files, your index and your HEAD stay as they were. If it is stopped half way, what remains is that temporary directory.
 
@@ -228,9 +228,9 @@ Paths are relative and stay inside the ledger's directory, and out of `.git`.
 A command that fits no shape is shown to readers but never run.
 ```
 
-A list of allowed programs would not be enough. `rg --pre` makes `rg` run another program on every file. So a shape lists flags, and any flag it does not list is refused. `--hidden` and `--no-ignore` are refused for a different reason: they search `.git` and build output, which differ from one clone to the next.
+A list of allowed programs would not be enough. `rg --pre` makes `rg` run another program on every file. So a shape lists flags, and a command with a flag its shape does not list is not checked. `--hidden` and `--no-ignore` are left out for a different reason: they search `.git` and build output, which differ from one clone to the next.
 
-A command that fits no shape is still a valid row. Readers see it, and `ley check` reports it as "not checked". [`fixtures/commands.toml`](fixtures/commands.toml) lists commands that run and commands that are refused, each with its reason.
+A command that fits no shape is still a valid row. Readers see it, and `ley check` reports it as "not checked". [`fixtures/commands.toml`](fixtures/commands.toml) lists commands that run and commands that are not checked, each with its reason. A command that is not checked is not a refusal: the ledger is still read, and the other rows are checked.
 
 `ley` starts each program directly, with no shell, in the ledger's directory, with nothing on standard input. It adds flags to each program so that a count depends on the repository and not on the machine: no personal ripgrep configuration file, and no personal list of ignored files. The row itself never carries those flags. One gap is known: a personal `.ignore` file in a directory above the repository still applies. A test compares how `ley` and a real `sh` split each fixture command into words. They must agree.
 

@@ -27,7 +27,7 @@ The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program 
 ## When you change something
 
 - **A refusal**, a reason `ley` refuses a ledger. Add its name to `REFUSALS`. Add a file to `fixtures/invalid` that earns only that refusal. Its first line is `# refused: <refusal>`. Its second line says why, in plain words.
-- **A rule**, one of the rules a ledger follows. If a reader should know it, add it to `ley.toml` and to the list in `README.md`. A test compares the two lists. `ley rules` prints the rows of `ley.toml` whose `is` starts with "the rule that". Where a program can enforce the rule, add a refusal for it too.
+- **A rule**, one of the rules a ledger follows. Add it to `ley.toml` and to the list in `README.md`. A test compares the two lists. `ley rules` prints the rows of `ley.toml` whose `is` starts with "the rule that". If a program can keep the rule, say in the README how: a refusal, when a ledger that breaks it cannot be read as its author meant, or a state of `ley check`, when it is about what a row's command does.
 - **A flag or a shape.** Add it to `src/shapes.toml` and add a case to `fixtures/commands.toml`. Leave out any flag that writes files, runs another program, or changes what one result means.
 - **What `ley` prints.** `README.md` quotes real output, and a test compares it. Change the README in the same commit.
 - **Where something lives.** If you move or rename a thing that a row in `ley.toml` points at, `ley check` will say so. Change the row. After that commit, run `target/debug/ley since` and commit what it records.

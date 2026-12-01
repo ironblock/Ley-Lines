@@ -156,6 +156,13 @@ is = "something every ledger must follow; `ley` reports a ledger that breaks one
 said = [{ by = "Claude Opus 5.5", on = 2026-11-24 }]
 
 [[row]]
+name = "rule"
+run = "ast-grep outline --type function --match '^rules$' --view signatures src"
+shows = "the function that reads the rules out of this ledger, for `ley rules`"
+since = 2026-11-10
+sha = "e605d06fb4f4"
+
+[[row]]
 name = "refusal"
 is = "a reason `ley` refuses to read a ledger; each has a name in the code and a fixture that earns it"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-01 }]
@@ -168,16 +175,9 @@ since = 2026-12-01
 sha = "2ed6e1ef5349"
 
 [[row]]
-name = "rule"
-run = "ast-grep outline --type function --match '^rules$' --view signatures src"
-shows = "the function that reads the rules out of this ledger, for `ley rules`"
-since = 2026-11-10
-sha = "e605d06fb4f4"
-
-[[row]]
 name = "fixture"
-is = "a small ledger or command, kept in fixtures, that follows a rule or breaks it and says why"
-said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
+is = "a small ledger or command kept in `fixtures`: a ledger that `ley` reads, a ledger that earns one refusal and says why, or a command that `ley check` runs or does not check"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-01 }]
 
 [[row]]
 name = "example"
@@ -214,7 +214,7 @@ said = [
 [[row]]
 name = "no stored output"
 run = "rg -l -F '# refused: stored-output' fixtures/invalid"
-shows = "the broken ledgers that show what this rule refuses"
+shows = "the refused ledgers that show how this rule is kept"
 count = 2
 since = 2026-12-01
 sha = "2ed6e1ef5349"
@@ -227,7 +227,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
 [[row]]
 name = "a command or a source"
 run = "rg -l -F '# refused: source' fixtures/invalid"
-shows = "the broken ledgers that show what this rule refuses"
+shows = "the refused ledgers that show how this rule is kept"
 count = 5
 since = 2026-12-01
 sha = "2ed6e1ef5349"
@@ -253,7 +253,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-11 }]
 [[row]]
 name = "one field per line"
 run = "rg -l -F '# refused: layout' fixtures/invalid"
-shows = "the broken ledgers that show what this rule refuses"
+shows = "the refused ledgers that show how this rule is kept"
 count = 2
 since = 2026-12-01
 sha = "2ed6e1ef5349"
@@ -266,7 +266,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
 [[row]]
 name = "the same for every reader"
 run = "rg -n -F 'a command that would not mean the same thing' fixtures/commands.toml"
-shows = "where the commands refused under this rule start"
+shows = "where the commands that this rule leaves unchecked start"
 since = 2026-11-10
 sha = "e51337a717b4"
 

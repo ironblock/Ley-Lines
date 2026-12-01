@@ -1,4 +1,4 @@
-//! The ledger: a TOML file of rows, and the rules a row must follow.
+//! The ledger: a TOML file of rows, and the reasons `ley` refuses one.
 //!
 //! On disk a row is a `[[row]]` block, one field on each line. Every key is optional but `name`.
 //! In memory a row is a sum type, so a row that says nothing cannot exist past
@@ -21,7 +21,7 @@ pub const KEYS: [&str; 8] = [
 ];
 
 /// Every reason `parse` refuses a ledger: its refusals. Each has at least one file
-/// in `fixtures/invalid`, whose first line names it. A refusal is not one of the ten
+/// in `fixtures/invalid`, whose first line names it. A refusal is not one of the
 /// rules of the README. Some refusals carry out a rule, as `stored-output` carries out
 /// "no stored output", and some rules no program can check.
 pub const REFUSALS: [&str; 13] = [
@@ -147,7 +147,7 @@ impl Problem {
 pub enum LoadError {
     /// The file could not be read.
     Unreadable(String),
-    /// The file was read, and breaks rules.
+    /// The file was read, and `ley` refuses it.
     Problems(Vec<Problem>),
 }
 

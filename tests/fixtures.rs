@@ -115,7 +115,7 @@ struct Commands {
 struct Case {
     run: String,
     argv: Option<Vec<String>>,
-    refused: Option<String>,
+    not_checked: Option<String>,
     why: Option<String>,
 }
 
@@ -127,30 +127,31 @@ fn commands() -> Vec<Case> {
 }
 
 #[test]
-fn commands_run_or_are_refused_as_the_fixture_says() {
+fn commands_run_or_are_not_checked_as_the_fixture_says() {
     for case in commands() {
         let made = command::split(&case.run).and_then(|words| shape::plan(&words));
-        match (&case.argv, &case.refused) {
+        match (&case.argv, &case.not_checked) {
             (Some(argv), None) => {
-                let plan = made.unwrap_or_else(|why| panic!("{:?} was refused: {why}", case.run));
+                let plan =
+                    made.unwrap_or_else(|why| panic!("{:?} was not checked: {why}", case.run));
                 assert_eq!(&plan.argv, argv, "{:?}", case.run);
             }
-            (None, Some(refused)) => {
+            (None, Some(not_checked)) => {
                 let why = made
                     .err()
-                    .unwrap_or_else(|| panic!("{:?} should be refused", case.run));
+                    .unwrap_or_else(|| panic!("{:?} should not be checked", case.run));
                 assert!(
-                    why.contains(refused),
-                    "{:?} was refused with: {why}",
+                    why.contains(not_checked),
+                    "{:?} was not checked because: {why}",
                     case.run
                 );
                 assert!(
                     case.why.as_ref().is_some_and(|w| w.len() > 12),
-                    "{:?}: a refused command says why, in plain words",
+                    "{:?}: a command that is not checked says why, in plain words",
                     case.run
                 );
             }
-            _ => panic!("{:?}: give `argv` or `refused`, not both", case.run),
+            _ => panic!("{:?}: give `argv` or `not_checked`, not both", case.run),
         }
     }
 }
