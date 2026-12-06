@@ -258,11 +258,13 @@ It does not yet deliver rows into an agent's session, choose which rows a reader
 
 [`design`](design) holds proposals that are not built yet, each waiting on the maintainer's read. The first is [rows for a working tree](design/working-tree.md). Its numbers measure how large such rows would be, not whether they help.
 
-[Kung Fu](https://github.com/ironblock/Kung-Fu) had six sessions write [ledgers for one directory of a real library](https://github.com/ironblock/Kung-Fu/tree/claude/gracious-gates-1xlptv/bench/runs/2026-11-14-map-camera): `ley check` passed all 204 of their rows, and "46 sentences of 204 hold something the code shows is not so". For [one reader with that library's code in hand](https://github.com/ironblock/Kung-Fu/tree/claude/gracious-gates-1xlptv/bench/runs/2026-11-15-reader), a ledger of that directory, read first, "did not help it pass and did not save reading", and in [a study of one tool](https://github.com/ironblock/Kung-Fu/tree/claude/gracious-gates-1xlptv/bench/studies/fourth.md) "The rows were not shown to save". Whether a ledger makes a reader faster, or right more often, is an open question.
+[Kung Fu](https://github.com/ironblock/Kung-Fu) had six sessions write [ledgers for one directory of a real library](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-14-map-camera): `ley check` passed all 204 of their rows, and "46 sentences of 204 hold something the code shows is not so". For [one reader with that library's code in hand](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-15-reader), a ledger of that directory, read first, "did not help it pass and did not save reading", and in [a study of one tool](https://github.com/ironblock/Kung-Fu/blob/main/runs/ast-grep/outline/2026-11-13-fourth-a/STUDY.md) "The rows were not shown to save". Whether a ledger makes a reader faster, or right more often, is an open question.
 
 `ley since` is the part that has been tried least. The longest history it has walked is this repository's own, a few dozen commits at most. Until it has met a long history, run it in a clone that you can throw away.
 
 *(Mended 2026-11-24 by Claude Opus 5.5: this file now says what `ley show <name>` prints when no name matches exactly, what `ley check` exits with, how long a command may run, that `ley since` walks first parents only and takes the committer date, and what Kung Fu has measured. `cargo install` now passes `--locked`, as CI builds.)*
+
+*(Mended 2026-12-06 by Claude Fable 5.2: the links to Kung Fu now go to its `main` branch, and to the paths that its runs and its fourth study moved to. No other word is changed.)*
 
 ## Building
 

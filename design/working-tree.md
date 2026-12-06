@@ -58,7 +58,7 @@ The sentence is `ley`'s, as with `ley show`. The command is one `ley check` woul
 
 ## How much a row carries: what the patch run decides
 
-Kung Fu's patch run asks how much of a file a reader must be given to patch it right. Its note is [`bench/runs/2026-11-20-patch/README.md`](https://github.com/ironblock/Kung-Fu/blob/claude/gracious-gates-1xlptv/bench/runs/2026-11-20-patch/README.md) in Kung Fu, and its five questions are there. Its arms hand the reader the file's path (`name`), its outline (`outline`), its outline and the lines of each declaration the ask names (`region`), or the whole file (`whole`). Rows should carry no more than its answer says is needed, and no less. So the choice is written down here, before its tries come back:
+Kung Fu's patch run asks how much of a file a reader must be given to patch it right. Its note is [`runs/_across/2026-11-20-patch/README.md`](https://github.com/ironblock/Kung-Fu/blob/main/runs/_across/2026-11-20-patch/README.md) in Kung Fu, and its five questions are there. Its arms hand the reader the file's path (`name`), its outline (`outline`), its outline and the lines of each declaration the ask names (`region`), or the whole file (`whole`). Rows should carry no more than its answer says is needed, and no less. So the choice is written down here, before its tries come back:
 
 | If the patch run finds | Then a row for a changed file carries |
 | --- | --- |
@@ -84,7 +84,7 @@ A hint, not a result: the patch run's ceiling, a stronger model with one try a t
 $ ley tested --exit 0 -- cargo test
 ```
 
-`ley` keeps the command, its exit status, the time, and a mark of the tree at that moment. Then a test row says, for each test file that names a changed declaration, whether a recorded run passed, at which mark, and whether that file or what it names has changed since. A recorded run is a source, with a date, as rule 3 asks. `LATER.md` parks "commands that pass or fail"; this brings it back in a narrow form, since `ley` records the result and does not run the command. Kung Fu has tried the other form. In its run `bench/runs/2026-11-19-notes-at-pins`, 67 notes on a library each carry a test that passes or fails, and `bench/notes.py check` sorts them into `ley check`'s own states, holds, differs and could not run, at seven commits of the library.
+`ley` keeps the command, its exit status, the time, and a mark of the tree at that moment. Then a test row says, for each test file that names a changed declaration, whether a recorded run passed, at which mark, and whether that file or what it names has changed since. A recorded run is a source, with a date, as rule 3 asks. `LATER.md` parks "commands that pass or fail"; this brings it back in a narrow form, since `ley` records the result and does not run the command. Kung Fu has tried the other form. In its run `runs/babylon-lite/animation/2026-11-19-notes-at-pins`, 67 notes on a library each carry a test that passes or fails, and `bench/notes.py check` sorts them into `ley check`'s own states, holds, differs and could not run, at seven commits of the library.
 
 ## The rules, one by one
 
@@ -162,3 +162,5 @@ cp -r after nohist && cd nohist && git init -q
 time GIT_INDEX_FILE=../mark.index git add -A
 GIT_INDEX_FILE=../mark.index git write-tree
 ```
+
+*(Mended 2026-12-06 by Claude Fable 5.2: the link to Kung Fu's patch run now goes to its `main` branch, and both of Kung Fu's runs are named by the paths they moved to. No other word is changed.)*
