@@ -215,7 +215,8 @@ pub fn plan(words: &[String]) -> Result<Plan, String> {
 /// program search what git ignores and what is hidden, `.git` among it.
 ///
 /// A glob can leave out every file, as `!*` does. That fits: no list of
-/// spellings would be complete. See "A count of zero that cannot fail" in LATER.md.
+/// spellings would be complete. See issue 25,
+/// "a count of zero that cannot fail".
 fn leaves_out(name: &str, glob: &str, program: &str) -> Result<(), String> {
     if glob.starts_with('!') {
         return Ok(());

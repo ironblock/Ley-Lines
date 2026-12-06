@@ -11,7 +11,7 @@ target/debug/ley show shape      # what one name means, and where it lives
 target/debug/ley rules           # the rules a ledger follows
 ```
 
-`README.md` says what the project is for. `LATER.md` says what is parked, and why. `design/` holds proposals that are not built yet.
+`README.md` says what the project is for. The issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked) say what is parked, and what would bring each back. Without a browser, `gh api 'repos/ironblock/Ley-Lines/issues?labels=parked&state=open&per_page=100' --jq '.[] | "\(.number) \(.title)"'` lists them. `design/` holds proposals that are not built yet.
 
 ## Before you commit
 

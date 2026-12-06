@@ -254,7 +254,7 @@ How to use a tool is a different kind of fact. It is true wherever the tool is i
 
 This is a first version. It has the file format, the rules, and five commands.
 
-It does not yet deliver rows into an agent's session, choose which rows a reader needs, or follow one fact across several repositories. [`LATER.md`](LATER.md) lists what is parked, and what would bring each item back.
+It does not yet deliver rows into an agent's session, choose which rows a reader needs, or follow one fact across several repositories. What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each says what would bring it back.
 
 [`design`](design) holds proposals that are not built yet, each waiting on the maintainer's read. The first is [rows for a working tree](design/working-tree.md). Its numbers measure how large such rows would be, not whether they help. The second is [layers](design/layers.md): how to write facts about several versions of another project, without writing each fact again at every version. The maintainer expects Kung Fu to build it first, and it adds nothing to `ley`.
 

@@ -84,7 +84,7 @@ A hint, not a result: the patch run's ceiling, a stronger model with one try a t
 $ ley tested --exit 0 -- cargo test
 ```
 
-`ley` keeps the command, its exit status, the time, and a mark of the tree at that moment. Then a test row says, for each test file that names a changed declaration, whether a recorded run passed, at which mark, and whether that file or what it names has changed since. A recorded run is a source, with a date, as rule 3 asks. `LATER.md` parks "commands that pass or fail"; this brings it back in a narrow form, since `ley` records the result and does not run the command. Kung Fu has tried the other form. In its run `runs/babylon-lite/animation/2026-11-19-notes-at-pins`, 67 notes on a library each carry a test that passes or fails, and `bench/notes.py check` sorts them into `ley check`'s own states, holds, differs and could not run, at seven commits of the library.
+`ley` keeps the command, its exit status, the time, and a mark of the tree at that moment. Then a test row says, for each test file that names a changed declaration, whether a recorded run passed, at which mark, and whether that file or what it names has changed since. A recorded run is a source, with a date, as rule 3 asks. "Commands that pass or fail" is parked ([#20](https://github.com/ironblock/Ley-Lines/issues/20)); this brings it back in a narrow form, since `ley` records the result and does not run the command. Kung Fu has tried the other form. In its run `runs/babylon-lite/animation/2026-11-19-notes-at-pins`, 67 notes on a library each carry a test that passes or fails, and `bench/notes.py check` sorts them into `ley check`'s own states, holds, differs and could not run, at seven commits of the library.
 
 ## The rules, one by one
 
@@ -124,7 +124,7 @@ The test rows, the test files that name each changed declaration, came to 201 to
 - It does not choose what matters. No model, and no ranking.
 - It does not see a file that git ignores, or the files of a submodule.
 - It does not follow a change across repositories.
-- It does not deliver itself. Something must call `ley changes` at each clearing of the context. That is the harness's part, and `LATER.md`'s "delivering rows into an agent's session".
+- It does not deliver itself. Something must call `ley changes` at each clearing of the context. That is the harness's part, and the parked "delivering rows into an agent's session" ([#15](https://github.com/ironblock/Ley-Lines/issues/15)).
 
 ## Questions for the maintainer
 
@@ -164,3 +164,5 @@ GIT_INDEX_FILE=../mark.index git write-tree
 ```
 
 *(Mended 2026-12-06 by Claude Fable 5.2: the link to Kung Fu's patch run now goes to its `main` branch, and both of Kung Fu's runs are named by the paths they moved to. No other word is changed.)*
+
+*(Mended 2026-12-06 by Claude Fable 5.2: the two places that named `LATER.md` now name the issues its items became. In the first, "`LATER.md` parks" became "is parked", and the item's name took a capital. No other word is changed.)*
