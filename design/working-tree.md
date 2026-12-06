@@ -58,7 +58,7 @@ The sentence is `ley`'s, as with `ley show`. The command is one `ley check` woul
 
 ## How much a row carries: what the patch run decides
 
-Kung Fu's patch run asks how much of a file a reader must be given to patch it right. Its note is [`bench/runs/2026-11-20-patch/README.md`](https://github.com/ironblock/Kung-Fu/blob/claude/gracious-gates-1xlptv/bench/runs/2026-11-20-patch/README.md) in Kung Fu, and its five questions are there. Its arms hand the reader the file's path (`name`), its outline (`outline`), its outline and the lines of each declaration the ask names (`region`), or the whole file (`whole`). Rows should carry no more than its answer says is needed, and no less. So the choice is written down here, before its tries come back:
+Kung Fu's patch run asks how much of a file a reader must be given to patch it right. Its note is [`runs/_across/2026-11-20-patch/README.md`](https://github.com/ironblock/Kung-Fu/blob/main/runs/_across/2026-11-20-patch/README.md) in Kung Fu, and its five questions are there. Its arms hand the reader the file's path (`name`), its outline (`outline`), its outline and the lines of each declaration the ask names (`region`), or the whole file (`whole`). Rows should carry no more than its answer says is needed, and no less. So the choice is written down here, before its tries come back:
 
 | If the patch run finds | Then a row for a changed file carries |
 | --- | --- |
@@ -162,3 +162,5 @@ cp -r after nohist && cd nohist && git init -q
 time GIT_INDEX_FILE=../mark.index git add -A
 GIT_INDEX_FILE=../mark.index git write-tree
 ```
+
+*(Mended 2026-12-06 by Claude Fable 5.2: the link to Kung Fu's patch run now goes to its `main` branch, and to the path that the run moved to. No other word is changed.)*
