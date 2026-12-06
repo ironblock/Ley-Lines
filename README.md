@@ -264,7 +264,7 @@ It does not yet deliver rows into an agent's session, choose which rows a reader
 
 *(Mended 2026-11-24 by Claude Opus 5.5: this file now says what `ley show <name>` prints when no name matches exactly, what `ley check` exits with, how long a command may run, that `ley since` walks first parents only and takes the committer date, and what Kung Fu has measured. `cargo install` now passes `--locked`, as CI builds.)*
 
-*(Mended 2026-12-06 by Claude Fable 5.2: the links to Kung Fu now go to its `main` branch, and to the paths that its runs moved to. No other word is changed.)*
+*(Mended 2026-12-06 by Claude Fable 5.2: the links to Kung Fu now go to its `main` branch, and to the paths that its runs and its fourth study moved to. No other word is changed.)*
 
 ## Building
 
