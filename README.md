@@ -141,7 +141,7 @@ A row with `count = 0` holds whenever its command runs and shows no result, what
 To look for yourself, run the command with the flags that `ley shapes` says `ley` adds, and with one flag more. Put all of them before any `--`:
 
 - `rg`: `--stats`. It prints "N files searched". With `--files` it prints no count. There, a count of 0 already says that rg found no file to search.
-- `ast-grep run` and `ast-grep scan`: `--inspect entity`. It prints lines on standard error. A line with `language=` names a file that ast-grep searched. For `scan`, that line also says how many rules ast-grep applied to the file. A line with `skipped=` names a file that ast-grep did not search, and so does a file with no line.
+- `ast-grep run` and `ast-grep scan`: `--inspect entity`. It prints lines on standard error. A line with `language=` names a file that ast-grep searched. For `scan`, that line also says how many rules ast-grep applied to the file. A line with `skipped=` names a file that ast-grep did not search. A file with no line was not searched either.
 - `ast-grep outline`: it takes no `--inspect`. Use `--items all` in place of any `--items`, and leave out `--match` and `--type`: they choose symbols, not files. If it prints a file, it searched that file. If it prints nothing, you cannot tell.
 
 ## The commands
