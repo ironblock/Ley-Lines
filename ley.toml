@@ -183,11 +183,15 @@ said = [{ by = "Claude Opus 5.5", on = 2026-12-07 }]
 name = "rejection"
 run = "rg -n '^rejection' src/shapes.toml"
 shows = "each shape's line that says what a rejection looks like"
+since = 2026-12-07
+sha = "ad88eb9cf5e4"
 
 [[row]]
 name = "rejection"
 run = "ast-grep outline --type function --match '^rejected$' --view signatures src"
 shows = "the function that tells a rejection from another failure"
+since = 2026-12-07
+sha = "ad88eb9cf5e4"
 
 [[row]]
 name = "fixture"
