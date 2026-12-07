@@ -1,5 +1,5 @@
 # refused: rejects
-# A command shows something, or its program turns it down. A row says one of the two.
+# A command shows something, or its program rejects it. A row says one of the two.
 [[row]]
 name = "a rule needs a kind"
 run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' src"

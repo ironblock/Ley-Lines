@@ -119,7 +119,7 @@ pub struct Pointer {
 pub enum Says {
     /// The command shows this kind of thing, this many times.
     Shows { shows: String, count: u64 },
-    /// The command's program turns it down. What kind of command that is.
+    /// The command's program rejects it. What kind of command that is.
     Rejects(String),
 }
 
@@ -517,29 +517,28 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         problem(
             "shows",
             "`run` needs `shows`: what the command will show the reader. \
-             Or `rejects`, when its program turns the command down"
+             Or `rejects`, when its program rejects the command"
                 .into(),
         );
     }
     if has("rejects") && !has("run") {
         problem(
             "rejects",
-            "`rejects` needs `run`: the command that the program turns down".into(),
+            "`rejects` needs `run`: the command that the program rejects".into(),
         );
     }
     if has("rejects") && has("shows") {
         problem(
             "rejects",
             "a row has `shows` or `rejects`, not both: a command shows something, \
-             or its program turns it down"
+             or its program rejects it"
                 .into(),
         );
     }
     if has("rejects") && has("count") {
         problem(
             "count",
-            "`count` goes with `shows`: a command that its program turns down shows no results"
-                .into(),
+            "`count` goes with `shows`: a command that its program rejects shows no results".into(),
         );
     }
     if has("shows") && !has("run") {

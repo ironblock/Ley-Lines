@@ -12,11 +12,14 @@ use crate::text;
 /// What became of one row's command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
-    /// The command showed as many results as the row says.
+    /// The command showed as many results as the row says. For a row with
+    /// `rejects`, its program rejected the command as its shape says.
     Holds,
-    /// The command ran and showed a different number of results.
+    /// The command ran and showed a different number of results. For a row with
+    /// `rejects`, the command ran at all.
     Differs { got: u64, note: Option<String> },
-    /// The row holds, and its `shows` repeats this text, which the command printed.
+    /// The row holds, and its `shows` repeats this text, which the command
+    /// printed, or its `rejects` repeats this text, which the program said.
     Restates(String),
     /// The command fits a shape, and gave nothing that can be counted.
     CouldNotRun { why: String, fault: Fault },
@@ -42,7 +45,7 @@ pub fn fit(pointer: &Pointer) -> Result<Plan, String> {
 enum Seen {
     /// The command ran: the plan, and what the counting run printed.
     Printed(Plan, String),
-    /// The program turned the command down, and said this.
+    /// The program rejected the command, and said this.
     Said(String),
 }
 
@@ -65,7 +68,7 @@ fn counted(pointer: &Pointer, dir: &Path, limit: Duration) -> (Status, Option<Se
                 results, printed, ..
             },
         ) if results == *count => (Status::Holds, Some(Seen::Printed(plan, printed))),
-        // A row with `rejects` holds only when the program turns the command down.
+        // A row with `rejects` holds only when the program rejects the command.
         (Says::Rejects(_), Outcome::Rejected { said, .. }) => {
             (Status::Holds, Some(Seen::Said(said)))
         }
@@ -239,7 +242,7 @@ pub fn check(ledger: &Ledger, verbose: bool, limit: Duration) -> (Vec<String>, T
                     },
                 }
             }
-            // The program turned the command down. A reader who runs the command sees
+            // The program rejected the command. A reader who runs the command sees
             // what it said, so `rejects` is compared with that. Nothing is run again.
             (Status::Holds, Some(Seen::Said(text))) => {
                 let found = restated(pointer, &row.name, &text);

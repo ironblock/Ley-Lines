@@ -1,5 +1,5 @@
 # A small place with a ledger and the file its commands run on. The first row's
-# command is one that ast-grep turns down; the second is the nearest one that runs.
+# command is one that ast-grep rejects; the second is the nearest one that runs.
 
 [[row]]
 name = "a rule needs a kind"

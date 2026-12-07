@@ -176,7 +176,7 @@ sha = "2ed6e1ef5349"
 
 [[row]]
 name = "rejection"
-is = "what a program does when it turns down the command a row gives it: it ends with an error and shows nothing; a row with `rejects` says so, and it is not a refusal"
+is = "what a program does when it rejects the command a row gives it: it ends with an error and shows nothing; a row with `rejects` says so, and it is not a refusal"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-07 }]
 
 [[row]]

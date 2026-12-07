@@ -1,4 +1,4 @@
-# A row may say that a command's program turns it down, with `rejects` in place of `shows`.
+# A row may say that a command's program rejects it, with `rejects` in place of `shows`.
 [[row]]
 name = "a rule needs a kind"
 is = "what ast-grep asks of every rule: that it say which kinds of node it matches"

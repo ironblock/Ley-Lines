@@ -8,7 +8,7 @@ Each fact is a row. A row says what a thing is and who said so, or it gives a co
 
 > If you run X, it will show you Y.
 
-Or the program turns the command down, and the row says so with `rejects` (see [A command its program rejects](#a-command-its-program-rejects)).
+Or the program rejects the command, and the row says so with `rejects` (see [A command its program rejects](#a-command-its-program-rejects)).
 
 The row stores the command. It never stores what the command printed. So what a reader sees is the place as it is now, not as it was when the row was written. When a command stops showing what its row says, `ley check` reports the row.
 
@@ -122,7 +122,7 @@ shows = "…"
 | `said` | Who said so, and when. |
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
-| `rejects` | In place of `shows`, when the program turns the command down: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
+| `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
 | `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. |
 | `since`, `sha` | The earliest known date and commit at which the row held. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. |
 
@@ -170,10 +170,10 @@ it will show you the line that raises error QUILLON-409: 1 result.
 
 | state | what it means |
 |---|---|
-| holds | The command showed as many results as the row says. For `rejects`, the program turned the command down as its shape says a rejection looks. |
+| holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
 | differs | The command showed a different number. For `rejects`, the command ran. |
 | restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
-| could not run | The program is missing, or too old, or said it failed, or did not finish within 60 seconds. Or a path the row names is not there. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read. |
+| could not run | The program is missing, or too old, or said it failed, or did not finish within 60 seconds. Or a path the row names is not there. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
 | not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
@@ -220,8 +220,8 @@ ast-grep scan
     needs one of: --inline-rules -r --rule
     options, each with a value: --inline-rules -r --rule --globs
     a glob may only leave files out, as '!*.md': --globs
-    a rejection: exit status 8, nothing printed, and a first error line
-        that starts "Error: Cannot parse rule"
+    a rejection: exit status 8, nothing printed but white space, and a first
+        error line that starts "Error: Cannot parse rule "
 
 ast-grep outline
     list the symbols in files; each top-level symbol is one result
@@ -251,7 +251,7 @@ Running `ley check` in a repository trusts that repository as much as running `r
 
 ## A command its program rejects
 
-Some facts are that a program turns a command down. ast-grep, for one, rejects a rule that names no kind of node. A row says so with `rejects` in place of `shows`. [`fixtures/rejection`](fixtures/rejection) is a small place with such a row, and one file for its commands to run on:
+Some facts are that a program rejects a command. ast-grep, for one, rejects a rule made only of a position. A row says so with `rejects` in place of `shows`. [`fixtures/rejection`](fixtures/rejection) is a small place with such a row, and one file for its commands to run on:
 
 ```toml
 [[row]]
@@ -280,17 +280,17 @@ $ ley check
 2 rows: 2 hold.
 ```
 
-`rejects` says what kind of command the program turns down, in your words, not the program's. It is one line with no full stop, as `shows` is, and `ley check` reports it when it repeats what the program said.
+`rejects` says what kind of command the program rejects, in your words, not the program's. A rule written in the command is part of it, so `rejects` may name a kind of rule, as here. It is one line with no full stop, as `shows` is, and `ley check` reports it when it repeats what the program said.
 
-What a rejection looks like is not in the row. It is in the command's shape, and `ley shapes` prints it. For `ast-grep scan` it is exit status 8, nothing printed, and a first error line that starts "Error: Cannot parse rule". The row holds when the program does exactly that, and differs when the command runs. Any other failure could not run: a program too old for the command, a flag it does not know, or a configuration file it cannot read. Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
+What a rejection looks like is not in the row. It is in the command's shape, and `ley shapes` prints it. For `ast-grep scan` it is exit status 8, nothing printed but white space, and a first error line that starts "Error: Cannot parse rule" and a space. A warning may come before that line. The row holds when the program does exactly that, and differs when the command runs. Any other failure could not run: a program too old for the command, a flag it does not know, or a configuration file it cannot read or parse. Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
 
-`ley` does not check the program's reason. ast-grep starts every rule it rejects with the same line, whatever is wrong with it, so a rule with a misspelled language holds as well as one with no kind. That is why the example has a second row: the nearest command that runs. The two together show the reason. `ley` does not check that the second row is there. `ley check -v` prints every line the program said.
+`ley` does not check the program's reason. ast-grep starts every rule it rejects with the same line, whatever is wrong with it, so a rule with a misspelled language holds as well as one with no kind. That is why the example has a second row: the nearest command that runs. The two together show the reason. `ley` does not check that the second row is there. `ley check -v` prints every line the program said that is not blank.
 
-`ley since` dates a row with `rejects` by when its files were there. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
+`ley since` dates a row with `rejects` as it dates any row: by how far back, commit by commit, the program rejects the command. For a rule written in the command, as in the example, that is when its paths were there. For a rule file given with `-r`, it is when that file took the form the program rejects. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
 
 A program rejecting a command is not a refusal: a refusal is `ley` turning a ledger away.
 
-A rejection is nearly always a fact about a tool, not about one place. [Kung Fu](https://github.com/ironblock/Kung-Fu) keeps such ledgers, beside a few small files for the commands to run on.
+The example's rejection is a fact about ast-grep, not about this place, so by [What belongs in a ledger](#what-belongs-in-a-ledger) it belongs with [Kung Fu](https://github.com/ironblock/Kung-Fu). For now Kung Fu keeps its facts about what ast-grep rejects in a file of facts with its own check, not in a ledger. A rejection can also be a fact about one place, as when the rule is a file in that place, given with `-r`.
 
 ## What belongs in a ledger
 

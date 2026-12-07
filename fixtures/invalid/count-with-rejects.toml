@@ -1,5 +1,5 @@
 # refused: count
-# A command that its program turns down shows no results, so there is nothing to count.
+# A command that its program rejects shows no results, so there is nothing to count.
 [[row]]
 name = "a rule needs a kind"
 run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' src"

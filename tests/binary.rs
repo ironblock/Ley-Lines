@@ -1396,7 +1396,7 @@ fn since_says_plainly_when_there_are_no_commits() {
     );
 }
 
-// A row with `rejects` (Ley Lines #3): its program turns its command down.
+// A row with `rejects` (Ley Lines #3): its program rejects its command.
 
 /// A small place with one file for ast-grep to read, for the tests below.
 fn facts_place() -> tempfile::TempDir {
@@ -1466,7 +1466,21 @@ fn a_rejection_is_only_what_the_shape_says_it_is() {
             "1 row: 1 holds.\n".to_string(),
             0,
         ),
-        // A configuration file that cannot be read exits with 8 too.
+        // A warning may come before the error line.
+        (
+            "echo 'Warning: custom languages are ignored' >&2; echo 'Error: Cannot parse rule INLINE_RULES' >&2; exit 8",
+            "1 row: 1 holds.\n".to_string(),
+            0,
+        ),
+        // The right line, with another status.
+        (
+            "echo 'Error: Cannot parse rule INLINE_RULES' >&2; exit 1",
+            format!(
+                "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse rule INLINE_RULES. {not_one}\n    {command}\n1 row: 1 could not run.\n"
+            ),
+            1,
+        ),
+        // A configuration file that cannot be parsed exits with 8 too.
         (
             "echo 'Error: Cannot parse configuration' >&2; exit 8",
             format!(
@@ -1497,7 +1511,7 @@ fn a_rejection_is_only_what_the_shape_says_it_is() {
             ),
             1,
         ),
-        // It printed something, so it did not only turn the command down.
+        // It printed something, so it did not only reject the command.
         (
             "echo '{\"text\":\"2\"}'; echo 'Error: Cannot parse rule INLINE_RULES' >&2; exit 8",
             format!(
@@ -1612,12 +1626,12 @@ fn rejects_that_repeats_what_the_program_said_is_reported() {
 }
 
 #[test]
-fn a_configuration_file_that_cannot_be_read_is_not_a_rejection() {
+fn a_configuration_file_that_cannot_be_parsed_is_not_a_rejection() {
     if !have(&["ast-grep"]) {
         return;
     }
     // ast-grep reads an sgconfig.yml in the place or above it, and exits with 8 when
-    // it cannot parse one, as it does for a rule it turns down.
+    // it cannot parse one, as it does for a rule it rejects.
     let holder = facts_place();
     fs::write(holder.path().join("sgconfig.yml"), "ruleDirs: [\n").unwrap();
     let place = holder.path().join("place");
@@ -1634,12 +1648,33 @@ fn a_configuration_file_that_cannot_be_read_is_not_a_rejection() {
 }
 
 #[test]
+fn a_row_with_shows_on_a_command_its_program_rejects_could_not_run() {
+    if !have(&["ast-grep"]) {
+        return;
+    }
+    // Even with `count = 0`: a rejection is not a command that showed nothing.
+    let holder = facts_place();
+    let place = holder.path().join("place");
+    let row = rejects_row(NO_KIND, "facts", POSITION).replace(
+        &format!("rejects = \"{POSITION}\""),
+        "shows = \"each node that is the second of its list\"\ncount = 0",
+    );
+    one_row(&place, &row);
+    let output = ley(&place, &["check"]);
+    assert_eq!(
+        stdout(&output),
+        "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse rule INLINE_RULES\n    ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts\n1 row: 1 could not run.\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
 fn ley_does_not_check_the_reason_a_program_gives() {
     if !have(&["ast-grep"]) {
         return;
     }
     // The known gap, held here so that the README's sentence stays true. ast-grep
-    // opens every rule it turns down with the same line, so a rule turned down for
+    // opens every rule it rejects with the same line, so a rule rejected for
     // another reason holds as well.
     let holder = facts_place();
     let place = holder.path().join("place");
@@ -1671,6 +1706,66 @@ fn since_dates_a_rejection_by_when_its_path_appeared() {
             "ley.toml:1: \"a rule needs a kind\": true since at least 2026-02-01 (commit {}, held at 2 commits): new\nRecorded 1 row in ley.toml.\n",
             &made[..12]
         )
+    );
+    assert!(output.status.success());
+}
+
+#[test]
+fn since_counts_a_rule_file_the_program_rejected_as_a_break() {
+    if !have(&["ast-grep", "git"]) {
+        return;
+    }
+    // For a row with `shows`, a rejection at an older commit is a commit at which
+    // the row did not hold, not one at which the program could not run.
+    let history = History::new();
+    fs::create_dir_all(history.dir.join("src/facts")).unwrap();
+    fs::create_dir_all(history.dir.join("rules")).unwrap();
+    fs::write(history.dir.join("src/facts/args.js"), "f(1, 2, 3);\n").unwrap();
+    let broke = history.commit(
+        "rules/r.yml",
+        "id: r\nlanguage: js\nrule: {nthChild: 2}\n",
+        "2026-01-01",
+    );
+    let fixed = history.commit(
+        "rules/r.yml",
+        "id: r\nlanguage: js\nrule: {kind: number, nthChild: 2}\n",
+        "2026-02-01",
+    );
+    one_row(
+        &history.dir,
+        "name = \"a rule needs a kind\"\nrun = \"ast-grep scan -r rules/r.yml src/facts\"\nshows = \"each number that is the second of its list\"\n",
+    );
+    history.commit_all("2026-03-01");
+    let output = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "ley.toml:1: \"a rule needs a kind\": true since at least 2026-02-01 (commit {}, held at 2 commits): new\nRecorded 1 row in ley.toml.\n",
+            &fixed[..12]
+        ),
+        "{}",
+        &broke[..12]
+    );
+    assert!(output.status.success());
+}
+
+#[test]
+fn since_says_when_the_command_of_a_rejects_row_runs_now() {
+    if !have(&["ast-grep", "git"]) {
+        return;
+    }
+    let history = History::new();
+    fs::create_dir_all(history.dir.join("src/facts")).unwrap();
+    history.commit("src/facts/args.js", "f(1, 2, 3);\n", "2026-01-01");
+    one_row(
+        &history.dir,
+        &REJECTED.replace("{nthChild: 2}", "{kind: number, nthChild: 2}"),
+    );
+    history.commit_all("2026-02-01");
+    let output = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stdout(&output),
+        "ley.toml:1: \"a rule needs a kind\": does not hold at the current commit (the command ran and showed 1): nothing recorded\nNothing to record.\n"
     );
     assert!(output.status.success());
 }

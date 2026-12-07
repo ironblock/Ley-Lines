@@ -35,7 +35,7 @@ pub enum Outcome {
     },
     /// The command showed nothing that can be counted.
     Failed { why: String, fault: Fault },
-    /// The program turned the command down, as its shape says a rejection looks.
+    /// The program rejected the command, as its shape says a rejection looks.
     /// `said` is everything it said on standard error.
     Rejected { why: String, said: String },
 }
@@ -57,7 +57,7 @@ pub enum Fault {
 struct Failure {
     why: String,
     fault: Fault,
-    /// Everything it said, when it turned the command down as its shape says.
+    /// Everything it said, when it rejected the command as its shape says.
     rejected: Option<String>,
 }
 
@@ -182,16 +182,17 @@ fn start(
     }
 }
 
-/// The first line a program said, when it turned the command down as its shape
-/// says a rejection looks: it exited with the shape's status, printed nothing, and
-/// the first line it said starts as the shape lists. Any other failure is not a
+/// The first error line a program said, when it rejected the command as its shape
+/// says a rejection looks: it exited with the shape's status, printed nothing but
+/// white space, and the first line it said that reports an error starts as the
+/// shape lists. A warning may come before it. Any other failure is not a
 /// rejection: an unknown flag, a program too old for the command, or a broken
-/// configuration file outside the place.
+/// configuration file in the place or above it.
 pub fn rejected<'a>(rejection: &Rejection, code: i32, out: &str, err: &'a str) -> Option<&'a str> {
     if code != rejection.status || !out.trim().is_empty() {
         return None;
     }
-    let first = err.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let first = err.lines().find(|line| reports_an_error(line))?.trim();
     rejection
         .opens
         .iter()
@@ -355,9 +356,34 @@ mod tests {
         );
         // A blank first line, and line ends of two characters.
         assert!(rejected(&scan, 8, "\n", "\r\n  Error: Cannot parse rule r.yml\r\n").is_some());
-        // A configuration file that cannot be read, in the place or above it.
+        // A warning before the error line, as ast-grep prints when an sgconfig.yml
+        // declares custom languages.
+        let warned =
+            "Warning: custom languages are ignored\nError: Cannot parse rule INLINE_RULES\n";
+        assert_eq!(
+            rejected(&scan, 8, "", warned),
+            Some("Error: Cannot parse rule INLINE_RULES")
+        );
+        // The right line with any other status.
+        assert_eq!(rejected(&scan, 0, "", rule), None);
+        assert_eq!(rejected(&scan, 1, "", rule), None);
+        // An error line that holds the opening but does not start with it.
+        assert_eq!(
+            rejected(&scan, 8, "", "error: Error: Cannot parse rule r.yml\n"),
+            None
+        );
+        // A configuration file that cannot be parsed, in the place or above it.
         assert_eq!(
             rejected(&scan, 8, "", "Error: Cannot parse configuration\n"),
+            None
+        );
+        assert_eq!(
+            rejected(
+                &scan,
+                8,
+                "",
+                "Warning: custom languages are ignored\nError: Cannot parse configuration\n"
+            ),
             None
         );
         // A program too old for the command, or a flag it does not know.

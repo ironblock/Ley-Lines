@@ -50,12 +50,12 @@ pub struct Shape {
     pub options: Vec<String>,
     #[serde(default)]
     pub path_options: Vec<String>,
-    /// What the program does when it turns a command down, for a row with `rejects`.
+    /// What the program does when it rejects a command, for a row with `rejects`.
     #[serde(default)]
     pub rejection: Option<Rejection>,
 }
 
-/// How a program turns a command down: the status it exits with, and how the first
+/// How a program rejects a command: the status it exits with, and how the first
 /// line it says on standard error starts. It prints nothing on standard output.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -102,7 +102,7 @@ pub struct Plan {
     pub paths: Vec<String>,
     /// The shape's name, as `ley shapes` prints it.
     pub title: String,
-    /// How the program turns a command down, when the shape says.
+    /// How the program rejects a command, when the shape says.
     pub rejection: Option<Rejection>,
 }
 
@@ -312,13 +312,9 @@ pub fn describe() -> String {
             ));
         }
         if let Some(rejection) = &shape.rejection {
-            let opens: Vec<String> = rejection
-                .opens
-                .iter()
-                .map(|o| format!("\"{}\"", o.trim_end()))
-                .collect();
+            let opens: Vec<String> = rejection.opens.iter().map(|o| format!("\"{o}\"")).collect();
             out.push_str(&format!(
-                "    a rejection: exit status {}, nothing printed, and a first error line\n        that starts {}\n",
+                "    a rejection: exit status {}, nothing printed but white space, and a first\n        error line that starts {}\n",
                 rejection.status,
                 opens.join(" or ")
             ));

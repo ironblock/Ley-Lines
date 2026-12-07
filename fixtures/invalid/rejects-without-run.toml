@@ -1,5 +1,5 @@
 # refused: rejects
-# `rejects` says what kind of command a program turns down, so it needs the command.
+# `rejects` says what kind of command a program rejects, so it needs the command.
 [[row]]
 name = "a rule needs a kind"
 is = "what ast-grep asks of every rule"
