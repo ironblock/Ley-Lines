@@ -123,22 +123,26 @@ shows = "…"
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
-| `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. But see below the table. |
+| `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
 | `since`, `sha` | The earliest known date and commit at which the row held. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
-
-A row with `count = 0` holds whenever its command shows nothing, for any reason. The search may have read no file: a glob, a type or a language can leave every file out, and a directory can hold no file that the program reads. Or it read files, and the pattern is spelled wrong. `ley` does not tell these apart, and the command's output does not either. A program can say which files it read. Run the command with the flags that `ley shapes` says `ley` adds, so that it reads what `ley`'s run reads. Put one of these flags before any `--`:
-
-- `rg`: `--stats`. It prints "N files searched". With `--files` it prints nothing.
-- `ast-grep run` and `ast-grep scan`: `--inspect entity`. On standard error, it prints a line for each file that ast-grep parsed. For `scan`, the line also says how many rules it applied to that file. (`--inspect summary` counts files that ast-grep did not parse, too.)
-- `ast-grep outline`: it takes no `--inspect`. Run it with `--items all`, and without `--match` or `--type`. If it lists an item, it read a file. If it lists none, you cannot tell: it does not list a file that has no item.
 
 A row is a `[[row]]` block, and every field of the row sits inside it, on a line of its own. TOML has other ways to write the same rows: all the fields on one line, or the sources in a `[[row.said]]` block of their own. `ley` refuses both, so a row is written one way only. The `=` signs may be lined up or not: `ley` does not mind, and `ley since` writes its two lines to match the block.
 
 Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that has no shape of its own, and many emoji are typed with a mark that asks for their coloured form. A ledger can hold neither yet. Letters that look alike across scripts are not found.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
+
+### A count of 0
+
+A row with `count = 0` holds whenever its command runs and shows no result, whatever the reason. The command may have searched no file. A glob, a file type or a language can leave every file out. A directory can hold no file that the program searches. Or it searched files, and the pattern is spelled wrong. `ley` does not tell these apart. The command's output does not either.
+
+To look for yourself, run the command with the flags that `ley shapes` says `ley` adds, and with one flag more. Put all of them before any `--`:
+
+- `rg`: `--stats`. It prints "N files searched". With `--files` it prints no count. There, a count of 0 already says that rg found no file to search.
+- `ast-grep run` and `ast-grep scan`: `--inspect entity`. It prints lines on standard error. A line with `language=` names a file that ast-grep searched. For `scan`, that line also says how many rules ast-grep applied to the file. A line with `skipped=` names a file that ast-grep did not search, and so does a file with no line.
+- `ast-grep outline`: it takes no `--inspect`. Use `--items all` in place of any `--items`, and leave out `--match` and `--type`: they choose symbols, not files. If it prints a file, it searched that file. If it prints nothing, you cannot tell.
 
 ## The commands
 
