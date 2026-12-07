@@ -136,13 +136,7 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 
 ### A count of 0
 
-A row with `count = 0` holds whenever its command runs and shows no result, whatever the reason. The command may have searched no file. A glob, a file type or a language can leave every file out. A directory can hold no file that the program searches. Or it searched files, and the pattern is spelled wrong. `ley` does not tell these apart. The command's output does not either.
-
-To look for yourself, run the command with the flags that `ley shapes` says `ley` adds, and with one flag more. Put all of them before any `--`:
-
-- `rg`: `--stats`. It prints "N files searched". With `--files` it prints no count. There, a count of 0 already says that rg found no file to search.
-- `ast-grep run` and `ast-grep scan`: `--inspect entity`. It prints lines on standard error. A line with `language=` names a file that ast-grep searched. For `scan`, that line also says how many rules ast-grep applied to the file. A line with `skipped=` names a file that ast-grep did not search. A file with no line was not searched either.
-- `ast-grep outline`: it takes no `--inspect`. Use `--items all` in place of any `--items`, and leave out `--match` and `--type`: they choose symbols, not files. If it prints a file, it searched that file. If it prints nothing, you cannot tell.
+A row with `count = 0` holds whenever its command runs and shows no result. That is so when the thing is truly not there. It is also so when the command searched no file: a glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches. And it is so when the pattern or the rule is written wrong. `ley` does not tell these apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
 
 ## The commands
 
