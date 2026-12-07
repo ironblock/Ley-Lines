@@ -123,7 +123,7 @@ shows = "…"
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
-| `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. |
+| `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. A row with 0 also holds when its search read no file at all, as with a glob that leaves every file out, and `ley` does not tell the two apart. To see which, run the command yourself: `rg` with `--stats` prints how many files it searched, and `ast-grep run` or `ast-grep scan` with `--inspect summary` prints `scannedFileCount`. `ast-grep outline` takes no `--inspect`. |
 | `since`, `sha` | The earliest known date and commit at which the row held. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
