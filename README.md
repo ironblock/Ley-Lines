@@ -123,7 +123,7 @@ shows = "…"
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
-| `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. |
+| `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
 | `since`, `sha` | The earliest known date and commit at which the row held. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
@@ -133,6 +133,10 @@ A row is a `[[row]]` block, and every field of the row sits inside it, on a line
 Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that has no shape of its own, and many emoji are typed with a mark that asks for their coloured form. A ledger can hold neither yet. Letters that look alike across scripts are not found.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
+
+### A count of 0
+
+A row with `count = 0` holds whenever its command runs and shows no result. That is so when the thing is truly not there. It is also so when the command searched no file: a glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches. And it is so when the pattern or the rule is written wrong. `ley` does not tell these apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
 
 ## The commands
 
