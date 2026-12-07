@@ -182,17 +182,18 @@ fn start(
     }
 }
 
-/// The first error line a program said, when it rejected the command as its shape
-/// says a rejection looks: it exited with the shape's status, printed nothing but
-/// white space, and the first line it said that reports an error starts as the
-/// shape lists. A warning may come before it. Any other failure is not a
-/// rejection: an unknown flag, a program too old for the command, or a broken
-/// configuration file in the place or above it.
+/// The first line a program said, when it rejected the command as its shape says
+/// a rejection looks: it exited with the shape's status, printed nothing but white
+/// space, and the first line it said on standard error starts as the shape lists.
+/// Blank lines are passed over, and nothing else is: a line before that one, even
+/// a warning, is output `ley` does not know, so the row could not run. Any other
+/// failure is not a rejection either: an unknown flag, a program too old for the
+/// command, or a broken configuration file in the place or above it.
 pub fn rejected<'a>(rejection: &Rejection, code: i32, out: &str, err: &'a str) -> Option<&'a str> {
     if code != rejection.status || !out.trim().is_empty() {
         return None;
     }
-    let first = err.lines().find(|line| reports_an_error(line))?.trim();
+    let first = err.lines().map(str::trim).find(|line| !line.is_empty())?;
     rejection
         .opens
         .iter()
@@ -356,13 +357,25 @@ mod tests {
         );
         // A blank first line, and line ends of two characters.
         assert!(rejected(&scan, 8, "\n", "\r\n  Error: Cannot parse rule r.yml\r\n").is_some());
-        // A warning before the error line, as ast-grep prints when an sgconfig.yml
-        // declares custom languages.
+        // A warning before the line, as ast-grep prints when an sgconfig.yml declares
+        // custom languages that this machine has not trusted. A rule in such a
+        // language is rejected here and may run for a reader who trusts the place.
         let warned =
             "Warning: custom languages are ignored\nError: Cannot parse rule INLINE_RULES\n";
+        assert_eq!(rejected(&scan, 8, "", warned), None);
+        // Nor any other line before it.
         assert_eq!(
-            rejected(&scan, 8, "", warned),
-            Some("Error: Cannot parse rule INLINE_RULES")
+            rejected(&scan, 8, "", "fatal: x\nError: Cannot parse rule r.yml\n"),
+            None
+        );
+        assert_eq!(
+            rejected(
+                &scan,
+                8,
+                "",
+                "Error: Cannot parse configuration\nError: Cannot parse rule r.yml\n"
+            ),
+            None
         );
         // The right line with any other status.
         assert_eq!(rejected(&scan, 0, "", rule), None);

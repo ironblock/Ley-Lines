@@ -1,8 +1,9 @@
 //! `ley since`: find the earliest commit at which each row held.
 //!
 //! "Held" means the row's command, as written now, showed the number of results
-//! the row says, or, for a row with `rejects`, that its program rejected it. `ley` walks back from the current commit, one commit at a time,
-//! and stops at the first commit where the row does not hold. It does not bisect:
+//! the row says, or, for a row with `rejects`, that its program rejected it.
+//! `ley` walks back from the current commit, one commit at a time, and stops at
+//! the first commit where the row does not hold. It does not bisect:
 //! a fact can hold, break and hold again, and a bisect would then give the wrong
 //! start.
 //!

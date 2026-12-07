@@ -56,7 +56,8 @@ pub struct Shape {
 }
 
 /// How a program rejects a command: the status it exits with, and how the first
-/// line it says on standard error starts. It prints nothing on standard output.
+/// line it says on standard error starts. It prints nothing on standard output
+/// but white space.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rejection {
@@ -314,7 +315,7 @@ pub fn describe() -> String {
         if let Some(rejection) = &shape.rejection {
             let opens: Vec<String> = rejection.opens.iter().map(|o| format!("\"{o}\"")).collect();
             out.push_str(&format!(
-                "    a rejection: exit status {}, nothing printed but white space, and a first\n        error line that starts {}\n",
+                "    a rejection: exit status {}, nothing printed but white space, and a first\n        line on standard error that starts {}\n",
                 rejection.status,
                 opens.join(" or ")
             ));

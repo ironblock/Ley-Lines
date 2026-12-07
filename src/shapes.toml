@@ -86,9 +86,9 @@ needs_one_of = ["--inline-rules", "-r", "--rule"]
 options = ["--inline-rules", "-r", "--rule", "--globs"]
 path_options = ["-r", "--rule"]
 # What scan does when it rejects a rule: it exits with 8, prints nothing, and
-# its first error line names the rule. It also exits with 8 when an sgconfig.yml
-# or sgconfig.yaml in or above the place cannot be parsed, with another first
-# error line. That is no rejection.
+# its first line on standard error names the rule. It also exits with 8 when an
+# sgconfig.yml or sgconfig.yaml in or above the place cannot be parsed, with
+# another first line. That is no rejection.
 rejection = { status = 8, opens = ["Error: Cannot parse rule "] }
 
 [[shape]]

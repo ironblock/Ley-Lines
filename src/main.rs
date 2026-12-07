@@ -95,8 +95,9 @@ enum Cmd {
     ///
     /// A row with `rejects` holds when its program rejects the command as
     /// `ley shapes` says a rejection looks: an exit status, nothing printed but
-    /// white space, and the start of the first error line. It differs when the command runs. Any
-    /// other failure, a program too old for the command for one, could not run.
+    /// white space, and the start of the first line on standard error. It differs
+    /// when the command runs. Any other failure, a program too old for the command
+    /// for one, could not run.
     /// `ley` does not check the program's reason.
     ///
     /// A row with no command has nothing to run. It is counted, and it never

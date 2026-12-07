@@ -221,7 +221,7 @@ ast-grep scan
     options, each with a value: --inline-rules -r --rule --globs
     a glob may only leave files out, as '!*.md': --globs
     a rejection: exit status 8, nothing printed but white space, and a first
-        error line that starts "Error: Cannot parse rule "
+        line on standard error that starts "Error: Cannot parse rule "
 
 ast-grep outline
     list the symbols in files; each top-level symbol is one result
@@ -251,7 +251,7 @@ Running `ley check` in a repository trusts that repository as much as running `r
 
 ## A command its program rejects
 
-Some facts are that a program rejects a command. ast-grep, for one, rejects a rule made only of a position. A row says so with `rejects` in place of `shows`. [`fixtures/rejection`](fixtures/rejection) is a small place with such a row, and one file for its commands to run on:
+Some facts are that a program rejects a command. ast-grep, for one, rejects the rule `{nthChild: 2}`, which gives only a position. A row says so with `rejects` in place of `shows`. [`fixtures/rejection`](fixtures/rejection) is a small place with such a row, and one file for its commands to run on:
 
 ```toml
 [[row]]
@@ -282,11 +282,13 @@ $ ley check
 
 `rejects` says what kind of command the program rejects, in your words, not the program's. A rule written in the command is part of it, so `rejects` may name a kind of rule, as here. It is one line with no full stop, as `shows` is, and `ley check` reports it when it repeats what the program said.
 
-What a rejection looks like is not in the row. It is in the command's shape, and `ley shapes` prints it. For `ast-grep scan` it is exit status 8, nothing printed but white space, and a first error line that starts "Error: Cannot parse rule" and a space. A warning may come before that line. The row holds when the program does exactly that, and differs when the command runs. Any other failure could not run: a program too old for the command, a flag it does not know, or a configuration file it cannot read or parse. Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
+What a rejection looks like is not in the row. It is in the command's shape, and `ley shapes` prints it. For `ast-grep scan` it is exit status 8, nothing printed but white space, and a first line on standard error that starts "Error: Cannot parse rule" and a space, and goes on. Blank lines and spaces before it do not count; any other line does. The row holds when the program does exactly that, and differs when the command runs. Any other failure could not run: a program too old for the command, a flag it does not know, or a configuration file it cannot read or parse. Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
 
-`ley` does not check the program's reason. ast-grep starts every rule it rejects with the same line, whatever is wrong with it, so a rule with a misspelled language holds as well as one with no kind. That is why the example has a second row: the nearest command that runs. The two together show the reason. `ley` does not check that the second row is there. `ley check -v` prints every line the program said that is not blank.
+So a warning before the rejection makes the row could not run. ast-grep prints one when an `sgconfig.yml` in the place or above it declares custom languages that this machine has not trusted. A rule in such a language is then rejected on this machine, and may run on one that trusts the place, so `ley` does not pass the warning. It does not pass it for a rule in any other language either.
 
-`ley since` dates a row with `rejects` as it dates any row: by how far back, commit by commit, the program rejects the command. For a rule written in the command, as in the example, that is when its paths were there. For a rule file given with `-r`, it is when that file took the form the program rejects. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
+`ley` does not check the program's reason. ast-grep starts every rule it rejects with the same line, whatever is wrong with it, so a rule with a misspelled language holds as well as one made only of a position. That is why the example has a second row: the nearest command that runs. The two together show the reason. `ley` does not check that the second row is there. `ley check -v` prints every line the program said that is not blank.
+
+`ley since` dates a row with `rejects` as it dates any row: by how far back, commit by commit, the program rejects the command. The walk ends at the first commit where anything else happens: a path the row names was not there yet, a rule file given with `-r` had a form the program runs, or a configuration file in the place made the program say something else first. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
 
 A program rejecting a command is not a refusal: a refusal is `ley` turning a ledger away.
 

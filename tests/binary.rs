@@ -1466,11 +1466,13 @@ fn a_rejection_is_only_what_the_shape_says_it_is() {
             "1 row: 1 holds.\n".to_string(),
             0,
         ),
-        // A warning may come before the error line.
+        // Any line before that one, even a warning.
         (
             "echo 'Warning: custom languages are ignored' >&2; echo 'Error: Cannot parse rule INLINE_RULES' >&2; exit 8",
-            "1 row: 1 holds.\n".to_string(),
-            0,
+            format!(
+                "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse rule INLINE_RULES. {not_one}\n    {command}\n1 row: 1 could not run.\n"
+            ),
+            1,
         ),
         // The right line, with another status.
         (
@@ -1640,6 +1642,33 @@ fn a_configuration_file_that_cannot_be_parsed_is_not_a_rejection() {
     assert!(
         stdout(&output).starts_with(
             "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse configuration. That is not a rejection"
+        ),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn a_warning_before_the_rejection_could_not_run() {
+    if !have(&["ast-grep"]) {
+        return;
+    }
+    // ast-grep warns first when an sgconfig.yml declares custom languages that this
+    // machine has not trusted. A rule in such a language is then rejected here, and
+    // may run for a reader who trusts the place, so `ley` does not pass the warning.
+    let holder = facts_place();
+    fs::write(
+        holder.path().join("sgconfig.yml"),
+        "customLanguages:\n  foo:\n    libraryPath: nowhere.so\n    extensions: [foo]\n",
+    )
+    .unwrap();
+    let place = holder.path().join("place");
+    one_row(&place, &rejects_row(NO_KIND, "facts", POSITION));
+    let output = ley(&place, &["check"]);
+    assert!(
+        stdout(&output).starts_with(
+            "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse rule INLINE_RULES. That is not a rejection"
         ),
         "{}",
         stdout(&output)
