@@ -28,6 +28,9 @@ A row is a block of ley.toml, with one field on each line:
   run     a command; `ley shapes` lists the commands `ley check` will run
   shows   what kind of thing the command shows, not the thing itself;
           it completes the sentence \"it will show you …\"
+  rejects in place of `shows`, when the command's program turns it down:
+          what kind of command it rejects, in your words, not the program's;
+          it completes the sentence \"It rejects …\"
   count   how many results the command shows: 1 when left out, 0 when the
           command shows nothing
   since, sha    written by `ley since`
@@ -90,9 +93,15 @@ enum Cmd {
     /// "not checked": the command fits no shape, so `ley` did not run it. See
     /// `ley shapes`.
     ///
+    /// A row with `rejects` holds when its program turns the command down as
+    /// `ley shapes` says a rejection looks: an exit status, nothing printed, and
+    /// the start of the first error line. It differs when the command runs. Any
+    /// other failure, a program too old for the command for one, could not run.
+    /// `ley` does not check the program's reason.
+    ///
     /// A row with no command has nothing to run. It is counted, and it never
-    /// fails. A row is judged by what its command shows, never by the
-    /// command's exit status.
+    /// fails. A row with `shows` is judged by what its command shows, never by
+    /// the command's exit status.
     ///
     /// Commands run in the ledger's directory, with no shell. `ley check` exits
     /// with 0 when every command that ran holds. It exits with 1 when a row

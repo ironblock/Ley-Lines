@@ -16,15 +16,15 @@ use crate::text::hidden;
 pub const FILE_NAME: &str = "ley.toml";
 
 /// Every key a row may carry, in the order they are usually written.
-pub const KEYS: [&str; 8] = [
-    "name", "is", "said", "run", "shows", "count", "since", "sha",
+pub const KEYS: [&str; 9] = [
+    "name", "is", "said", "run", "shows", "rejects", "count", "since", "sha",
 ];
 
 /// Every reason `parse` refuses a ledger: its refusals. Each has at least one file
 /// in `fixtures/invalid`, whose first line names it. A refusal is not one of the
 /// rules of the README. Some refusals carry out a rule, as `stored-output` carries out
 /// "no stored output", and some rules no program can check.
-pub const REFUSALS: [&str; 13] = [
+pub const REFUSALS: [&str; 14] = [
     "toml",
     "top-level",
     "layout",
@@ -35,6 +35,7 @@ pub const REFUSALS: [&str; 13] = [
     "stored-output",
     "empty-row",
     "shows",
+    "rejects",
     "count",
     "source",
     "since",
@@ -105,14 +106,31 @@ pub struct Source {
     pub on: Date,
 }
 
-/// "If you run `run`, it will show you `shows`."
+/// "If you run `run`, it will show you `shows`", or "… the program will reject it".
 #[derive(Debug, Clone)]
 pub struct Pointer {
     pub run: String,
-    pub shows: String,
-    /// How many results the command shows.
-    pub count: u64,
+    pub says: Says,
     pub since: Option<Since>,
+}
+
+/// What a pointer says its command does.
+#[derive(Debug, Clone)]
+pub enum Says {
+    /// The command shows this kind of thing, this many times.
+    Shows { shows: String, count: u64 },
+    /// The command's program turns it down. What kind of command that is.
+    Rejects(String),
+}
+
+impl Pointer {
+    /// The author's words: what kind of thing is shown, or what kind of command is rejected.
+    pub fn words(&self) -> &str {
+        match &self.says {
+            Says::Shows { shows, .. } => shows,
+            Says::Rejects(rejects) => rejects,
+        }
+    }
 }
 
 /// The earliest date, and commit, at which the pointer is known to have held.
@@ -362,11 +380,12 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
     let is = text(table, "is", line, &mut local);
     let run = text(table, "run", line, &mut local);
     let shows = text(table, "shows", line, &mut local);
+    let rejects = text(table, "rejects", line, &mut local);
     for p in local {
         problem(p.refusal, p.message);
     }
 
-    for (key, value) in [("is", &is), ("shows", &shows)] {
+    for (key, value) in [("is", &is), ("shows", &shows), ("rejects", &rejects)] {
         let Some(value) = value else { continue };
         if value.ends_with('.') {
             problem(
@@ -385,6 +404,22 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         }
     }
 
+    if let Some(rejects) = &rejects {
+        let lower = rejects.to_lowercase();
+        if let Some(opening) = ["no ", "nothing", "that ", "whether "]
+            .into_iter()
+            .find(|opening| lower.starts_with(opening))
+        {
+            problem(
+                "rejects",
+                format!(
+                    "`rejects` starts with \"{}\": it names what kind of command the program \
+                     rejects, so that \"It rejects …\" reads as a sentence",
+                    opening.trim()
+                ),
+            );
+        }
+    }
     if let Some(shows) = &shows {
         let lower = shows.to_lowercase();
         if let Some(opening) = ["no ", "nothing", "that ", "whether "]
@@ -478,10 +513,33 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
             "a row says what the thing is (`is`), or gives a command that shows it (`run`)".into(),
         );
     }
-    if has("run") && !has("shows") {
+    if has("run") && !has("shows") && !has("rejects") {
         problem(
             "shows",
-            "`run` needs `shows`: what the command will show the reader".into(),
+            "`run` needs `shows`: what the command will show the reader. \
+             Or `rejects`, when its program turns the command down"
+                .into(),
+        );
+    }
+    if has("rejects") && !has("run") {
+        problem(
+            "rejects",
+            "`rejects` needs `run`: the command that the program turns down".into(),
+        );
+    }
+    if has("rejects") && has("shows") {
+        problem(
+            "rejects",
+            "a row has `shows` or `rejects`, not both: a command shows something, \
+             or its program turns it down"
+                .into(),
+        );
+    }
+    if has("rejects") && has("count") {
+        problem(
+            "count",
+            "`count` goes with `shows`: a command that its program turns down shows no results"
+                .into(),
         );
     }
     if has("shows") && !has("run") {
@@ -528,10 +586,17 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
     }
 
     let definition = is.map(|is| Definition { is, said });
-    let pointer = run.zip(shows).map(|(run, shows)| Pointer {
+    let says = match (shows, rejects) {
+        (Some(shows), _) => Some(Says::Shows {
+            shows,
+            count: count.unwrap_or(1),
+        }),
+        (None, Some(rejects)) => Some(Says::Rejects(rejects)),
+        (None, None) => None,
+    };
+    let pointer = run.zip(says).map(|(run, says)| Pointer {
         run,
-        shows,
-        count: count.unwrap_or(1),
+        says,
         since: since.map(|date| Since { date, sha }),
     });
     let body = match (definition, pointer) {
@@ -939,6 +1004,29 @@ pub fn record_since(text: &str, updates: &[(usize, Option<Since>)]) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_is_read_and_held_to_the_rules_of_text() {
+        let row = |rejects: &str| {
+            format!(
+                "[[row]]\nname = \"a\"\nrun = \"ast-grep scan --inline-rules '{{id: r, language: js, rule: {{nthChild: 2}}}}' src\"\nrejects = \"{rejects}\"\n"
+            )
+        };
+        let rows = parse(&row("a rule made only of a position")).unwrap();
+        let pointer = rows[0].pointer().unwrap();
+        assert!(
+            matches!(&pointer.says, Says::Rejects(words) if words == "a rule made only of a position")
+        );
+        assert_eq!(pointer.words(), "a rule made only of a position");
+        for (rejects, refusal) in [
+            ("a rule made only of a position.", "text"),
+            ("the rule at src/a.rs:12", "stored-output"),
+        ] {
+            let problems = parse(&row(rejects)).unwrap_err();
+            let refusals: Vec<&str> = problems.iter().map(|p| p.refusal).collect();
+            assert_eq!(refusals, [refusal], "{rejects}");
+        }
+    }
 
     #[test]
     fn stored_output_is_found() {

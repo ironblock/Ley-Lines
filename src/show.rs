@@ -1,10 +1,12 @@
 //! `ley show`: print what the ledger says about a name.
 //!
 //! The author of a row supplies the parts. `ley` supplies the sentence, and the
-//! sentence is always a statement of fact: "If you run X, it will show you Y."
+//! sentence is always a statement of fact: "If you run X, it will show you Y." Or,
+//! for a row with `rejects`: "If you run X, P will reject it. It rejects Y."
 //! It never tells the reader to run anything.
 
-use crate::ledger::{Ledger, Row};
+use crate::command;
+use crate::ledger::{Ledger, Row, Says};
 use crate::text;
 
 /// The rows a query selects: every row with that name, or, if there is none,
@@ -42,11 +44,25 @@ pub fn sentences(row: &Row) -> String {
         if !out.is_empty() {
             out.push('\n');
         }
-        let results = text::count(pointer.count, "result", "results");
-        out.push_str(&format!(
-            "If you run\n    {}\nit will show you {}: {results}.\n",
-            pointer.run, pointer.shows
-        ));
+        match &pointer.says {
+            Says::Shows { shows, count } => {
+                let results = text::count(*count, "result", "results");
+                out.push_str(&format!(
+                    "If you run\n    {}\nit will show you {shows}: {results}.\n",
+                    pointer.run
+                ));
+            }
+            Says::Rejects(rejects) => {
+                let program = command::split(&pointer.run)
+                    .ok()
+                    .and_then(|words| words.into_iter().next())
+                    .unwrap_or_else(|| "the program".into());
+                out.push_str(&format!(
+                    "If you run\n    {}\n{program} will reject it. It rejects {rejects}.\n",
+                    pointer.run
+                ));
+            }
+        }
         if let Some(since) = &pointer.since {
             match &since.sha {
                 Some(sha) => out.push_str(&format!(

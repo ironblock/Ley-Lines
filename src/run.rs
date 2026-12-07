@@ -17,7 +17,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::shape::{Counts, Plan};
+use crate::shape::{Counts, Plan, Rejection};
 use crate::text::shown;
 
 /// How long one command may take.
@@ -35,6 +35,9 @@ pub enum Outcome {
     },
     /// The command showed nothing that can be counted.
     Failed { why: String, fault: Fault },
+    /// The program turned the command down, as its shape says a rejection looks.
+    /// `said` is everything it said on standard error.
+    Rejected { why: String, said: String },
 }
 
 /// What kind of thing kept a command from showing anything that can be counted.
@@ -54,6 +57,8 @@ pub enum Fault {
 struct Failure {
     why: String,
     fault: Fault,
+    /// Everything it said, when it turned the command down as its shape says.
+    rejected: Option<String>,
 }
 
 impl Failure {
@@ -62,6 +67,7 @@ impl Failure {
         Failure {
             why,
             fault: Fault::DidNotRun,
+            rejected: None,
         }
     }
 
@@ -70,6 +76,7 @@ impl Failure {
         Failure {
             why,
             fault: Fault::SaidSo,
+            rejected: None,
         }
     }
 }
@@ -82,7 +89,12 @@ struct Ran {
 }
 
 /// Start a program, wait for it, and say what it printed, or why that failed.
-fn start(argv: &[String], dir: &Path, limit: Duration) -> Result<Ran, Failure> {
+fn start(
+    argv: &[String],
+    dir: &Path,
+    limit: Duration,
+    rejection: Option<&Rejection>,
+) -> Result<Ran, Failure> {
     let program = &argv[0];
     if !dir.is_dir() {
         return Err(Failure::did_not_run(format!(
@@ -148,6 +160,13 @@ fn start(argv: &[String], dir: &Path, limit: Duration) -> Result<Ran, Failure> {
             "`{program}` was stopped by a signal"
         )));
     };
+    if let Some(line) = rejection.and_then(|r| rejected(r, code, &out, &err)) {
+        return Err(Failure {
+            why: said(line),
+            fault: Fault::SaidSo,
+            rejected: Some(err.clone()),
+        });
+    }
     if let Some(line) = err.lines().find(|line| reports_an_error(line)) {
         return Err(Failure::said_so(said(line)));
     }
@@ -161,6 +180,23 @@ fn start(argv: &[String], dir: &Path, limit: Duration) -> Result<Ran, Failure> {
             None => format!("`{program}` exited with status {code}"),
         })),
     }
+}
+
+/// The first line a program said, when it turned the command down as its shape
+/// says a rejection looks: it exited with the shape's status, printed nothing, and
+/// the first line it said starts as the shape lists. Any other failure is not a
+/// rejection: an unknown flag, a program too old for the command, or a broken
+/// configuration file outside the place.
+pub fn rejected<'a>(rejection: &Rejection, code: i32, out: &str, err: &'a str) -> Option<&'a str> {
+    if code != rejection.status || !out.trim().is_empty() {
+        return None;
+    }
+    let first = err.lines().map(str::trim).find(|line| !line.is_empty())?;
+    rejection
+        .opens
+        .iter()
+        .any(|opening| first.starts_with(opening.as_str()))
+        .then_some(first)
 }
 
 /// True for a line on standard error that says the program failed.
@@ -223,9 +259,14 @@ pub fn run(plan: &Plan, dir: &Path, limit: Duration) -> Outcome {
             fault: Fault::Path,
         };
     }
-    let ran = match start(&plan.argv, dir, limit) {
+    let ran = match start(&plan.argv, dir, limit, plan.rejection.as_ref()) {
         Ok(ran) => ran,
-        Err(Failure { why, fault }) => return Outcome::Failed { why, fault },
+        Err(Failure {
+            why,
+            rejected: Some(said),
+            ..
+        }) => return Outcome::Rejected { why, said },
+        Err(Failure { why, fault, .. }) => return Outcome::Failed { why, fault },
     };
     let results = match plan.counts {
         // Every line is a result, an empty one too: `rg -x ''` prints empty lines.
@@ -266,7 +307,7 @@ pub fn run(plan: &Plan, dir: &Path, limit: Duration) -> Outcome {
 pub fn seen(plan: &Plan, printed: String, dir: &Path, limit: Duration) -> Result<String, String> {
     match &plan.plain {
         None => Ok(printed),
-        Some(argv) => match start(argv, dir, limit) {
+        Some(argv) => match start(argv, dir, limit, None) {
             Ok(ran) => Ok(ran.out),
             Err(failure) => Err(failure.why),
         },
@@ -298,5 +339,35 @@ mod tests {
         ));
         assert!(reports_an_error("error: unrecognized subcommand 'outline'"));
         assert!(!reports_an_error("Warning: Pattern contains an ERROR node"));
+    }
+
+    #[test]
+    fn a_rejection_is_only_what_the_shape_says() {
+        let scan = Rejection {
+            status: 8,
+            opens: vec!["Error: Cannot parse rule ".into()],
+        };
+        let rule =
+            "Error: Cannot parse rule INLINE_RULES\nHelp: The file is not a valid ast-grep rule.\n";
+        assert_eq!(
+            rejected(&scan, 8, "", rule),
+            Some("Error: Cannot parse rule INLINE_RULES")
+        );
+        // A blank first line, and line ends of two characters.
+        assert!(rejected(&scan, 8, "\n", "\r\n  Error: Cannot parse rule r.yml\r\n").is_some());
+        // A configuration file that cannot be read, in the place or above it.
+        assert_eq!(
+            rejected(&scan, 8, "", "Error: Cannot parse configuration\n"),
+            None
+        );
+        // A program too old for the command, or a flag it does not know.
+        assert_eq!(
+            rejected(&scan, 2, "", "error: unrecognized subcommand 'scan'\n"),
+            None
+        );
+        // A crash.
+        assert_eq!(rejected(&scan, 101, "", "thread 'main' panicked\n"), None);
+        // It printed something.
+        assert_eq!(rejected(&scan, 8, "{}\n", rule), None);
     }
 }

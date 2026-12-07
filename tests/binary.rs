@@ -1395,3 +1395,339 @@ fn since_says_plainly_when_there_are_no_commits() {
         "ley: the repository has no commits yet\n"
     );
 }
+
+// A row with `rejects` (Ley Lines #3): its program turns its command down.
+
+/// A small place with one file for ast-grep to read, for the tests below.
+fn facts_place() -> tempfile::TempDir {
+    let holder = tempfile::tempdir().unwrap();
+    let place = holder.path().join("place");
+    fs::create_dir_all(place.join("facts")).unwrap();
+    fs::copy(
+        repository().join("fixtures/rejection/facts/args.js"),
+        place.join("facts/args.js"),
+    )
+    .unwrap();
+    holder
+}
+
+/// A row with `rejects`, whose command runs `rule` on `path`.
+fn rejects_row(rule: &str, path: &str, rejects: &str) -> String {
+    format!(
+        "name = \"a rule needs a kind\"\nrun = \"ast-grep scan --inline-rules '{{id: r, language: js, rule: {rule}}}' {path}\"\nrejects = \"{rejects}\""
+    )
+}
+
+const NO_KIND: &str = "{nthChild: 2}";
+const POSITION: &str = "a rule made only of a position";
+
+#[test]
+fn a_program_that_rejects_its_command_holds_beside_the_command_that_runs() {
+    if !have(&["ast-grep"]) {
+        return;
+    }
+    let output = ley(
+        &repository().join("fixtures/rejection"),
+        &["check", "--strict"],
+    );
+    assert_eq!(stdout(&output), "2 rows: 2 hold.\n");
+    assert!(output.status.success());
+}
+
+#[test]
+fn show_says_the_program_will_reject_the_command() {
+    let output = ley(
+        &repository().join("fixtures/rejection"),
+        &["show", "a rule needs a kind"],
+    );
+    assert!(
+        stdout(&output).starts_with(
+            "If you run\n    ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts\nast-grep will reject it. It rejects a rule made only of a position.\n\n"
+        ),
+        "{}",
+        stdout(&output)
+    );
+    assert!(output.status.success());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_rejection_is_only_what_the_shape_says_it_is() {
+    if !have(&["git"]) {
+        return;
+    }
+    // A fake ast-grep, one case at a time. Only the first case is a rejection.
+    let command = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts";
+    let not_one =
+        "That is not a rejection as the shape for `ast-grep scan` describes one: see `ley shapes`";
+    let cases = [
+        (
+            "echo 'Error: Cannot parse rule INLINE_RULES' >&2; exit 8",
+            "1 row: 1 holds.\n".to_string(),
+            0,
+        ),
+        // A configuration file that cannot be read exits with 8 too.
+        (
+            "echo 'Error: Cannot parse configuration' >&2; exit 8",
+            format!(
+                "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse configuration. {not_one}\n    {command}\n1 row: 1 could not run.\n"
+            ),
+            1,
+        ),
+        // A program too old for the command.
+        (
+            "echo \"error: unrecognized subcommand 'scan'\" >&2; exit 2",
+            format!(
+                "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: error: unrecognized subcommand 'scan'. {not_one}\n    {command}\n1 row: 1 could not run.\n"
+            ),
+            1,
+        ),
+        (
+            "kill -9 $$",
+            format!(
+                "ley.toml:1: could not run: \"a rule needs a kind\": `ast-grep` was stopped by a signal\n    {command}\n1 row: 1 could not run.\n"
+            ),
+            1,
+        ),
+        // The command ran.
+        (
+            "echo '{\"text\":\"2\"}'; exit 0",
+            format!(
+                "ley.toml:1: differs: \"a rule needs a kind\": the row says ast-grep rejects the command, and it ran: it showed 1 result\n    {command}\n1 row: 1 differs.\n"
+            ),
+            1,
+        ),
+        // It printed something, so it did not only turn the command down.
+        (
+            "echo '{\"text\":\"2\"}'; echo 'Error: Cannot parse rule INLINE_RULES' >&2; exit 8",
+            format!(
+                "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse rule INLINE_RULES. {not_one}\n    {command}\n1 row: 1 could not run.\n"
+            ),
+            1,
+        ),
+    ];
+    for (script, expected, code) in cases {
+        let holder = facts_place();
+        let place = holder.path().join("place");
+        let bin = holder.path().join("bin");
+        common::path_with_git_and(&bin, &[("ast-grep", &format!("#!/bin/sh\n{script}\n"))]);
+        one_row(&place, &rejects_row(NO_KIND, "facts", POSITION));
+        let output = ley_command(&place)
+            .arg("check")
+            .env("PATH", &bin)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&output), expected, "{script}");
+        assert_eq!(output.status.code(), Some(code), "{script}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_rejection_is_never_started_on_a_path_that_is_not_there() {
+    if !have(&["git"]) {
+        return;
+    }
+    let holder = facts_place();
+    let place = holder.path().join("place");
+    let bin = holder.path().join("bin");
+    let marker = holder.path().join("started");
+    common::path_with_git_and(
+        &bin,
+        &[(
+            "ast-grep",
+            &format!("#!/bin/sh\ntouch '{}'\nexit 8\n", marker.display()),
+        )],
+    );
+    one_row(&place, &rejects_row(NO_KIND, "nowhere", POSITION));
+    let output = ley_command(&place)
+        .arg("check")
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert!(
+        stdout(&output).starts_with(
+            "ley.toml:1: could not run: \"a rule needs a kind\": `nowhere` is not there\n"
+        ),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!marker.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn check_verbose_prints_every_line_the_program_said() {
+    if !have(&["git"]) {
+        return;
+    }
+    // Two faults can share a first line, so `-v` shows the rest of what was said.
+    let holder = facts_place();
+    let place = holder.path().join("place");
+    let bin = holder.path().join("bin");
+    common::path_with_git_and(
+        &bin,
+        &[(
+            "ast-grep",
+            "#!/bin/sh\necho 'Error: Cannot parse rule INLINE_RULES' >&2\necho >&2\necho 'Caused by: the second line' >&2\nexit 8\n",
+        )],
+    );
+    one_row(&place, &rejects_row(NO_KIND, "facts", POSITION));
+    let output = ley_command(&place)
+        .args(["check", "-v"])
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert_eq!(
+        stdout(&output),
+        "ley.toml:1: holds: \"a rule needs a kind\" (ast-grep rejected it)\n    Error: Cannot parse rule INLINE_RULES\n    Caused by: the second line\n1 row: 1 holds.\n"
+    );
+}
+
+#[test]
+fn rejects_that_repeats_what_the_program_said_is_reported() {
+    if !have(&["ast-grep"]) {
+        return;
+    }
+    let holder = facts_place();
+    let place = holder.path().join("place");
+    one_row(
+        &place,
+        &rejects_row(
+            NO_KIND,
+            "facts",
+            "a rule that must specify a set of AST kinds",
+        ),
+    );
+    let output = ley(&place, &["check"]);
+    assert!(
+        stdout(&output).starts_with(
+            "ley.toml:1: restates: \"a rule needs a kind\": `rejects` repeats `must specify`, which ast-grep said."
+        ),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn a_configuration_file_that_cannot_be_read_is_not_a_rejection() {
+    if !have(&["ast-grep"]) {
+        return;
+    }
+    // ast-grep reads an sgconfig.yml in the place or above it, and exits with 8 when
+    // it cannot parse one, as it does for a rule it turns down.
+    let holder = facts_place();
+    fs::write(holder.path().join("sgconfig.yml"), "ruleDirs: [\n").unwrap();
+    let place = holder.path().join("place");
+    one_row(&place, &rejects_row(NO_KIND, "facts", POSITION));
+    let output = ley(&place, &["check"]);
+    assert!(
+        stdout(&output).starts_with(
+            "ley.toml:1: could not run: \"a rule needs a kind\": ast-grep said: Error: Cannot parse configuration. That is not a rejection"
+        ),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn ley_does_not_check_the_reason_a_program_gives() {
+    if !have(&["ast-grep"]) {
+        return;
+    }
+    // The known gap, held here so that the README's sentence stays true. ast-grep
+    // opens every rule it turns down with the same line, so a rule turned down for
+    // another reason holds as well.
+    let holder = facts_place();
+    let place = holder.path().join("place");
+    one_row(
+        &place,
+        &rejects_row(NO_KIND, "facts", POSITION).replace("language: js", "language: jsx2"),
+    );
+    let output = ley(&place, &["check"]);
+    assert_eq!(stdout(&output), "1 row: 1 holds.\n");
+}
+
+const REJECTED: &str = "name = \"a rule needs a kind\"\nrun = \"ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' src/facts\"\nrejects = \"a rule made only of a position\"\n";
+
+#[test]
+fn since_dates_a_rejection_by_when_its_path_appeared() {
+    if !have(&["ast-grep", "git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "other\n", "2026-01-01");
+    fs::create_dir_all(history.dir.join("src/facts")).unwrap();
+    let made = history.commit("src/facts/args.js", "f(1, 2, 3);\n", "2026-02-01");
+    one_row(&history.dir, REJECTED);
+    history.commit_all("2026-03-01");
+    let output = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "ley.toml:1: \"a rule needs a kind\": true since at least 2026-02-01 (commit {}, held at 2 commits): new\nRecorded 1 row in ley.toml.\n",
+            &made[..12]
+        )
+    );
+    assert!(output.status.success());
+}
+
+#[cfg(unix)]
+#[test]
+fn since_keeps_the_date_when_ast_grep_is_too_old_for_the_command() {
+    if !have(&["ast-grep", "git"]) {
+        return;
+    }
+    let history = History::new();
+    fs::create_dir_all(history.dir.join("src/facts")).unwrap();
+    let first = history.commit("src/facts/args.js", "f(1, 2, 3);\n", "2026-01-01");
+    let ledger = format!("[[row]]\n{REJECTED}{}", recorded("2026-01-01", &first));
+    history.commit("ley.toml", &ledger, "2026-02-01");
+    let bin = history.dir.with_file_name("bin");
+    common::path_with_git_and(
+        &bin,
+        &[(
+            "ast-grep",
+            "#!/bin/sh\necho \"error: unrecognized subcommand 'scan'\" >&2\nexit 2\n",
+        )],
+    );
+    let output = ley_command(&history.dir)
+        .arg("since")
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert_eq!(
+        stdout(&output),
+        "ley.toml:1: \"a rule needs a kind\": could not run: ast-grep said: error: unrecognized subcommand 'scan'. That is not a rejection as the shape for `ast-grep scan` describes one: see `ley shapes`\nNothing to record.\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        fs::read_to_string(history.dir.join("ley.toml")).unwrap(),
+        ledger
+    );
+}
+
+#[test]
+fn a_rejection_on_a_shape_that_does_not_describe_one_is_not_checked() {
+    if !have(&["ast-grep", "git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/a.js", "const x = 1;\n", "2026-01-01");
+    one_row(
+        &history.dir,
+        "name = \"outline\"\nrun = \"ast-grep outline --type const src\"\nrejects = \"a type of symbol it does not know\"",
+    );
+    history.commit_all("2026-02-01");
+    let check = ley(&history.dir, &["check"]);
+    assert!(check.status.success(), "{}", stdout(&check));
+    let since = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stdout(&since),
+        "ley.toml:1: \"outline\": not checked: the shape for `ast-grep outline` does not say what a rejection looks like, so `ley` cannot tell one from another failure\nNothing to record.\n"
+    );
+    assert!(since.status.success());
+}

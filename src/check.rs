@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::command;
-use crate::ledger::{Ledger, Pointer, Row};
+use crate::ledger::{Ledger, Pointer, Row, Says};
 use crate::run::{self, Fault, Outcome};
 use crate::shape::{self, Plan};
 use crate::text;
@@ -24,9 +24,26 @@ pub enum Status {
     NotChecked(String),
 }
 
-/// Fit a row's command to a shape, or say why it fits none.
+/// Fit a row's command to a shape, or say why it fits none. A row with `rejects`
+/// fits only a shape that says what a rejection looks like.
 pub fn fit(pointer: &Pointer) -> Result<Plan, String> {
-    command::split(&pointer.run).and_then(|words| shape::plan(&words))
+    let plan = command::split(&pointer.run).and_then(|words| shape::plan(&words))?;
+    if matches!(pointer.says, Says::Rejects(_)) && plan.rejection.is_none() {
+        return Err(format!(
+            "the shape for `{}` does not say what a rejection looks like, \
+             so `ley` cannot tell one from another failure",
+            plan.title
+        ));
+    }
+    Ok(plan)
+}
+
+/// What `ley check` compares a row's words with, once its command holds.
+enum Seen {
+    /// The command ran: the plan, and what the counting run printed.
+    Printed(Plan, String),
+    /// The program turned the command down, and said this.
+    Said(String),
 }
 
 /// Run one pointer's command in `dir` and compare the count. Never returns `Restates`.
@@ -34,19 +51,50 @@ pub fn status(pointer: &Pointer, dir: &Path, limit: Duration) -> Status {
     counted(pointer, dir, limit).0
 }
 
-/// The status of the count. When the row holds, also the plan that ran and the text
-/// its counting run printed.
-fn counted(pointer: &Pointer, dir: &Path, limit: Duration) -> (Status, Option<(Plan, String)>) {
+/// The status of the count. When the row holds, also what its words are compared with.
+fn counted(pointer: &Pointer, dir: &Path, limit: Duration) -> (Status, Option<Seen>) {
     let plan = match fit(pointer) {
         Ok(plan) => plan,
         Err(why) => return (Status::NotChecked(why), None),
     };
-    match run::run(&plan, dir, limit) {
-        Outcome::Count {
-            results, printed, ..
-        } if results == pointer.count => (Status::Holds, Some((plan, printed))),
-        Outcome::Count { results, note, .. } => (Status::Differs { got: results, note }, None),
-        Outcome::Failed { why, fault } => (Status::CouldNotRun { why, fault }, None),
+    let outcome = run::run(&plan, dir, limit);
+    match (&pointer.says, outcome) {
+        (
+            Says::Shows { count, .. },
+            Outcome::Count {
+                results, printed, ..
+            },
+        ) if results == *count => (Status::Holds, Some(Seen::Printed(plan, printed))),
+        // A row with `rejects` holds only when the program turns the command down.
+        (Says::Rejects(_), Outcome::Rejected { said, .. }) => {
+            (Status::Holds, Some(Seen::Said(said)))
+        }
+        (_, Outcome::Count { results, note, .. }) => (Status::Differs { got: results, note }, None),
+        // For a row with `shows`, a rejection is what it always was: the program said it failed.
+        (Says::Shows { .. }, Outcome::Rejected { why, .. }) => (
+            Status::CouldNotRun {
+                why,
+                fault: Fault::SaidSo,
+            },
+            None,
+        ),
+        (
+            Says::Rejects(_),
+            Outcome::Failed {
+                why,
+                fault: Fault::SaidSo,
+            },
+        ) => (
+            Status::CouldNotRun {
+                why: format!(
+                    "{why}. That is not a rejection as the shape for `{}` describes one: see `ley shapes`",
+                    plan.title
+                ),
+                fault: Fault::SaidSo,
+            },
+            None,
+        ),
+        (_, Outcome::Failed { why, fault }) => (Status::CouldNotRun { why, fault }, None),
     }
 }
 
@@ -66,13 +114,13 @@ fn counted(pointer: &Pointer, dir: &Path, limit: Duration) -> (Status, Option<(P
 /// list of line numbers that `rg -n` prints.
 pub fn restated(pointer: &Pointer, name: &str, printed: &str) -> Option<String> {
     let allowed = format!("{} {name}", pointer.run).to_lowercase();
+    let says = pointer.words();
     let printed_lower = printed
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase();
-    let words: Vec<&str> = pointer
-        .shows
+    let words: Vec<&str> = says
         .split_whitespace()
         .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric()))
         .collect();
@@ -176,45 +224,90 @@ pub fn check(ledger: &Ledger, verbose: bool, limit: Duration) -> (Vec<String>, T
         let at = |word: &str| format!("{file}:{}: {word}: \"{}\"", row.line, row.name);
         let mut detail = vec![format!("    {}", pointer.run)];
 
+        let mut said = None;
         let status = match counted(pointer, dir, limit) {
             // The count holds. Compare `shows` with the text a reader would see.
-            (Status::Holds, Some((plan, printed))) => match run::seen(&plan, printed, dir, limit) {
-                Ok(text) => match restated(pointer, &row.name, &text) {
+            (Status::Holds, Some(Seen::Printed(plan, printed))) => {
+                match run::seen(&plan, printed, dir, limit) {
+                    Ok(text) => match restated(pointer, &row.name, &text) {
+                        Some(text) => Status::Restates(text),
+                        None => Status::Holds,
+                    },
+                    Err(why) => Status::CouldNotRun {
+                        why,
+                        fault: Fault::DidNotRun,
+                    },
+                }
+            }
+            // The program turned the command down. A reader who runs the command sees
+            // what it said, so `rejects` is compared with that. Nothing is run again.
+            (Status::Holds, Some(Seen::Said(text))) => {
+                let found = restated(pointer, &row.name, &text);
+                said = Some(text);
+                match found {
                     Some(text) => Status::Restates(text),
                     None => Status::Holds,
-                },
-                Err(why) => Status::CouldNotRun {
-                    why,
-                    fault: Fault::DidNotRun,
-                },
-            },
+                }
+            }
             (other, _) => other,
         };
+        let program = command::split(&pointer.run)
+            .ok()
+            .and_then(|words| words.into_iter().next())
+            .unwrap_or_else(|| "the program".into());
 
         match status {
             Status::Holds => {
                 tally.hold += 1;
                 if verbose {
-                    lines.push(format!("{} ({})", at("holds"), results(pointer.count)));
+                    match &pointer.says {
+                        Says::Shows { count, .. } => {
+                            lines.push(format!("{} ({})", at("holds"), results(*count)));
+                        }
+                        // Two faults can share a first line, so every line is shown.
+                        Says::Rejects(_) => {
+                            lines.push(format!("{} ({program} rejected it)", at("holds")));
+                            lines.extend(said.iter().flat_map(|said| {
+                                said.lines()
+                                    .filter(|line| !line.trim().is_empty())
+                                    .map(|line| format!("    {}", text::shown(line)))
+                                    .collect::<Vec<_>>()
+                            }));
+                        }
+                    }
                 }
                 continue;
             }
             Status::Differs { got, note } => {
                 tally.differ += 1;
-                lines.push(format!(
-                    "{}: the row says {}, the command showed {got}",
-                    at("differs"),
-                    results(pointer.count)
-                ));
+                lines.push(match &pointer.says {
+                    Says::Shows { count, .. } => format!(
+                        "{}: the row says {}, the command showed {got}",
+                        at("differs"),
+                        results(*count)
+                    ),
+                    Says::Rejects(_) => format!(
+                        "{}: the row says {program} rejects the command, and it ran: it showed {}",
+                        at("differs"),
+                        results(got)
+                    ),
+                });
                 detail.extend(note.map(|note| format!("    {note}")));
             }
             Status::Restates(text) => {
                 tally.restate += 1;
-                lines.push(format!(
-                    "{}: `shows` repeats `{text}`, which the command printed. \
-                     Say what kind of thing the command shows, and let the command show it",
-                    at("restates")
-                ));
+                lines.push(match &pointer.says {
+                    Says::Shows { .. } => format!(
+                        "{}: `shows` repeats `{text}`, which the command printed. \
+                         Say what kind of thing the command shows, and let the command show it",
+                        at("restates")
+                    ),
+                    Says::Rejects(_) => format!(
+                        "{}: `rejects` repeats `{text}`, which {program} said. \
+                         Say what kind of command it rejects, and let the command show why",
+                        at("restates")
+                    ),
+                });
             }
             Status::CouldNotRun { why, .. } => {
                 tally.could_not_run += 1;
@@ -246,10 +339,40 @@ mod tests {
     fn pointer(run: &str, shows: &str) -> Pointer {
         Pointer {
             run: run.into(),
-            shows: shows.into(),
-            count: 1,
+            says: Says::Shows {
+                shows: shows.into(),
+                count: 1,
+            },
             since: None,
         }
+    }
+
+    #[test]
+    fn rejects_that_repeats_what_the_program_said_is_found() {
+        let said = "Error: Cannot parse rule INLINE_RULES\nHelp: The file is not a valid ast-grep rule. Please refer to doc and fix the error.\n\u{2716} Caused by\n\u{2570}\u{25bb} Rule must specify a set of AST kinds to match. Try adding `kind` rule.\n";
+        let run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts";
+        let row = |rejects: &str| Pointer {
+            run: run.into(),
+            says: Says::Rejects(rejects.into()),
+            since: None,
+        };
+        assert_eq!(
+            restated(
+                &row("a rule that must specify a set of AST kinds"),
+                "x",
+                said
+            )
+            .as_deref(),
+            Some("must specify")
+        );
+        assert_eq!(
+            restated(&row("a rule that names no kind of node"), "x", said),
+            None
+        );
+        assert_eq!(
+            restated(&row("a rule made only of a position"), "x", said),
+            None
+        );
     }
 
     const MANIFEST: &str = "1:{ \"name\": \"extensions\", \"packageManager\": \"npm@10.8.0\" }\n";

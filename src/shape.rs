@@ -50,6 +50,18 @@ pub struct Shape {
     pub options: Vec<String>,
     #[serde(default)]
     pub path_options: Vec<String>,
+    /// What the program does when it turns a command down, for a row with `rejects`.
+    #[serde(default)]
+    pub rejection: Option<Rejection>,
+}
+
+/// How a program turns a command down: the status it exits with, and how the first
+/// line it says on standard error starts. It prints nothing on standard output.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rejection {
+    pub status: i32,
+    pub opens: Vec<String>,
 }
 
 impl Shape {
@@ -88,6 +100,10 @@ pub struct Plan {
     pub counts: Counts,
     /// The paths the row names: where to search, and any file an option reads.
     pub paths: Vec<String>,
+    /// The shape's name, as `ley shapes` prints it.
+    pub title: String,
+    /// How the program turns a command down, when the shape says.
+    pub rejection: Option<Rejection>,
 }
 
 /// Fit `words` to a shape, or say why they fit none.
@@ -208,6 +224,8 @@ pub fn plan(words: &[String]) -> Result<Plan, String> {
         plain,
         counts: shape.counts,
         paths: named_paths,
+        title,
+        rejection: shape.rejection.clone(),
     })
 }
 
@@ -293,6 +311,18 @@ pub fn describe() -> String {
                 &shape.only_excluding,
             ));
         }
+        if let Some(rejection) = &shape.rejection {
+            let opens: Vec<String> = rejection
+                .opens
+                .iter()
+                .map(|o| format!("\"{}\"", o.trim_end()))
+                .collect();
+            out.push_str(&format!(
+                "    a rejection: exit status {}, nothing printed, and a first error line\n        that starts {}\n",
+                rejection.status,
+                opens.join(" or ")
+            ));
+        }
         out.push('\n');
     }
     out.push_str(
@@ -316,6 +346,16 @@ mod tests {
 
     fn fit(command: &str) -> Result<Plan, String> {
         plan(&crate::command::split(command).unwrap())
+    }
+
+    #[test]
+    fn only_ast_grep_scan_says_what_a_rejection_looks_like() {
+        let with: Vec<String> = shapes()
+            .iter()
+            .filter(|shape| shape.rejection.is_some())
+            .map(|shape| shape.title())
+            .collect();
+        assert_eq!(with, ["ast-grep scan"]);
     }
 
     #[test]

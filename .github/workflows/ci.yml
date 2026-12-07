@@ -51,6 +51,9 @@ jobs:
       - name: Check the example's ledger
         run: cargo run --locked --quiet -- --ledger examples/pipeline/ley.toml check --strict
 
+      - name: Check the ledger of a command its program rejects
+        run: cargo run --locked --quiet -- --ledger fixtures/rejection/ley.toml check --strict
+
       # Last, so that the steps above do not build twice.
       - name: Build with the oldest Rust the README names
         run: cargo +1.85.0 build --locked
