@@ -185,10 +185,12 @@ fn start(
 /// The first line a program said, when it rejected the command as its shape says
 /// a rejection looks: it exited with the shape's status, printed nothing but white
 /// space, and the first line it said on standard error starts as the shape lists.
-/// Blank lines are passed over, and nothing else is: a line before that one, even
-/// a warning, is output `ley` does not know, so the row could not run. Any other
-/// failure is not a rejection either: an unknown flag, a program too old for the
-/// command, or a broken configuration file in the place or above it.
+/// Blank lines are passed over, and nothing else is: with any other line first,
+/// the row could not run. A warning there means the reader's ast-grep ignored the
+/// place's custom languages, which one that trusts the place would not (see the
+/// README); any other line is output `ley` does not know. Any other failure is not
+/// a rejection either: an unknown flag, a program too old for the command, or a
+/// broken configuration file in the place or above it.
 pub fn rejected<'a>(rejection: &Rejection, code: i32, out: &str, err: &'a str) -> Option<&'a str> {
     if code != rejection.status || !out.trim().is_empty() {
         return None;

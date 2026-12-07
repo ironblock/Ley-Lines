@@ -1657,6 +1657,7 @@ fn a_warning_before_the_rejection_could_not_run() {
     // ast-grep warns first when an sgconfig.yml declares custom languages that this
     // machine has not trusted. A rule in such a language is then rejected here, and
     // may run for a reader who trusts the place, so `ley` does not pass the warning.
+    // This rule is in js: `ley` does not pass the warning for any language.
     let holder = facts_place();
     fs::write(
         holder.path().join("sgconfig.yml"),
