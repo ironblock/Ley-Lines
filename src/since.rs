@@ -1,8 +1,9 @@
 //! `ley since`: find the earliest commit at which each row held.
 //!
 //! "Held" means the row's command, as written now, showed the number of results
-//! the row says. `ley` walks back from the current commit, one commit at a time,
-//! and stops at the first commit where the row does not hold. It does not bisect:
+//! the row says, or, for a row with `rejects`, that its program rejected it.
+//! `ley` walks back from the current commit, one commit at a time, and stops at
+//! the first commit where the row does not hold. It does not bisect:
 //! a fact can hold, break and hold again, and a bisect would then give the wrong
 //! start.
 //!
@@ -24,7 +25,7 @@ use std::time::Duration;
 use toml::value::Date;
 
 use crate::check::{self, Status};
-use crate::ledger::{Ledger, Since};
+use crate::ledger::{Ledger, Says, Since};
 use crate::run::Fault;
 use crate::text::shown;
 
@@ -324,7 +325,14 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
                     recorded: placed(index, step, Some(stopped_at)),
                 },
                 (None, Status::Differs { got, .. }) => {
-                    Found::NotNow(format!("the command showed {got}"))
+                    let rejects = ledger.rows[index]
+                        .pointer()
+                        .is_some_and(|pointer| matches!(pointer.says, Says::Rejects(_)));
+                    Found::NotNow(if rejects {
+                        format!("the command ran and showed {got}")
+                    } else {
+                        format!("the command showed {got}")
+                    })
                 }
                 // A path the row names is not in the current commit: the row cannot
                 // hold there. Any other failure may be this machine's, an old

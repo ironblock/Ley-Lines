@@ -1,0 +1,6 @@
+# refused: rejects
+# `rejects` names a kind of command. "no rule" makes the sentence a claim about the rule.
+[[row]]
+name = "a rule needs a kind"
+run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' src"
+rejects = "no rule without a kind"

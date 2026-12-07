@@ -89,9 +89,13 @@ fn console_blocks_show_what_ley_really_prints() {
 
 #[test]
 fn rows_quoted_in_the_readme_are_rows_of_a_real_ledger() {
-    let ledgers = ["ley.toml", "examples/pipeline/ley.toml"]
-        .map(|path| fs::read_to_string(repository().join(path)).unwrap())
-        .join("\n");
+    let ledgers = [
+        "ley.toml",
+        "examples/pipeline/ley.toml",
+        "fixtures/rejection/ley.toml",
+    ]
+    .map(|path| fs::read_to_string(repository().join(path)).unwrap())
+    .join("\n");
     let mut quoted = 0;
     for block in blocks(&readme(), "toml") {
         for row in block.join("\n").split("[[row]]") {

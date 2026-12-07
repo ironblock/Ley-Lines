@@ -1,0 +1,9 @@
+# A row may say that a command's program rejects it, with `rejects` in place of `shows`.
+[[row]]
+name = "a rule needs a kind"
+is = "what ast-grep asks of every rule: that it say which kinds of node it matches"
+said = [{ by = "maintainer", on = 2026-11-10 }]
+run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts"
+rejects = "a rule made only of a position"
+since = 2026-11-10
+sha = "0123456789ab"

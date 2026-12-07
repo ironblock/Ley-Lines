@@ -1,0 +1,13 @@
+# A small place with a ledger and the file its commands run on. The first row's
+# command is one that ast-grep rejects; the second is the nearest one that runs.
+
+[[row]]
+name = "a rule needs a kind"
+run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts"
+rejects = "a rule made only of a position"
+
+[[row]]
+name = "a rule needs a kind"
+run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {kind: number, nthChild: 2}}' facts"
+shows = "each number that is the second of its list"
+count = 2

@@ -8,6 +8,8 @@ Each fact is a row. A row says what a thing is and who said so, or it gives a co
 
 > If you run X, it will show you Y.
 
+Or the program rejects the command, and the row says so with `rejects` (see [A command its program rejects](#a-command-its-program-rejects)).
+
 The row stores the command. It never stores what the command printed. So what a reader sees is the place as it is now, not as it was when the row was written. When a command stops showing what its row says, `ley check` reports the row.
 
 ## An example
@@ -78,7 +80,7 @@ A paragraph of documentation would still say three stages. A reader who runs the
 
 Moving a file changes nothing. The row that finds `interface Stage` searches every file under `services`, so it finds the interface wherever it goes.
 
-`ley check` compares one number: how many results a command shows. So it catches a thing that was removed, renamed or duplicated. It does not catch a thing that changed inside. If a field of `Stage` changes its type, the row still holds, and its command shows the new type. A row points at a thing. It does not describe it.
+For a row with `shows`, `ley check` compares one number: how many results a command shows. So it catches a thing that was removed, renamed or duplicated. It does not catch a thing that changed inside. If a field of `Stage` changes its type, the row still holds, and its command shows the new type. A row points at a thing. It does not describe it.
 
 A definition is different. No command stands behind "Quillon is the codename for the nightly billing run", so nothing can check it. That is why it carries its sources and their dates.
 
@@ -86,7 +88,7 @@ A definition is different. No command stands behind "Quillon is the codename for
 
 A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that breaks them, and `ley check` reports a row that breaks others: a row that restates, is not checked, or could not run. No program can keep some of them. Each reason `ley` refuses a ledger, a *refusal*, has a fixture in [`fixtures`](fixtures): a small file that earns that refusal and says why.
 
-1. **show, do not state.** A row gives a command that shows the thing, and says only what kind of thing the command shows. "The package manager this directory declares" stays true when the version changes. A sentence that names the version does not, and the row would go on holding. `ley check` reports a row whose `shows` repeats a value or a phrase that its command printed. It cannot find a paraphrase. It does not look for a value of fewer than four characters, such as `30` or `v2`: a short number is in every list of line numbers that a search prints.
+1. **show, do not state.** A row gives a command that shows the thing, and says only what kind of thing the command shows. "The package manager this directory declares" stays true when the version changes. A sentence that names the version does not, and the row would go on holding. `ley check` reports a row whose `shows` or `rejects` repeats a value or a phrase that its command printed or its program said. It cannot find a paraphrase. It does not look for a value of fewer than four characters, such as `30` or `v2`: a short number is in every list of line numbers that a search prints.
 2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. Those are the first things to go out of date.
 3. **a command or a source.** Every sentence in a ledger is either what a command shows, or what a named source said on a date. Some facts have no command: what a codename means, why a choice was made. Those rows say who said so, and when.
 4. **no grades.** A ledger records who said a thing and when. It does not rank its sources or assign a level of trust. The reader can count the sources and weigh them. An agent is a source like any other, and is named as one.
@@ -120,10 +122,11 @@ shows = "…"
 | `said` | Who said so, and when. |
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
-| `count` | How many results the command shows. It is 1 when left out. It may be 0: the command then shows that something is not there. |
+| `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
+| `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. |
 | `since`, `sha` | The earliest known date and commit at which the row held. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. |
 
-A row has `is`, or `run`, or both. What kind of row it is follows from the keys it carries.
+A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
 
 A row is a `[[row]]` block, and every field of the row sits inside it, on a line of its own. TOML has other ways to write the same rows: all the fields on one line, or the sources in a `[[row.said]]` block of their own. `ley` refuses both, so a row is written one way only. The `=` signs may be lined up or not: `ley` does not mind, and `ley since` writes its two lines to match the block.
 
@@ -167,11 +170,11 @@ it will show you the line that raises error QUILLON-409: 1 result.
 
 | state | what it means |
 |---|---|
-| holds | The command showed as many results as the row says. |
-| differs | The command showed a different number. |
-| restates | The command showed the right number, and the row's `shows` repeats part of what it printed. |
-| could not run | The program is missing, or too old, or said it failed, or did not finish within 60 seconds. Or a path the row names is not there. |
-| not checked | The command fits no shape, so `ley` did not run it. |
+| holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
+| differs | The command showed a different number. For `rejects`, the command ran. |
+| restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
+| could not run | The program is missing, or too old, or said it failed, or did not finish within 60 seconds. Or a path the row names is not there. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
+| not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
 
@@ -217,6 +220,8 @@ ast-grep scan
     needs one of: --inline-rules -r --rule
     options, each with a value: --inline-rules -r --rule --globs
     a glob may only leave files out, as '!*.md': --globs
+    a rejection: exit status 8, nothing printed but white space, and a first
+        line on standard error that starts "Error: Cannot parse rule "
 
 ast-grep outline
     list the symbols in files; each top-level symbol is one result
@@ -243,6 +248,51 @@ A row's glob may only leave files out, as in `-g '!*.md'`. A glob that includes 
 A type or a language names a kind of file, as `-t toml` and `-l js` do. Each also reads hidden files of that kind. Neither enters a hidden directory, `.git` among them, and neither reads what git ignores.
 
 Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. It does not trust it more.
+
+## A command its program rejects
+
+Some facts are that a program rejects a command. ast-grep, for one, rejects the rule `{nthChild: 2}`, which gives only a position. A row says so with `rejects` in place of `shows`. [`fixtures/rejection`](fixtures/rejection) is a small place with such a row, and one file for its commands to run on:
+
+```toml
+[[row]]
+name = "a rule needs a kind"
+run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts"
+rejects = "a rule made only of a position"
+
+[[row]]
+name = "a rule needs a kind"
+run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {kind: number, nthChild: 2}}' facts"
+shows = "each number that is the second of its list"
+count = 2
+```
+
+```console
+$ cd fixtures/rejection
+$ ley show a rule needs a kind
+If you run
+    ast-grep scan --inline-rules '{id: r, language: js, rule: {nthChild: 2}}' facts
+ast-grep will reject it. It rejects a rule made only of a position.
+
+If you run
+    ast-grep scan --inline-rules '{id: r, language: js, rule: {kind: number, nthChild: 2}}' facts
+it will show you each number that is the second of its list: 2 results.
+$ ley check
+2 rows: 2 hold.
+```
+
+`rejects` says what kind of command the program rejects, in your words, not the program's. A rule written in the command is part of it, so `rejects` may name a kind of rule, as here. It is one line with no full stop, as `shows` is, and `ley check` reports it when it repeats what the program said.
+
+What a rejection looks like is not in the row. It is in the command's shape, and `ley shapes` prints it. For `ast-grep scan` it is exit status 8, nothing printed but white space, and a first line on standard error that starts "Error: Cannot parse rule" and a space, and goes on. Blank lines and spaces before it do not count; any other line does. The row holds when the program does exactly that, and differs when the command runs. Any other failure could not run: a program too old for the command, a flag it does not know, or a configuration file it cannot read or parse. Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
+
+So a warning before the rejection makes the row could not run. ast-grep prints one when an `sgconfig.yml` or `sgconfig.yaml` in the place or above it declares custom languages that the user running it has not trusted at that path. A rule in such a language is then rejected for that user, and may run for one who trusts the place, so `ley` does not pass the warning. `ley` does not read the configuration, so it cannot tell which languages it declares, and it does not pass the warning for a rule in any other language either. The message then quotes the rejection's line, not the warning, and says it is not a rejection as the shape describes one. Run the command to see the warning. `ley since` works in a fresh copy of the repository, at a path nobody has trusted, so it sees the warning from a configuration file in the repository even where `ley check` does not. It does not see a configuration file above the repository, and may date a row that `ley check` reports as could not run.
+
+`ley` does not check the program's reason. ast-grep starts every rule it rejects with the same line, whatever is wrong with it, so a rule with a misspelled language holds as well as one made only of a position. That is why the example has a second row: the nearest command that runs. The two together show the reason. `ley` does not check that the second row is there. For a row that holds, `ley check -v` prints every line the program said that is not blank.
+
+`ley since` dates a row with `rejects` as it dates any row: by how far back, commit by commit, the program rejects the command. The walk ends at the first commit, going back, where the program does anything else. For example: a path the row names was not there yet; a rule file given with `-r` had another form; or a file in the place or above it in the repository, such as a configuration file or a utility rule it names, made the program run the command or say something else first. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
+
+A program rejecting a command is not a refusal: a refusal is `ley` turning a ledger away.
+
+The example's rejection is a fact about ast-grep, not about this place, so by [What belongs in a ledger](#what-belongs-in-a-ledger) it belongs with [Kung Fu](https://github.com/ironblock/Kung-Fu). For now Kung Fu keeps its facts about what ast-grep rejects in a file of facts with its own check, not in a ledger. A rejection can also be a fact about one place, as when the rule is a file in that place, given with `-r`.
 
 ## What belongs in a ledger
 
