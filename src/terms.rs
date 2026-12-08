@@ -142,15 +142,18 @@ fn in_word(c: char) -> bool {
         )
 }
 
-/// True for a character with no shape of its own that is neither a break nor part of a
-/// word, such as a soft hyphen, a word joiner, a direction mark or a byte order mark.
-/// `ley terms` passes over it, as if the text did not hold it. Text copied from a web
-/// page or a word processor may hold one inside a word, and a reader sees the word whole.
+/// True for a character with no shape of its own, such as a soft hyphen, a word joiner,
+/// a direction mark or a byte order mark, other than the zero-width space, which ends a
+/// word, and the joiners, which are part of one. `ley terms` passes over it, as if the
+/// text did not hold it. Text copied from a web page or a word processor may hold one
+/// inside a word, and a reader sees the word whole.
 ///
-/// These are the characters of Unicode's Default_Ignorable_Code_Point, which a ledger may
-/// not hold, but for three. The zero-width space ends a word, as Thai writes it between
-/// words. The zero-width joiner and non-joiner are part of a word (see `in_word`): they
-/// change how the letters beside them are drawn.
+/// These are the characters of Unicode's Default_Ignorable_Code_Point, but for three. A
+/// row of a ledger may hold none of the list. The zero-width space ends a word, as Thai
+/// writes it between words. The zero-width joiner and non-joiner are part of a word (see
+/// `in_word`): they change how the letters beside them are drawn. This is asked before
+/// `in_word`, so a variation selector or a Hangul filler, which `in_word` counts as part
+/// of a word, is passed over too.
 fn passed_over(c: char) -> bool {
     !matches!(c, '\u{200B}' | '\u{200C}' | '\u{200D}') && text::not_shown(c)
 }
@@ -657,16 +660,19 @@ mod tests {
     #[test]
     fn a_character_with_no_shape_of_its_own_is_passed_over() {
         // A soft hyphen, a word joiner, a byte order mark, a direction mark, a variation
-        // selector. Text copied from a web page or a word processor may hold them inside
-        // a word, and a reader sees the word whole.
-        for c in ['\u{ad}', '\u{2060}', '\u{feff}', '\u{200e}', '\u{fe0f}'] {
+        // selector, a Hangul filler. Text copied from a web page or a word processor may
+        // hold them inside a word, and a reader sees the word whole. The last two are
+        // marks and letters to Unicode, and are passed over all the same.
+        for c in [
+            '\u{ad}', '\u{2060}', '\u{feff}', '\u{200e}', '\u{fe0f}', '\u{3164}',
+        ] {
             let text = format!("the Quil{c}lon run");
             assert_eq!(found(&["Quil", "Quillon"], &text), ["Quillon"], "{text:?}");
         }
         assert!(finds("Quillon", "Qu\u{ad}il\u{ad}\u{2060}lon"));
-        // A byte order mark at the start of a file is passed over too.
+        // A byte order mark at the start of a file does not touch the first name.
         assert!(finds("Quillon", "\u{feff}Quillon run"));
-        // So such a character does not end a word either.
+        // A character with no shape does not end a word either.
         assert!(!finds("task", "task\u{ad}id"));
         // The zero-width space ends a word, as Thai writes it between words.
         assert_eq!(
@@ -675,6 +681,7 @@ mod tests {
         );
         // The joiners are part of a word, as above.
         assert!(found(&["Quil", "Quillon"], "the Quil\u{200d}lon run").is_empty());
+        assert!(found(&["Quil", "Quillon"], "the Quil\u{200c}lon run").is_empty());
     }
 
     #[test]

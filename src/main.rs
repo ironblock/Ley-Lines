@@ -90,20 +90,21 @@ enum Cmd {
     /// text is printed.
     ///
     /// A name is found as a whole word: with no character of a word just before it or
-    /// just after it. A character of a word is a letter, also one drawn in a circle or
-    /// a square, such as "Ⓐ"; a digit or other number, such as "²"; a mark, such as an
-    /// accent written as a character of its own; `_` or another connector, such as "‿";
-    /// or the zero-width joiner or non-joiner. No other character is: the middle dots
-    /// "·" and "・" are not. So "task" is not found in `task_id`, and "stage" is found in
-    /// `stage.ts`. In a script that does not put spaces between words, such as Chinese,
-    /// Japanese or Thai, a run of letters is one word. So there a name is found only with
-    /// no character of a word on either side, as between punctuation or white space.
+    /// just after it. A character of a word is a letter, also most Latin letters drawn
+    /// in a circle or a square, such as "Ⓐ"; a digit or other number, such as "²"; a
+    /// mark, such as an accent written as a character of its own; `_` or another
+    /// connector, such as "‿"; or the zero-width joiner or non-joiner. No other
+    /// character is: the middle dots "·" and "・" are not. So "task" is not found in
+    /// `task_id`, and "stage" is found in `stage.ts`. In a script that does not put
+    /// spaces between words, such as Chinese, Japanese or Thai, a run of letters is one
+    /// word. So there a name is found only with no character of a word on either side,
+    /// as between punctuation or white space.
     ///
     /// A character with no shape of its own, such as a soft hyphen, a word joiner or a
     /// byte order mark, is passed over, as if the text did not hold it. So "Quillon" is
     /// found where a soft hyphen splits it in two. The joiners above are not passed
     /// over, and nor is the zero-width space: it ends a word, as Thai writes it between
-    /// words.
+    /// words, and it is not white space.
     ///
     /// A name with a capital letter is found only as written: "API" is not found in
     /// "api". A name in lower case is found in any case, one letter for one letter:
@@ -113,7 +114,8 @@ enum Cmd {
     /// writes them as two, and the other way round. Each run of white space counts as
     /// one space, so a name of two words is found across a line break. There is no rule
     /// for plurals: "stage" is not found in "stages", and "API" is not found in "APIs".
-    /// A byte that is not UTF-8 is read as U+FFFD, which is not part of a word.
+    /// A byte that is not UTF-8 is read as U+FFFD, which is not part of a word, and the
+    /// bytes of a character cut short are read as one U+FFFD.
     ///
     /// It is meant for a hook: a command that an agent's harness runs at a set step,
     /// such as each read of a file, and whose output it passes to the agent. It is not
@@ -132,8 +134,9 @@ enum Cmd {
     /// with 1. It exits with 2 when it finds no ledger or cannot read it, or finds both
     /// GLOSSARY.toml and ley.toml in one directory. It exits with 2 too when it cannot
     /// read PATH: when PATH is not there, is a directory, or may not be read. And it
-    /// exits with 2 when it cannot write what it prints, as to a full disk. The ledger
-    /// is read first, so with no ledger, `ley terms -` does not wait for standard input.
+    /// exits with 2 when it cannot write what it prints, as to a full disk, or when the
+    /// command line is wrong. The ledger is read first, so with no ledger, `ley terms -`
+    /// does not wait for standard input.
     /// On any code but 0, a hook should pass on nothing, and say so in one line of its
     /// own. It should not pass on standard error, which is written for a person.
     Terms {
