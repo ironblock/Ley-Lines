@@ -1,3 +1,4 @@
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -6,7 +7,7 @@ use clap::{Parser, Subcommand};
 use ley_lines::ledger::{self, Ledger, LoadError, Missing, Stop};
 use ley_lines::since::{Change, Found, Stopped};
 use ley_lines::text::{count, shown};
-use ley_lines::{check, rules, run, shape, show, since};
+use ley_lines::{check, rules, run, shape, show, since, terms};
 
 const THE_FILE: &str = "\
 A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
@@ -78,6 +79,40 @@ enum Cmd {
     Show {
         /// The name to look up
         name: Vec<String>,
+    },
+    /// Print the definitions whose names appear in a text
+    ///
+    /// Reads the file at PATH, or standard input when PATH is `-`. For each row with
+    /// `is` whose name appears in the text, in the order of the ledger, prints what
+    /// `ley show` prints for it: "<name> is <is>.", then one line for each source. A
+    /// blank line comes between two definitions. A row with only a command is left out,
+    /// and so is the command of a row that has both. Nothing is run, and no word of the
+    /// text is printed.
+    ///
+    /// A name is found as a whole word: with no letter, digit or `_` just before it or
+    /// just after it. So "task" is not found in `task_id`, and "stage" is found in
+    /// `stage.ts`. A name with a capital letter is found only as written. A name in
+    /// lower case is found in any case. Each run of white space counts as one space,
+    /// so a name of two words is found across a line break. There is no rule for
+    /// plurals: "stage" is not found in "stages". A byte that is not UTF-8 is read as
+    /// U+FFFD, which is not a letter.
+    ///
+    /// It is meant for a hook: a command that an agent's harness runs at a set step,
+    /// such as each read of a file, and whose output it passes to the agent. It is not
+    /// a check: a name is found in its plain sense too, and in code.
+    ///
+    /// The ledger is found as for every command, from the current directory, not from
+    /// PATH. `ley terms` exits with 0, also when no name appears in the text. When
+    /// `ley` refuses the ledger, it lists each problem on standard error, prints
+    /// nothing on standard output, and exits with 1. It exits with 2 when it finds no
+    /// ledger or cannot read it, or finds both GLOSSARY.toml and ley.toml in one
+    /// directory. It exits with 2 too when it cannot read PATH: when PATH is not there,
+    /// is a directory, or may not be read. The ledger is read first, so with no ledger,
+    /// `ley terms -` does not wait for standard input.
+    Terms {
+        /// The file to read, or `-` for standard input
+        #[arg(value_name = "PATH")]
+        path: PathBuf,
     },
     /// Run each row's command and compare what it shows with what the row says
     ///
@@ -195,14 +230,23 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         }
         Err(LoadError::Unreadable(why)) => return Err(why),
         Err(LoadError::Problems(problems)) => {
-            for problem in &problems {
-                println!("{}:{}: {}", path.display(), problem.line, problem.message);
-            }
-            let n = problems.len();
-            println!(
+            let mut lines: Vec<String> = problems
+                .iter()
+                .map(|problem| format!("{}:{}: {}", path.display(), problem.line, problem.message))
+                .collect();
+            lines.push(format!(
                 "{} in the ledger. Nothing was run.",
-                count(n as u64, "problem", "problems")
-            );
+                count(problems.len() as u64, "problem", "problems")
+            ));
+            // A hook passes on what `ley terms` prints on standard output. From a ledger
+            // that `ley` refuses, it must pass nothing. So the problems go to standard error.
+            let to_stderr = matches!(cli.command, Cmd::Terms { .. });
+            for line in lines {
+                match to_stderr {
+                    true => eprintln!("{line}"),
+                    false => println!("{line}"),
+                }
+            }
             return Ok(ExitCode::FAILURE);
         }
     };
@@ -210,6 +254,11 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     match cli.command {
         Cmd::Shapes | Cmd::Rules => unreachable!("handled above"),
         Cmd::Show { name } => Ok(show_rows(&ledger, &name)),
+        Cmd::Terms { path } => {
+            let text = read_text(&path)?;
+            print!("{}", terms::render(&terms::named(&ledger, &text)));
+            Ok(ExitCode::SUCCESS)
+        }
         Cmd::Check { strict, verbose } => {
             let (lines, tally) = check::check(&ledger, verbose, run::LIMIT);
             for line in lines {
@@ -362,6 +411,22 @@ fn nearest() -> String {
 /// is written out, and cannot start a line of `ley`'s own.
 fn link_text(link: &Path) -> String {
     shown(&link.display().to_string())
+}
+
+/// The text `ley terms` reads: the file at `path`, or standard input when `path` is `-`.
+/// A byte that is not UTF-8 becomes U+FFFD. The ledger is read first, so with no ledger
+/// `ley` does not wait on standard input.
+fn read_text(path: &Path) -> Result<String, String> {
+    let bytes = if path.as_os_str() == "-" {
+        let mut bytes = Vec::new();
+        std::io::stdin()
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("standard input: {e}"))?;
+        bytes
+    } else {
+        std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?
+    };
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {

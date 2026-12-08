@@ -28,18 +28,24 @@ pub fn select<'a>(ledger: &'a Ledger, query: &str) -> Vec<&'a Row> {
         .collect()
 }
 
+/// What a row says the thing is, and who said so, as sentences: "<name> is <is>.", then
+/// one line for each source. None for a row with only a command. `ley show` and
+/// `ley terms` both print a definition this way.
+pub fn defined(row: &Row) -> Option<String> {
+    let definition = row.definition()?;
+    let mut out = format!("{} is {}.\n", row.name, definition.is);
+    // One source, one line. A name is still free text, and can be worded to read
+    // as two people. What stops that is a reader of the ledger itself, where
+    // the name sits between its own quotes.
+    for source in &definition.said {
+        out.push_str(&format!("  Said by {} on {}.\n", source.by, source.on));
+    }
+    Some(out)
+}
+
 /// One row, as sentences.
 pub fn sentences(row: &Row) -> String {
-    let mut out = String::new();
-    if let Some(definition) = row.definition() {
-        out.push_str(&format!("{} is {}.\n", row.name, definition.is));
-        // One source, one line. A name is still free text, and can be worded to read
-        // as two people. What stops that is a reader of the ledger itself, where
-        // the name sits between its own quotes.
-        for source in &definition.said {
-            out.push_str(&format!("  Said by {} on {}.\n", source.by, source.on));
-        }
-    }
+    let mut out = defined(row).unwrap_or_default();
     if let Some(pointer) = row.pointer() {
         if !out.is_empty() {
             out.push('\n');

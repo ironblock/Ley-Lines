@@ -148,7 +148,7 @@ The nearest directory that holds either name stops the search. So a `ley.toml` i
 
 The entry that stops the search may be of any kind. It is the ledger when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, such as a directory or a link that leads nowhere, `ley` says what it is and reads no ledger above it. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end, as some files under `/proc` on Linux do, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)). What `--ledger` names is read whatever kind of entry it is, so a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
 
-`ley show` prints a ledger's text to whoever runs it, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
+`ley show` and `ley terms` print a ledger's text to whoever runs them, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
 
 - Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `GLOSSARY.toml` or `ley.toml` there when it finds none nearer.
 - A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it.
@@ -160,6 +160,7 @@ The entry that stops the search may be of any kind. It is the ledger when it is 
 |---|---|
 | `ley show` | Lists every name in the ledger. |
 | `ley show <name>` | Prints the rows with that name. If no row has exactly that name, prints each row whose name contains it; when those rows carry more than one name, each name's rows come under `Rows named "<name>":`, in the order the names first appear. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
+| `ley terms <path>` | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. It is for a hook. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
 | `ley since` | Walks back through git history and records the earliest commit at which each row held. |
 | `ley shapes` | Lists the commands `ley check` will run. |
@@ -185,6 +186,33 @@ If you run
     rg -n -F QUILLON-409 services
 it will show you the line that raises error QUILLON-409: 1 result.
 ```
+
+`ley terms` is for a hook: a command that a program runs at a set step. A harness, the program that runs an agent's session, can run a hook on each file the agent reads, and pass what `ley terms` prints to the agent. Then a definition reaches the agent when its name appears in what the agent reads. `ley` comes with no hook. The harness's owner writes one.
+
+For each row with `is` whose name appears in the text, in the order of the ledger, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions:
+
+```console
+$ cd examples/pipeline
+$ ley terms docs/glossary.md
+Quillon is the codename for the nightly billing run.
+  Said by maintainer on 2026-11-10.
+
+Brimstone is the batch platform, where long jobs run.
+  Said by maintainer on 2026-11-10.
+  Said by the platform team on 2026-11-10.
+```
+
+The page names Larkspur too, which has no row.
+
+A name is found as a whole word: with no letter, digit or `_` just before it or just after it. So "task" is not found in `task_id`, and "stage" is found in `stage.ts`. A name with a capital letter is found only as written: "Quillon" is not found in "QUILLON". A name in lower case is found in any case: "stage" is found in "Stage". Each run of white space counts as one space, so a name of two words is found across a line break. A byte that is not UTF-8 counts as a character that is not a letter.
+
+`ley terms` is not a check. It does not say whether a text uses a name in the ledger's sense. A name in lower case is found in its plain sense too, and in code: this repository's ledger defines "result", and `ley terms` finds it in each Rust file that names `Result`. There is no rule for plurals or other forms, so "stage" is not found in "stages". A name inside a longer word, as in `QuillonStage`, is not found either.
+
+A row with only a command is left out, and so is the command of a row that has both. `ley show <name>` prints them. `ley terms` runs nothing, and never prints a word of the file it reads. It prints only the ledger's own text, in sentences that `ley` writes, and `ley` has checked that text for characters a reader cannot see. No program checks that an `is` states a fact and gives no instruction ([rule 5](#the-rules)). A hook puts each definition in front of the agent unasked.
+
+The ledger is found as for every command, from the current directory, not from `<path>`. `ley terms` exits with 0, also when no name appears in the text and it prints nothing. When `ley` refuses the ledger, `ley terms` lists each problem on standard error, prints nothing on standard output, and exits with 1. So a hook that passes on standard output passes nothing from a refused ledger. The hook can say so itself, so that silence does not read as "no names here". `ley terms` exits with 2 when it reads no ledger: it finds none, finds both `GLOSSARY.toml` and `ley.toml` in one directory, or cannot read the one it finds. It exits with 2 too when it cannot read `<path>`: when `<path>` is not there, is a directory, or may not be read. It reads the ledger first, so with no ledger, `ley terms -` does not wait for standard input.
+
+Two definitions may have the same "Said by" line. So a hook that passes only what it has not passed before should compare whole definitions, not lines.
 
 `ley check` leaves each row with a command in one of five states:
 
@@ -322,9 +350,9 @@ How to use a tool is a different kind of fact. It is true wherever the tool is i
 
 ## Status
 
-This is a first version. It has the file format, the rules, and five commands.
+This is a first version. It has the file format, the rules, and six commands.
 
-It does not yet deliver rows into an agent's session, choose which rows a reader needs, or follow one fact across several repositories. What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each says what would bring it back.
+`ley` itself delivers no row into an agent's session. `ley terms` prints the definitions whose names appear in a text, and a hook that a harness runs must pass them on. `ley` does not choose which rows a reader needs, beyond the names that appear in a text, and does not follow one fact across several repositories. What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each says what would bring it back.
 
 [`design`](design) holds proposals that are not built yet. The first is [rows for a working tree](design/working-tree.md), which waits on the maintainer's read. Its numbers measure how large such rows would be, not whether they help. The second is [layers](design/layers.md): how to write facts about several versions of another project, without writing each fact again at every version. The maintainer replied to its three choices on 2026-12-06: yes to the first, with questions, and the other two are open. The note holds an account of the replies. The maintainer expects Kung Fu to build it first, and it adds nothing to `ley`.
 

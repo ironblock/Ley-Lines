@@ -4,7 +4,7 @@
 //! - [`command`]: split a row's command into words, with no shell.
 //! - [`shape`]: the commands `ley check` is willing to run.
 //! - [`run`]: run one, and count what it shows.
-//! - [`check`], [`show`], [`since`]: the three things `ley` does with a ledger.
+//! - [`check`], [`show`], [`since`], [`terms`]: the four things `ley` does with a ledger.
 //! - [`rules`]: the rules a ledger follows, read from this project's own ledger.
 
 pub mod check;
@@ -15,4 +15,5 @@ pub mod run;
 pub mod shape;
 pub mod show;
 pub mod since;
+pub mod terms;
 pub mod text;
