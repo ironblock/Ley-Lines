@@ -368,7 +368,7 @@ How to use a tool is a different kind of fact. It is true wherever the tool is i
 
 ## Status
 
-This is a first version. It has the file format, the rules, and six commands.
+This is an early version. It has the file format, the rules, and six commands.
 
 `ley` itself delivers no row into an agent's session. `ley terms` prints the definitions whose names appear in a text, and a hook that a harness runs must pass them on. `ley` does not choose which rows a reader needs, beyond the names that appear in a text, and does not follow one fact across several repositories. What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each says what would bring it back.
 
