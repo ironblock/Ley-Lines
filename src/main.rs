@@ -51,7 +51,9 @@ struct Cli {
     /// directory, then in each directory above it up to the root of the git
     /// repository: the nearest directory with an entry named `.git`, of any kind. It
     /// never looks above the root. Where no directory at or above the current one
-    /// holds `.git`, it looks in the current directory only.
+    /// holds `.git`, it looks in the current directory only. The nearest ley.toml
+    /// stops the search. If it is not a file, or a link to one, `ley` says what it is
+    /// and reads no ledger.
     #[arg(long, global = true, value_name = "FILE")]
     ledger: Option<PathBuf>,
 
@@ -222,11 +224,13 @@ fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
     }
     let here = std::env::current_dir().map_err(|e| format!("no current directory: {e}"))?;
     let found = ledger::find(&here).map_err(|missing| not_found(&here, missing))?;
-    // Name the file the way the reader would: relative to where they are.
-    Ok(match found.strip_prefix(&here) {
-        Ok(relative) => relative.to_path_buf(),
-        Err(_) => found,
-    })
+    Ok(as_seen(&here, &found).to_path_buf())
+}
+
+/// A path named the way the reader would name it: relative to where they are, when it is
+/// at or below there.
+fn as_seen<'a>(here: &Path, path: &'a Path) -> &'a Path {
+    path.strip_prefix(here).unwrap_or(path)
 }
 
 /// Where `ley` looked for a ledger and found none, and why it looked no higher.
@@ -265,7 +269,48 @@ fn not_found(here: &Path, missing: Missing) -> String {
             dir.display(),
             unsure(dir, file, e)
         ),
+        Missing::NotAFile { path, link, kind } => {
+            let not_a_file = match kind {
+                Some(kind) => format!("{kind}, not a file"),
+                None => "not a file".to_string(),
+            };
+            let what = match link {
+                None => format!("{} is {not_a_file}", as_seen(here, &path).display()),
+                Some(link) => format!(
+                    "{} is a link to {}, which is {not_a_file}",
+                    as_seen(here, &path).display(),
+                    link_text(&link)
+                ),
+            };
+            format!("{what}. {}", nearest(file))
+        }
+        Missing::Broken { path, link, error } => {
+            let link = format!(
+                "{} is a link to {}",
+                as_seen(here, &path).display(),
+                link_text(&link)
+            );
+            if error.kind() == std::io::ErrorKind::NotFound {
+                format!("{link}, which is not there. {}", nearest(file))
+            } else {
+                format!(
+                    "{link}, and the file system could not say what that is. {} The file system said: {error}",
+                    nearest(file)
+                )
+            }
+        }
     }
+}
+
+/// Why an entry named ley.toml that `ley` does not read still stops the search.
+fn nearest(file: &str) -> String {
+    format!("It is the nearest {file}, so ley reads no ledger above it.")
+}
+
+/// Where a link leads, as one line. The repository holds that text, so a line break in it
+/// is written out, and cannot start a line of `ley`'s own.
+fn link_text(link: &Path) -> String {
+    shown(&link.display().to_string())
 }
 
 fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {

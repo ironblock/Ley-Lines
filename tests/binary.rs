@@ -362,27 +362,141 @@ fn with_no_git_above_ley_looks_in_the_current_directory_only() {
     );
 }
 
-#[cfg(unix)]
-#[test]
-fn a_ley_toml_that_cannot_be_read_is_not_passed_over() {
-    // A link that leads nowhere is still the nearest ley.toml. `ley` says it cannot read
-    // it, and does not read the ledger above it in its place.
-    let holder = tempfile::tempdir().unwrap();
-    let repo = holder.path().join("repo");
+/// A repository with a ledger at its root, and the path of its empty directory `sub`.
+fn a_repository_with_a_ledger(holder: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+    // `ley` names a directory as the system does, with no link in the way.
+    let repo = holder.path().canonicalize().unwrap().join("repo");
     let sub = repo.join("sub");
     fs::create_dir_all(&sub).unwrap();
     fs::create_dir(repo.join(".git")).unwrap();
     one_row(&repo, A_DEFINITION);
-    std::os::unix::fs::symlink("missing.toml", sub.join("ley.toml")).unwrap();
+    (repo, sub)
+}
 
+/// What `ley` says when the nearest ley.toml is `what`, and is not read.
+fn not_read(what: &str) -> String {
+    format!("ley: {what}. It is the nearest ley.toml, so ley reads no ledger above it.\n")
+}
+
+/// Run `ley` in `dir`, and stop it if it has not finished within a minute. A test of
+/// something that could make `ley` wait must not wait for ever itself.
+fn ley_or_stop(dir: &Path, args: &[&str]) -> std::process::Output {
+    let mut child = ley_command(dir)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let started = std::time::Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if started.elapsed().as_secs() > 60 {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("`ley {}` took over a minute", args.join(" "));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn a_ley_toml_that_is_a_directory_stops_the_search() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    fs::create_dir(sub.join("ley.toml")).unwrap();
+
+    for command in ["show", "check", "since"] {
+        let output = ley(&sub, &[command]);
+        assert_eq!(output.status.code(), Some(2), "{command}");
+        assert_eq!(stdout(&output), "", "{command}");
+        assert_eq!(
+            stderr(&output),
+            not_read("ley.toml is a directory, not a file")
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_ley_toml_that_is_a_named_pipe_is_not_read() {
+    // Reading a named pipe waits until something writes to it. Nothing does here.
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let made = Command::new("mkfifo")
+        .arg(sub.join("ley.toml"))
+        .status()
+        .unwrap();
+    assert!(made.success());
+
+    for command in ["show", "check", "since"] {
+        let output = ley_or_stop(&sub, &[command]);
+        assert_eq!(output.status.code(), Some(2), "{command}");
+        assert_eq!(stdout(&output), "", "{command}");
+        assert_eq!(
+            stderr(&output),
+            not_read("ley.toml is a named pipe, not a file")
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
+    use std::os::unix::fs::symlink;
+    let holder = tempfile::tempdir().unwrap();
+    let (repo, sub) = a_repository_with_a_ledger(&holder);
+    let entry = sub.join("ley.toml");
+
+    // Read as a ledger, /dev/null would have no rows, and `check --strict` would pass
+    // with nothing checked. /dev/zero would never end.
+    symlink("/dev/null", &entry).unwrap();
+    let output = ley(&sub, &["check", "--strict"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml is a link to /dev/null, which is a device, not a file")
+    );
+    fs::remove_file(&entry).unwrap();
+
+    // A link that leads to itself cannot be followed. The file system's words differ
+    // from one system to another.
+    symlink("ley.toml", &entry).unwrap();
     let output = ley(&sub, &["show"]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(stdout(&output), "");
     assert!(
-        stderr(&output).starts_with("ley: ley.toml: "),
+        stderr(&output).starts_with(
+            "ley: ley.toml is a link to ley.toml, and the file system could not say what that \
+             is. It is the nearest ley.toml, so ley reads no ledger above it. The file system \
+             said: "
+        ),
         "{}",
         stderr(&output)
     );
+    fs::remove_file(&entry).unwrap();
+
+    // A link at the root that leads nowhere: the ledger it named is gone, and no other
+    // is read.
+    fs::rename(repo.join("ley.toml"), repo.join("old.toml")).unwrap();
+    symlink("gone.toml", repo.join("ley.toml")).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read(&format!(
+            "{} is a link to gone.toml, which is not there",
+            repo.join("ley.toml").display()
+        ))
+    );
+
+    // A link to a file is read.
+    symlink("../old.toml", &entry).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
 }
 
 #[cfg(target_os = "linux")]

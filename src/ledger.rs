@@ -224,22 +224,85 @@ pub enum Missing<'a> {
     /// ley.toml, with the error it gave. There may be one, so the search stops there
     /// rather than pass it and read one above it.
     Unsure(&'a Path, std::io::Error),
+    /// The nearest ley.toml is not a file, or it is a link that leads to something that
+    /// is not a file. `kind` says what it is, in words such as "a directory", when `ley`
+    /// has a name for that kind of entry.
+    NotAFile {
+        path: PathBuf,
+        /// Where the entry leads, when it is a link.
+        link: Option<PathBuf>,
+        kind: Option<&'static str>,
+    },
+    /// The nearest ley.toml is a link, and the file system could not look at what it
+    /// leads to, with the error it gave. The error says "not found" when the link leads
+    /// nowhere.
+    Broken {
+        path: PathBuf,
+        link: PathBuf,
+        error: std::io::Error,
+    },
 }
 
-/// The nearest ledger in the directories `search` gives. Any kind of entry named
-/// ley.toml counts, even a link that leads nowhere: `load` then says why it cannot be
-/// read, and no ledger above it is read in its place.
+/// The nearest ledger in the directories `search` gives. The nearest entry named
+/// ley.toml stops the search, whatever kind of entry it is. It is the ledger when it
+/// is a file, or a link to a file. Anything else is not read, as a named pipe or a
+/// device could make `ley` wait, or read without end. Then `find` says what the entry
+/// is, and no ledger above it is read in its place.
 pub fn find(start: &Path) -> Result<PathBuf, Missing<'_>> {
     let stop = stop(start);
     for dir in search(start, &stop) {
         let path = dir.join(FILE_NAME);
-        match path.symlink_metadata() {
-            Ok(_) => return Ok(path),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        let entry = match path.symlink_metadata() {
+            Ok(entry) => entry,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(Missing::Unsure(dir, e)),
+        };
+        if entry.is_file() {
+            return Ok(path);
         }
+        if !entry.file_type().is_symlink() {
+            let kind = kind(entry.file_type());
+            return Err(Missing::NotAFile {
+                path,
+                link: None,
+                kind,
+            });
+        }
+        // Reading a link fails only when the entry changed after it was looked at.
+        let link = std::fs::read_link(&path).map_err(|e| Missing::Unsure(dir, e))?;
+        return match path.metadata() {
+            Ok(target) if target.is_file() => Ok(path),
+            Ok(target) => Err(Missing::NotAFile {
+                path,
+                link: Some(link),
+                kind: kind(target.file_type()),
+            }),
+            Err(error) => Err(Missing::Broken { path, link, error }),
+        };
     }
     Err(Missing::Nowhere(stop))
+}
+
+/// A kind of entry that is not a file, in words, as "a directory". None when `ley` has
+/// no name for it.
+fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
+    if file_type.is_dir() {
+        return Some("a directory");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt;
+        if file_type.is_fifo() {
+            return Some("a named pipe");
+        }
+        if file_type.is_char_device() || file_type.is_block_device() {
+            return Some("a device");
+        }
+        if file_type.is_socket() {
+            return Some("a socket");
+        }
+    }
+    None
 }
 
 pub fn load(path: &Path) -> Result<Ledger, LoadError> {
@@ -1396,22 +1459,44 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_ley_toml_that_cannot_be_read_is_still_the_nearest_ledger() {
-        // A link that leads nowhere is an entry named ley.toml. It is found, `load` says
-        // why it cannot be read, and the ledger above it is not read in its place.
+    fn a_ley_toml_that_is_not_a_file_stops_the_search_and_is_not_read() {
+        // Each entry named ley.toml is the nearest one. `find` says what it is, and the
+        // ledger above it is not read in its place.
+        use std::os::unix::fs::symlink;
         let holder = tempfile::tempdir().unwrap();
         let repo = holder.path().join("repo");
         let sub = repo.join("sub");
         std::fs::create_dir_all(&sub).unwrap();
         std::fs::create_dir(repo.join(".git")).unwrap();
         std::fs::write(repo.join(FILE_NAME), "").unwrap();
-        std::os::unix::fs::symlink("missing.toml", sub.join(FILE_NAME)).unwrap();
+        let entry = sub.join(FILE_NAME);
 
-        assert_eq!(find(&sub).ok(), Some(sub.join(FILE_NAME)));
+        std::fs::create_dir(&entry).unwrap();
         assert!(matches!(
-            load(&sub.join(FILE_NAME)),
-            Err(LoadError::Unreadable(_))
+            find(&sub),
+            Err(Missing::NotAFile { path, link: None, kind: Some("a directory") }) if path == entry
         ));
+        std::fs::remove_dir(&entry).unwrap();
+
+        symlink("/dev/null", &entry).unwrap();
+        assert!(matches!(
+            find(&sub),
+            Err(Missing::NotAFile { link: Some(link), kind: Some("a device"), .. })
+                if link == Path::new("/dev/null")
+        ));
+        std::fs::remove_file(&entry).unwrap();
+
+        symlink("missing.toml", &entry).unwrap();
+        assert!(matches!(
+            find(&sub),
+            Err(Missing::Broken { link, error, .. })
+                if link == Path::new("missing.toml") && error.kind() == std::io::ErrorKind::NotFound
+        ));
+        std::fs::remove_file(&entry).unwrap();
+
+        // A link to a file is the ledger.
+        symlink("../ley.toml", &entry).unwrap();
+        assert_eq!(find(&sub).ok(), Some(entry));
     }
 
     #[cfg(unix)]
