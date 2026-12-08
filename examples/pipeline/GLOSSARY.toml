@@ -44,3 +44,8 @@ name = "package manager"
 run = "rg -n -F packageManager shell/package.json extensions/package.json"
 shows = "the package manager each of the two repositories declares"
 count = 2
+
+[[row]]
+name = "cutoff_hour"
+run = "ast-grep run -l ts -p 'export const $NAME = \"cutoff_hour\"' services"
+shows = "the constant that declares this config key"

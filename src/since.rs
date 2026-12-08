@@ -1,4 +1,4 @@
-//! `ley since`: find the earliest commit at which each row held.
+//! `ley since`: find the earliest commit from which each row has held without a break.
 //!
 //! "Held" means the row's command, as written now, showed the number of results
 //! the row says, or, for a row with `rejects`, that its program rejected it.

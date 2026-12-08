@@ -12,9 +12,11 @@ Or the program rejects the command, and the row says so with `rejects` (see [A c
 
 The row stores the command. It never stores what the command printed. So what a reader sees is the place as it is now, not as it was when the row was written. When a command stops showing what its row says, `ley check` reports the row.
 
+To install `ley`, see [Building](#building). To start a ledger, write rows like the ones below in a file named `GLOSSARY.toml`, and run `ley check` in its directory. [The file](#the-file) says what a row may hold.
+
 ## An example
 
-[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages, a glossary page in `docs`, and two package manifests. Three rows of [its ledger](examples/pipeline/GLOSSARY.toml):
+[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages and the config keys it reads, a glossary page in `docs`, and two package manifests. Three rows of [its ledger](examples/pipeline/GLOSSARY.toml):
 
 ```toml
 [[row]]
@@ -45,6 +47,7 @@ stage            how to see it
 platform         how to see it
 QUILLON-409      how to see it
 package manager  how to see it
+cutoff_hour      how to see it
 
 $ ley show quillon
 Quillon is the codename for the nightly billing run.
@@ -62,7 +65,7 @@ Whoever keeps the place runs the commands:
 ```console
 $ cd examples/pipeline
 $ ley check
-8 rows: 6 hold, 2 have no command.
+9 rows: 7 hold, 2 have no command.
 ```
 
 Then someone removes the `publish` stage from `pipeline.toml`, and tells nobody:
@@ -73,12 +76,12 @@ GLOSSARY.toml:20: differs: "stage": the row says 3 results, the command showed 2
     rg -n -F '[stage.' pipeline.toml
 GLOSSARY.toml:31: differs: "platform": the row says 3 results, the command showed 2
     rg -n '^platform' pipeline.toml
-8 rows: 4 hold, 2 differ, 2 have no command.
+9 rows: 5 hold, 2 differ, 2 have no command.
 ```
 
 A paragraph of documentation would still say three stages. A reader who runs the row's command sees two.
 
-Moving a file changes nothing. The row that finds `interface Stage` searches every file under `services`, so it finds the interface wherever it goes.
+Moving the file that holds `interface Stage` changes nothing, as long as it stays under `services`. The row that finds the interface runs `ast-grep outline`, which lists the interfaces that the files under `services` export. The row keeps the one named `Stage`.
 
 For a row with `shows`, `ley check` compares one number: how many results a command shows. So it catches a thing that was removed, renamed or duplicated. It does not catch a thing that changed inside. If a field of `Stage` changes its type, the row still holds, and its command shows the new type. A row points at a thing. It does not describe it.
 
@@ -88,7 +91,7 @@ A definition is different. No command stands behind "Quillon is the codename for
 
 A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that breaks them, and `ley check` reports a row that breaks others: a row that restates, is not checked, or could not run. No program can keep some of them. Each reason `ley` refuses a ledger, a *refusal*, has a fixture in [`fixtures`](fixtures): a small file that earns that refusal and says why.
 
-1. **show, do not state.** A row gives a command that shows the thing, and says only what kind of thing the command shows. "The package manager this directory declares" stays true when the version changes. A sentence that names the version does not, and the row would go on holding. `ley check` reports a row whose `shows` or `rejects` repeats a value or a phrase that its command printed or its program said. It cannot find a paraphrase. It does not look for a value of fewer than four characters, such as `30` or `v2`: a short number is in every list of line numbers that a search prints.
+1. **show, do not state.** A row gives a command that shows the thing, and says only what kind of thing the command shows. "The package manager this directory declares" stays true when the version changes. A sentence that names the version does not, and the row would go on holding. `ley check` reports a row whose `shows` or `rejects` repeats a value or a phrase that its command printed or its program said. A value here is a word with a digit, a capital letter, or one of `@ = / _` in it, such as `yarn@4.1.0`. A phrase is two words in a row, each of four letters or more. A value that is also in the command or the name does not count, and nor does a phrase whose two words both are. So `ley check` does not find one plain word, such as `yarn`, and it cannot find a paraphrase. It does not look for a value of fewer than four characters, such as `30` or `v2`: a short number is in every list of line numbers that a search prints.
 2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. Those are the first things to go out of date.
 3. **a command or a source.** Every sentence in a ledger is either what a command shows, or what a named source said on a date. Some facts have no command: what a codename means, why a choice was made. Those rows say who said so, and when.
 4. **no grades.** A ledger records who said a thing and when. It does not rank its sources or assign a level of trust. The reader can count the sources and weigh them. An agent is a source like any other, and is named as one.
@@ -97,7 +100,7 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 7. **the same for every reader.** A command has no shell syntax and only relative paths, so it shows every reader the same thing. `rg Stage` breaks this rule: with no path, `rg` searches standard input when that is a pipe.
 8. **exact name, wide search.** A command names the thing exactly and searches as much of the place as it can. Then it still finds the thing after a file moves.
 9. **fail loud.** A row that could not be run is reported as such. It is never counted as holding, and never passed over.
-10. **earliest known.** A row may carry the earliest date, and commit, at which it is known to have held. `ley since` finds them by walking back through history. With more history, the date can move earlier. It moves later in one case only: the history has the recorded commit, and shows a commit after it at which the row did not hold. A shallow clone or a squashed history does not move it. Neither does a command that could not run at an older commit.
+10. **earliest known.** A row may carry the earliest date, and commit, from which it is known to have held without a break. `ley since` finds them by walking back through history. With more history, the date can move earlier. It moves later in one case only: the history has the recorded commit, and shows a commit after it at which the row did not hold. A shallow clone or a squashed history does not move it. Neither does a program that did not run to its end at an older commit. A program that said it failed there, or a path that was not there yet, counts as a commit at which the row did not hold.
 
 ## The file
 
@@ -124,13 +127,13 @@ shows = "…"
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
 | `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
-| `since`, `sha` | The earliest known date and commit at which the row held. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. |
+| `since`, `sha` | The earliest known date and commit from which the row has held without a break. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
 
 A row is a `[[row]]` block, and every field of the row sits inside it, on a line of its own. TOML has other ways to write the same rows: all the fields on one line, or the sources in a `[[row.said]]` block of their own. `ley` refuses both, so a row is written one way only. The `=` signs may be lined up or not: `ley` does not mind, and `ley since` writes its two lines to match the block.
 
-Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that has no shape of its own, and many emoji are typed with a mark that asks for their coloured form. A ledger can hold neither yet. Letters that look alike across scripts are not found.
+Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that a reader cannot see, and many emoji are typed with a mark that asks for their coloured form. A ledger can hold neither yet. Letters that look alike across scripts are not found.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
 
@@ -159,16 +162,16 @@ The entry that stops the search may be of any kind. It is the ledger when it is 
 | command | what it does |
 |---|---|
 | `ley show` | Lists every name in the ledger. |
-| `ley show <name>` | Prints the rows with that name. If no row has exactly that name, prints each row whose name contains it; when those rows carry more than one name, each name's rows come under `Rows named "<name>":`, in the order the names first appear. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
+| `ley show <name>` | Prints the rows with that name. If no row has exactly that name, see below the table. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
 | `ley terms <path>` | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. It is for a hook. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
-| `ley since` | Walks back through git history and records the earliest commit at which each row held. |
+| `ley since` | Walks back through git history and records, for each row, the earliest commit from which it has held without a break. |
 | `ley shapes` | Lists the commands `ley check` will run. |
 | `ley rules` | Prints the rules a ledger follows. |
 
 `ley --help` describes the file. So a reader who has only the program can still learn the format.
 
-When no row has exactly the name asked for, `ley show` prints each row whose name contains it. A row with only a command never says its name, so when the rows carry more than one name, `ley` puts each name's rows under a sentence that names it:
+When no row has exactly the name asked for, `ley show` prints each row whose name contains it. A row with only a command never says its name, so when the rows carry more than one name, `ley` puts each name's rows under a sentence that names it. The names come in the order they first appear in the ledger:
 
 ```console
 $ cd examples/pipeline
@@ -214,7 +217,7 @@ A name is found as a whole word: with no character of a word just before it or j
 
 No other character is. So "task" is not found in `task_id`, "cafe" is not found in "café" when the accent is a mark of its own, and "stage" is found in `stage.ts`. A middle dot is not part of a word: Greek writes "·" as its semicolon, and Japanese writes "・" between words. So in Catalan, which writes "·" inside a word, "lecció" is found in "col·lecció". In a script that does not put spaces between words, such as Chinese, Japanese or Thai, a run of letters is one word. So there a name is found only with no character of a word on either side, as between punctuation or white space: "コーヒー" is found in "「コーヒー」を飲む", and not in "コーヒーを飲む". Each run of white space counts as one space, so a name of two words is found across a line break. A byte that is not UTF-8 is read as U+FFFD, a character that is not part of a word. So are the bytes of a character cut short: they are read as one U+FFFD.
 
-A character with no shape of its own, such as a soft hyphen, a word joiner, a direction mark or a byte order mark, is passed over, as if the text did not hold it. Text copied from a web page or a word processor may hold one inside a word, and a reader sees the word whole. So "Quillon" is found where a soft hyphen splits it in two. These are the characters that Unicode lists as Default_Ignorable_Code_Point. They are passed over before anything else is asked of them, so a variation selector or a Hangul filler is passed over too, though Unicode counts it as a mark or a letter. A row of a ledger may not hold them, as a reader cannot see them. Three of them are not passed over. The zero-width space ends a word, as Thai writes it between words. It is not white space, so a name of two words is not found where a zero-width space stands between its words, in place of a space or beside one. The zero-width joiner and non-joiner are part of a word, as above: they change how the letters beside them are drawn.
+A character that a reader cannot see, such as a soft hyphen, a word joiner, a direction mark or a byte order mark, is passed over, as if the text did not hold it. Text copied from a web page or a word processor may hold one inside a word, and a reader sees the word whole. So "Quillon" is found where a soft hyphen splits it in two. These are the characters that Unicode lists as Default_Ignorable_Code_Point. They are passed over before anything else is asked of them, so a variation selector or a Hangul filler is passed over too, though Unicode counts it as a mark or a letter. A row of a ledger may not hold them, as a reader cannot see them. Three of them are not passed over. The zero-width space ends a word, as Thai writes it between words. It is not white space, so a name of two words is not found where a zero-width space stands between its words, in place of a space or beside one. The zero-width joiner and non-joiner are part of a word, as above: they change how the letters beside them are drawn.
 
 A name with a capital letter is found only as written: "Quillon" is not found in "QUILLON", and "API" is not found in "api". A name in lower case is found in any case, one letter for one letter: "stage" is found in "Stage", and "λόγος" in "ΛΌΓΟΣ". So a letter whose capital is two letters is not found in capitals: "straße" is not found in "STRASSE". Turkish has a dotted "i" and a dotless "ı", and writes the capital of "ı" as "I". `ley` counts "i" and "ı" as one letter. So "ıstanbul" is found in "ISTANBUL", and "kil" is found in "kıl", another word. `ley` compares characters, so a name is found only where the text writes its letters the same way. A "café" written with "é" as one character is not found where the text writes "e" and then an accent mark, which looks the same, and the other way round.
 
@@ -254,7 +257,7 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 `ley since` walks back along first parents only. It does not enter a branch that a merge commit brought in. So a row that first held on such a branch is dated by the merge commit, not by the commit on the branch where it first held.
 
-When a command could not run at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it moves no date.
+When the program did not run to its end at an older commit, or printed what `ley` cannot count, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it moves no date. A program that said it failed is different, and so is a path that was not there yet. `ley check` reports each as "could not run". At an older commit, `ley since` counts each as a commit at which the row did not hold.
 
 ## What `ley check` will run
 
@@ -301,7 +304,7 @@ A command that fits no shape is shown to readers but never run.
 
 A list of allowed programs would not be enough. `rg --pre` makes `rg` run another program on every file. So a shape lists flags, and a command with a flag its shape does not list is not checked. `--hidden` and `--no-ignore` are left out for a different reason: they search `.git` and build output, which differ from one clone to the next.
 
-A command that fits no shape is still a valid row. Readers see it, and `ley check` reports it as "not checked". [`fixtures/commands.toml`](fixtures/commands.toml) lists commands that run and commands that are not checked, each with its reason. A command that is not checked is not a refusal: the ledger is still read, and the other rows are checked.
+A command that fits no shape is still a valid row. `ley show` prints it with no mark, as it prints a command that `ley check` runs. `ley check` reports it as "not checked". [`fixtures/commands.toml`](fixtures/commands.toml) lists commands that run and commands that are not checked, each with its reason. A command that is not checked is not a refusal: the ledger is still read, and the other rows are checked.
 
 `ley` starts each program directly, with no shell, in the ledger's directory, with nothing on standard input. It adds flags to each program so that a count depends on the repository and not on the machine: no personal ripgrep configuration file, and no personal list of ignored files. The row itself never carries those flags. One gap is known: a personal `.ignore` file in a directory above the repository still applies. A test compares how `ley` and a real `sh` split each fixture command into words. They must agree.
 
@@ -346,7 +349,7 @@ $ ley check
 2 rows: 2 hold.
 ```
 
-`rejects` says what kind of command the program rejects, in your words, not the program's. A rule written in the command is part of it, so `rejects` may name a kind of rule, as here. It is one line with no full stop, as `shows` is, and `ley check` reports it when it repeats what the program said.
+`rejects` says what kind of command the program rejects, in your words, not the program's. A rule written in the command is part of it, so `rejects` may name a kind of rule, as here. It is one line with no full stop, as `shows` is, and `ley check` reports it when it repeats a value or a phrase that the program said ([rule 1](#the-rules)).
 
 What a rejection looks like is not in the row. It is in the command's shape, and `ley shapes` prints it. For `ast-grep scan` it is exit status 8, nothing printed but white space, and a first line on standard error that starts "Error: Cannot parse rule" and a space, and goes on. Blank lines and spaces before it do not count; any other line does. The row holds when the program does exactly that, and differs when the command runs. Any other failure could not run: a program too old for the command, a flag it does not know, or a configuration file it cannot read or parse. Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
 
@@ -366,6 +369,23 @@ A fact belongs in a ledger if it is about one particular place and would be fals
 
 How to use a tool is a different kind of fact. It is true wherever the tool is installed. That is the subject of a sibling project, [Kung Fu](https://github.com/ironblock/Kung-Fu).
 
+### Names that live in code
+
+A definition may rely on a name that the code declares, such as a config key. For each such name, write one row whose command matches the structure of the declaration:
+
+```toml
+[[row]]
+name = "cutoff_hour"
+run = "ast-grep run -l ts -p 'export const $NAME = \"cutoff_hour\"' services"
+shows = "the constant that declares this config key"
+```
+
+With no `count`, the row says 1 result. So it checks one name: that the code declares it, once. If the key in the command is misspelled, the command finds nothing, and the row differs. A text search, such as `rg -F -w cutoff_hour`, is the wrong command: it counts each use too. `ast-grep outline --match` suits a symbol's own name, written with `^` and `$`, as in the example's row for `interface Stage`: `--match '^Stage$'`. It does not suit a key written as a string. With `^` and `$`, it finds nothing. Without them, it can also find a function whose first line uses the key.
+
+`ley` knows a name only when it has a row. `ley show batch_size` finds no row, though the example's code declares that key. So a key added to the code stays unknown, and a key removed from it is caught only if it had a row. No pattern finds a name that the code builds as it runs. For those names, the project can commit a list of them, and have its CI write the list again and fail when that changes the list. A row then searches the list, as `rg -n -F -x retry_ingest keys.txt` does for a list with one name on each line. If that CI did not run, the row holds on a list that is out of date.
+
+A row can also hold when the fact is false. The row above holds when no code reads the key any more, and when the only declaration left is in a test file. It shows a declaration, not a use.
+
 ## Status
 
 This is an early version. It has the file format, the rules, and six commands.
@@ -376,11 +396,7 @@ This is an early version. It has the file format, the rules, and six commands.
 
 [Kung Fu](https://github.com/ironblock/Kung-Fu) had six sessions write [ledgers for one directory of a real library](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-14-map-camera): `ley check` passed all 204 of their rows, and "46 sentences of 204 hold something the code shows is not so". For [one reader with that library's code in hand](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-15-reader), a ledger of that directory, read first, "did not help it pass and did not save reading", and in [a study of one tool](https://github.com/ironblock/Kung-Fu/blob/main/runs/ast-grep/outline/2026-11-13-fourth-a/STUDY.md) "The rows were not shown to save". Whether a ledger makes a reader faster, or right more often, is an open question.
 
-`ley since` is the part that has been tried least. The longest history it has walked is this repository's own, a few dozen commits at most. Until it has met a long history, run it in a clone that you can throw away.
-
-*(Mended 2026-11-24 by Claude Opus 5.5: this file now says what `ley show <name>` prints when no name matches exactly, what `ley check` exits with, how long a command may run, that `ley since` walks first parents only and takes the committer date, and what Kung Fu has measured. `cargo install` now passes `--locked`, as CI builds.)*
-
-*(Mended 2026-12-06 by Claude Fable 5.2: the links to Kung Fu now go to its `main` branch, and to the paths that its runs and its fourth study moved to. No other word is changed.)*
+`ley since` is the part that has been tried least. It has walked a history of a few hundred commits. Until it has met longer ones, run it in a clone that you can throw away.
 
 ## Building
 
@@ -388,7 +404,7 @@ This is an early version. It has the file format, the rules, and six commands.
 cargo install --locked --path .
 ```
 
-This needs Rust 1.85 or later, and installs one program, `ley`. It is not on crates.io yet.
+This needs Rust 1.85 or later, and installs one program, `ley`. It is not on crates.io yet. `--locked` builds with the versions in `Cargo.lock`, as CI does.
 
 `ley check` and `ley since` start the programs that the rows name. So they need [ripgrep](https://github.com/BurntSushi/ripgrep) and [ast-grep](https://ast-grep.github.io). A row that uses `ast-grep outline` needs ast-grep 0.44 or later; with an older one, the row is reported as "could not run". The tests here ran with ripgrep 14.1 and ast-grep 0.51.
 
