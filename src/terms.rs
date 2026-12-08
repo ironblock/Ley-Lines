@@ -855,6 +855,7 @@ mod tests {
         assert_eq!(rows(b"in C++ and Brimstone\xe2\x82"), ["Brimstone", "C++"]);
         assert!(rows(b"Brimstone\xc3\xa9").is_empty());
         assert_eq!(rows(b"Quil\xfflon \xffBrimstone\xc3"), ["Brimstone"]);
+        assert_eq!(rows("Quil\u{ad}lon".as_bytes()), ["Quillon"]);
     }
 
     #[test]
