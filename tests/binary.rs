@@ -662,7 +662,8 @@ fn a_glossary_toml_that_leads_nowhere_beside_a_ley_toml_counts_as_both() {
 #[cfg(unix)]
 #[test]
 fn a_glossary_toml_that_is_a_named_pipe_beside_a_ley_toml_is_not_opened() {
-    // Opening a named pipe waits until something writes to it. Nothing does here.
+    // Opening a named pipe to read waits until something opens it to write. Nothing does
+    // here.
     if !have(&["mkfifo"]) {
         return;
     }
@@ -728,7 +729,7 @@ fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_le
     );
     assert!(
         said.contains(
-            " holds GLOSSARY.toml, so no directory above it was searched. The file system said: "
+            " holds GLOSSARY.toml, so ley reads no ledger in that directory or above it. The file system said: "
         ),
         "{said}"
     );

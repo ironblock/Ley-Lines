@@ -1568,8 +1568,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_directory_that_holds_both_names_is_not_read() {
-        // Each kind of entry counts, a link that leads nowhere among them. Neither entry
-        // is read, and neither is the ledger above them.
+        // Either entry may be of any kind, a link that leads nowhere among them. Neither
+        // entry is read, and neither is the ledger above them.
         use std::os::unix::fs::symlink;
         let holder = tempfile::tempdir().unwrap();
         let repo = holder.path().join("repo");
@@ -1577,22 +1577,26 @@ mod tests {
         std::fs::create_dir_all(&sub).unwrap();
         std::fs::create_dir(repo.join(".git")).unwrap();
         std::fs::write(repo.join(FILE_NAME), "").unwrap();
-        std::fs::write(sub.join(FALLBACK), "").unwrap();
-        let entry = sub.join(FILE_NAME);
 
-        std::fs::write(&entry, "").unwrap();
-        assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
-        std::fs::remove_file(&entry).unwrap();
+        for (file, other) in [(FALLBACK, FILE_NAME), (FILE_NAME, FALLBACK)] {
+            std::fs::write(sub.join(file), "").unwrap();
+            let entry = sub.join(other);
 
-        std::fs::create_dir(&entry).unwrap();
-        assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
-        std::fs::remove_dir(&entry).unwrap();
+            std::fs::write(&entry, "").unwrap();
+            assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
+            std::fs::remove_file(&entry).unwrap();
 
-        symlink("missing.toml", &entry).unwrap();
-        assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
-        std::fs::remove_file(&entry).unwrap();
+            std::fs::create_dir(&entry).unwrap();
+            assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
+            std::fs::remove_dir(&entry).unwrap();
 
-        // With one of the two gone, the other is read.
-        assert_eq!(find(&sub).ok(), Some(sub.join(FALLBACK)));
+            symlink("missing.toml", &entry).unwrap();
+            assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
+            std::fs::remove_file(&entry).unwrap();
+
+            // With one of the two gone, the other is read.
+            assert_eq!(find(&sub).ok(), Some(sub.join(file)));
+            std::fs::remove_file(sub.join(file)).unwrap();
+        }
     }
 }

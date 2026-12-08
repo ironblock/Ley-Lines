@@ -114,7 +114,9 @@ enum Cmd {
     /// with 0 when every command that ran holds. It exits with 1 when a row
     /// differs, restates or could not run, so a path that is not there gives 1.
     /// It exits with 1 too when `ley` refuses the ledger, and then runs
-    /// nothing. It exits with 2 when it finds no ledger, or cannot read it.
+    /// nothing. It exits with 2 when it finds no ledger, or cannot read it. It
+    /// exits with 2 too when it finds both GLOSSARY.toml and ley.toml in one
+    /// directory.
     Check {
         /// Also fail when a row is not checked
         #[arg(long)]
@@ -244,13 +246,17 @@ fn as_seen<'a>(here: &Path, path: &'a Path) -> &'a Path {
 fn not_found(here: &Path, missing: Missing) -> String {
     let names = either();
     let shown_here = here.display();
-    // The file system could not say whether `dir` holds `entry`.
-    let unsure = |dir: &Path, entry: &str, e: std::io::Error| {
+    // The file system could not say whether `dir` holds `entry`. `so` says what `ley` did.
+    let unsure = |dir: &Path, entry: &str, so: &str, e: std::io::Error| {
         format!(
-            "could not say whether {} holds {entry}, so no directory above it was searched. The file system said: {e}",
+            "could not say whether {} holds {entry}, so {so}. The file system said: {e}",
             dir.display()
         )
     };
+    // `dir` was searched, and holds no ledger.
+    let above = "no directory above it was searched";
+    // `dir` may hold a ledger under the other name, and that one is not read either.
+    let there = "ley reads no ledger in that directory or above it";
     match missing {
         Missing::Nowhere(Stop::Root(root)) if root == here => {
             format!("no {names} in {shown_here}, the repository root")
@@ -261,23 +267,23 @@ fn not_found(here: &Path, missing: Missing) -> String {
         ),
         Missing::Nowhere(Stop::Unsure(dir, e)) if dir == here => format!(
             "no {names} in {shown_here}. The file system {}",
-            unsure(dir, ".git", e)
+            unsure(dir, ".git", above, e)
         ),
         Missing::Nowhere(Stop::Unsure(dir, e)) => format!(
             "no {names} in {shown_here}, in {}, or in any directory between them. The file system {}",
             dir.display(),
-            unsure(dir, ".git", e)
+            unsure(dir, ".git", above, e)
         ),
         Missing::Nowhere(Stop::Outside) => format!(
             "no {names} in {shown_here}, and no directory at or above it holds .git, so no other directory was searched"
         ),
         Missing::Unsure(dir, name, e) if dir == here => {
-            format!("the file system {}", unsure(dir, name, e))
+            format!("the file system {}", unsure(dir, name, there, e))
         }
         Missing::Unsure(dir, name, e) => format!(
             "no {names} in {shown_here}, or in any directory between it and {}. The file system {}",
             dir.display(),
-            unsure(dir, name, e)
+            unsure(dir, name, there, e)
         ),
         Missing::Both(dir) => format!(
             "{} holds both {} and {}. ley will not guess which one is meant, so it reads no ledger. Keep one of them.",
@@ -504,17 +510,18 @@ mod tests {
             )
         );
         // Unsure whether a directory holds a ledger: the message names the one it could
-        // not look for, and does not say there is none.
+        // not look for, and does not say there is none. It says that no ledger in that
+        // directory is read, as one may be there under the other name.
         assert_eq!(
             not_found(here, Missing::Unsure(here, ledger::FILE_NAME, error())),
             format!(
-                "the file system could not say whether /far/down/here holds GLOSSARY.toml, so no directory above it was searched. {said}"
+                "the file system could not say whether /far/down/here holds GLOSSARY.toml, so ley reads no ledger in that directory or above it. {said}"
             )
         );
         assert_eq!(
             not_found(here, Missing::Unsure(far, ledger::FALLBACK, error())),
             format!(
-                "no GLOSSARY.toml or ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so no directory above it was searched. {said}"
+                "no GLOSSARY.toml or ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so ley reads no ledger in that directory or above it. {said}"
             )
         );
     }

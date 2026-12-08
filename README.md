@@ -14,7 +14,7 @@ The row stores the command. It never stores what the command printed. So what a 
 
 ## An example
 
-[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages, a glossary, and two package manifests. Three rows of [its ledger](examples/pipeline/GLOSSARY.toml):
+[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages, a glossary page in `docs`, and two package manifests. Three rows of [its ledger](examples/pipeline/GLOSSARY.toml):
 
 ```toml
 [[row]]
@@ -198,7 +198,7 @@ it will show you the line that raises error QUILLON-409: 1 result.
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
 
-It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When `ley` refuses the ledger, `ley check` lists each problem, runs nothing, and exits with 1. When it finds no ledger, or cannot read it, it exits with 2.
+It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When `ley` refuses the ledger, `ley check` lists each problem, runs nothing, and exits with 1. When it finds no ledger, or cannot read it, it exits with 2. It exits with 2 too when it finds both `GLOSSARY.toml` and `ley.toml` in one directory.
 
 `ley since` reads the repository and writes one file, the ledger. It puts each commit's files into a temporary directory, through an index of its own. It registers no working tree and runs none of the repository's hooks. Your files, your index and your HEAD stay as they were. If it is stopped half way, what remains is that temporary directory.
 
