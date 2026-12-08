@@ -245,8 +245,8 @@ pub enum Missing<'a> {
 
 /// The nearest ledger in the directories `search` gives. The nearest entry named
 /// ley.toml stops the search, whatever kind of entry it is. It is the ledger when it
-/// is a file, or a link to a file. Anything else is not read, as a named pipe or a
-/// device could make `ley` wait, or read without end. Then `find` says what the entry
+/// is a file, or a link to a file. Anything else is not read, as a pipe or a device
+/// could make `ley` wait, or read without end. Then `find` says what the entry
 /// is, and no ledger above it is read in its place.
 pub fn find(start: &Path) -> Result<PathBuf, Missing<'_>> {
     let stop = stop(start);
@@ -292,8 +292,9 @@ fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::FileTypeExt;
+        // A pipe with no name, such as /dev/stdin may lead to, is this kind too.
         if file_type.is_fifo() {
-            return Some("a named pipe");
+            return Some("a pipe");
         }
         if file_type.is_char_device() || file_type.is_block_device() {
             return Some("a device");
@@ -305,6 +306,8 @@ fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
     None
 }
 
+/// Read the ledger at `path` to its end. Some files can make that wait, or never end,
+/// as some files in /proc on Linux do. `ley` does not guard against that yet.
 pub fn load(path: &Path) -> Result<Ledger, LoadError> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| LoadError::Unreadable(format!("{}: {e}", path.display())))?;

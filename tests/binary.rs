@@ -421,6 +421,9 @@ fn a_ley_toml_that_is_a_directory_stops_the_search() {
 #[test]
 fn a_ley_toml_that_is_a_named_pipe_is_not_read() {
     // Reading a named pipe waits until something writes to it. Nothing does here.
+    if !have(&["mkfifo"]) {
+        return;
+    }
     let holder = tempfile::tempdir().unwrap();
     let (_repo, sub) = a_repository_with_a_ledger(&holder);
     let made = Command::new("mkfifo")
@@ -433,11 +436,31 @@ fn a_ley_toml_that_is_a_named_pipe_is_not_read() {
         let output = ley_or_stop(&sub, &[command]);
         assert_eq!(output.status.code(), Some(2), "{command}");
         assert_eq!(stdout(&output), "", "{command}");
-        assert_eq!(
-            stderr(&output),
-            not_read("ley.toml is a named pipe, not a file")
-        );
+        assert_eq!(stderr(&output), not_read("ley.toml is a pipe, not a file"));
     }
+}
+
+#[test]
+fn a_ley_toml_that_cannot_be_read_stops_the_search() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    fs::write(sub.join("ley.toml"), b"\xff").unwrap();
+
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml: stream did not contain valid UTF-8")
+    );
+
+    // Named with --ledger, it was not found by a search, and nothing is said of one.
+    let output = ley(&sub, &["--ledger", "ley.toml", "show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        "ley: ley.toml: stream did not contain valid UTF-8\n"
+    );
 }
 
 #[cfg(unix)]
@@ -487,10 +510,22 @@ fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
     assert_eq!(
         stderr(&output),
         not_read(&format!(
-            "{} is a link to gone.toml, which is not there",
+            "{} is a link to gone.toml, and the link leads nowhere",
             repo.join("ley.toml").display()
         ))
     );
+
+    // A link to another link, which is there and leads nowhere.
+    symlink("gone.toml", sub.join("first")).unwrap();
+    symlink("first", &entry).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml is a link to first, and the link leads nowhere")
+    );
+    fs::remove_file(&entry).unwrap();
 
     // A link to a file is read.
     symlink("../old.toml", &entry).unwrap();
@@ -525,7 +560,10 @@ fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_le
     let said = stderr(&output);
     assert_eq!(output.status.code(), Some(2), "{said}");
     assert_eq!(stdout(&output), "");
-    assert!(said.starts_with("ley: could not tell whether /"), "{said}");
+    assert!(
+        said.starts_with("ley: the file system could not say whether /"),
+        "{said}"
+    );
     assert!(
         said.contains(
             " holds ley.toml, so no directory above it was searched. The file system said: "
