@@ -4,13 +4,13 @@
 //! Set LEY_TEST_REQUIRE_TOOLS=1 to make a missing program a failure instead.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ley_lines::ledger;
 
 mod common;
-use common::{History, example, have, ley, ley_command, repository, stdout};
+use common::{History, example, have, ley, ley_command, repository, stderr, stdout};
 
 #[test]
 fn this_repositorys_own_ledger_holds() {
@@ -213,9 +213,156 @@ fn a_refused_ledger_runs_nothing() {
 #[test]
 fn with_no_ledger_ley_says_so() {
     let holder = tempfile::tempdir().unwrap();
+    // A `.git` of its own keeps the search in this directory, wherever TMPDIR is.
+    fs::create_dir(holder.path().join(".git")).unwrap();
     let output = ley(holder.path(), &["show"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("no ley.toml in"));
+}
+
+/// The fields of a row that `ley show` lists as "Quillon  what it is".
+const A_DEFINITION: &str = "\
+name = \"Quillon\"
+is = \"the codename for the nightly billing run\"
+said = [{ by = \"maintainer\", on = 2026-11-10 }]";
+
+#[test]
+fn a_ledger_above_the_current_directory_in_the_repository_is_found() {
+    let holder = tempfile::tempdir().unwrap();
+    let repo = holder.path().join("repo");
+    let deep = repo.join("services").join("quillon");
+    fs::create_dir_all(&deep).unwrap();
+    fs::create_dir(repo.join(".git")).unwrap();
+    one_row(&repo, A_DEFINITION);
+
+    let output = ley(&deep, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+#[test]
+fn a_ledger_above_the_repository_root_is_not_found() {
+    let holder = tempfile::tempdir().unwrap();
+    // `ley` names a directory as the system does, with no link in the way.
+    let above = holder.path().canonicalize().unwrap();
+    one_row(&above, A_DEFINITION);
+    let repo = above.join("repo");
+    let src = repo.join("src");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir(repo.join(".git")).unwrap();
+
+    let output = ley(&src, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}, in the repository root {}, or in any directory between them\n",
+            src.display(),
+            repo.display()
+        )
+    );
+
+    // At the root, the current directory and the root are one, and named once.
+    let output = ley(&repo, &["check"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}, the repository root\n",
+            repo.display()
+        )
+    );
+
+    // `--ledger` names the file, and no search is made.
+    let output = ley(&src, &["--ledger", "../../ley.toml", "show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+#[test]
+fn a_git_file_marks_the_root_as_a_git_directory_does() {
+    // A worktree or a submodule has a `.git` file in place of the directory.
+    let holder = tempfile::tempdir().unwrap();
+    let above = holder.path().canonicalize().unwrap();
+    one_row(&above, A_DEFINITION);
+    let worktree = above.join("worktree");
+    let src = worktree.join("src");
+    fs::create_dir_all(&src).unwrap();
+    fs::write(
+        worktree.join(".git"),
+        "gitdir: ../main/.git/worktrees/worktree\n",
+    )
+    .unwrap();
+
+    let output = ley(&src, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}, in the repository root {}, or in any directory between them\n",
+            src.display(),
+            worktree.display()
+        )
+    );
+
+    // A ledger at the root is found from below it.
+    one_row(&worktree, A_DEFINITION);
+    let output = ley(&src, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+/// A new directory that no git repository holds, with the path `ley` will see for it.
+/// It is looked for as `ley` looks: a `.git` entry in the directory or in any directory
+/// above it. A temporary directory is usually such a place, but not when TMPDIR is
+/// inside a checkout. So the usual places for temporary files are tried too. None
+/// when every place here is inside a repository.
+fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
+    let places = [
+        std::env::temp_dir(),
+        PathBuf::from("/tmp"),
+        PathBuf::from("/var/tmp"),
+    ];
+    for place in places {
+        let Ok(holder) = tempfile::tempdir_in(&place) else {
+            continue;
+        };
+        let dir = holder.path().canonicalize().unwrap();
+        let in_a_repository = dir
+            .ancestors()
+            .any(|above| above.join(".git").symlink_metadata().is_ok());
+        if !in_a_repository {
+            return Some((holder, dir));
+        }
+    }
+    None
+}
+
+#[test]
+fn outside_a_repository_ley_looks_in_the_current_directory_only() {
+    let Some((_holder, place)) = outside_any_repository() else {
+        eprintln!("skipped: every place for temporary files here is inside a git repository");
+        return;
+    };
+    one_row(&place, A_DEFINITION);
+    let sub = place.join("sub");
+    fs::create_dir(&sub).unwrap();
+
+    // The ledger is found from its own directory.
+    let output = ley(&place, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+
+    // From the directory below it, it is not.
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}. It is not in a git repository, so no other directory was searched\n",
+            sub.display()
+        )
+    );
 }
 
 const HISTORY_LEDGER: &str = "\

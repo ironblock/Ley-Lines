@@ -169,17 +169,41 @@ pub enum LoadError {
     Problems(Vec<Problem>),
 }
 
-/// Look for `ley.toml` in `start`, then in each directory above it.
-pub fn find(start: &Path) -> Option<PathBuf> {
-    let mut dir = Some(start);
-    while let Some(d) = dir {
-        let candidate = d.join(FILE_NAME);
-        if candidate.is_file() {
-            return Some(candidate);
+/// The root of the git repository that holds `dir`: the nearest directory, at `dir` or
+/// above it, that has a `.git` entry. The entry is a directory, or a file, as in a
+/// worktree or a submodule. Git is not run: only the file system is read.
+pub fn repository_root(dir: &Path) -> Option<&Path> {
+    dir.ancestors()
+        .find(|d| match d.join(".git").symlink_metadata() {
+            Ok(_) => true,
+            // When the file system cannot say, there may be one: stop rather than pass it.
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        })
+}
+
+/// The directories `find` looks in, nearest first: `start`, then each directory above
+/// it, up to and including the repository root. Never a directory above the root.
+/// Outside any repository, `start` alone. `start` is an absolute path.
+pub fn search(start: &Path) -> Vec<&Path> {
+    let Some(root) = repository_root(start) else {
+        return vec![start];
+    };
+    let mut dirs = Vec::new();
+    for dir in start.ancestors() {
+        dirs.push(dir);
+        if dir == root {
+            break;
         }
-        dir = d.parent();
     }
-    None
+    dirs
+}
+
+/// The nearest ledger in the directories `search` gives.
+pub fn find(start: &Path) -> Option<PathBuf> {
+    search(start)
+        .into_iter()
+        .map(|dir| dir.join(FILE_NAME))
+        .find(|path| path.is_file())
 }
 
 pub fn load(path: &Path) -> Result<Ledger, LoadError> {
@@ -1285,5 +1309,43 @@ mod tests {
         assert_eq!((problems[0].line, problems[0].refusal), (1, "layout"));
         // A list with nothing in it is a ledger with no rows.
         assert!(parse("row = []\n").unwrap().is_empty());
+    }
+
+    #[test]
+    fn find_looks_up_to_the_repository_root_and_never_above_it() {
+        let holder = tempfile::tempdir().unwrap();
+        let repo = holder.path().join("repo");
+        let deep = repo.join("a").join("b");
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::create_dir(repo.join(".git")).unwrap();
+        std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
+
+        assert_eq!(repository_root(&deep), Some(repo.as_path()));
+        let a = repo.join("a");
+        assert_eq!(search(&deep), [deep.as_path(), a.as_path(), repo.as_path()]);
+        assert_eq!(search(&repo), [repo.as_path()]);
+        // The ledger above the root is not found.
+        assert_eq!(find(&deep), None);
+
+        std::fs::write(repo.join(FILE_NAME), "").unwrap();
+        assert_eq!(find(&deep), Some(repo.join(FILE_NAME)));
+        // The nearest ledger is the one found.
+        std::fs::write(a.join(FILE_NAME), "").unwrap();
+        assert_eq!(find(&deep), Some(a.join(FILE_NAME)));
+    }
+
+    #[test]
+    fn a_git_file_marks_a_root_as_a_git_directory_does() {
+        // A worktree or a submodule has a `.git` file that names where git keeps its data.
+        let holder = tempfile::tempdir().unwrap();
+        let worktree = holder.path().join("worktree");
+        let src = worktree.join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(worktree.join(".git"), "gitdir: ../elsewhere\n").unwrap();
+        std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
+
+        assert_eq!(repository_root(&src), Some(worktree.as_path()));
+        assert_eq!(search(&src), [src.as_path(), worktree.as_path()]);
+        assert_eq!(find(&src), None);
     }
 }

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
@@ -48,7 +48,10 @@ A row has `is`, or `run`, or both. `ley rules` prints the rules a ledger follows
 #[command(name = "ley", version, max_term_width = 100, after_long_help = THE_FILE)]
 struct Cli {
     /// The ledger to read. Without this, `ley` looks for ley.toml in the current
-    /// directory, then in each directory above it.
+    /// directory, then in each directory above it up to the root of the git
+    /// repository: the nearest directory with a `.git` directory or file. It never
+    /// looks above the root. Outside a repository, it looks in the current directory
+    /// only.
     #[arg(long, global = true, value_name = "FILE")]
     ledger: Option<PathBuf>,
 
@@ -218,18 +221,28 @@ fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
         return Ok(path);
     }
     let here = std::env::current_dir().map_err(|e| format!("no current directory: {e}"))?;
-    let found = ledger::find(&here).ok_or_else(|| {
-        format!(
-            "no {} in {} or any directory above it",
-            ledger::FILE_NAME,
-            here.display()
-        )
-    })?;
+    let found = ledger::find(&here).ok_or_else(|| not_found(&here))?;
     // Name the file the way the reader would: relative to where they are.
     Ok(match found.strip_prefix(&here) {
         Ok(relative) => relative.to_path_buf(),
         Err(_) => found,
     })
+}
+
+/// Where `ley` looked for a ledger, and found none.
+fn not_found(here: &Path) -> String {
+    let file = ledger::FILE_NAME;
+    let shown_here = here.display();
+    match ledger::repository_root(here) {
+        Some(root) if root == here => format!("no {file} in {shown_here}, the repository root"),
+        Some(root) => format!(
+            "no {file} in {shown_here}, in the repository root {}, or in any directory between them",
+            root.display()
+        ),
+        None => format!(
+            "no {file} in {shown_here}. It is not in a git repository, so no other directory was searched"
+        ),
+    }
 }
 
 fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {
