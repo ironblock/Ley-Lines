@@ -49,7 +49,7 @@ jobs:
         run: cargo run --locked --quiet -- check --strict
 
       - name: Check the example's ledger
-        run: cargo run --locked --quiet -- --ledger examples/pipeline/ley.toml check --strict
+        run: cargo run --locked --quiet -- --ledger examples/pipeline/GLOSSARY.toml check --strict
 
       - name: Check the ledger of a command its program rejects
         run: cargo run --locked --quiet -- --ledger fixtures/rejection/ley.toml check --strict

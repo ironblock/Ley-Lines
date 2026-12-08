@@ -12,8 +12,12 @@ use toml::{Table, Value};
 
 use crate::text::hidden;
 
-/// The file name `ley` looks for.
-pub const FILE_NAME: &str = "ley.toml";
+/// The name to give a ledger. In each directory, `find` looks for it and for `FALLBACK`.
+pub const FILE_NAME: &str = "GLOSSARY.toml";
+
+/// The older name, which `ley` still reads. A directory may hold a ledger under one name
+/// or the other. When it holds both, `find` reads neither.
+pub const FALLBACK: &str = "ley.toml";
 
 /// Every key a row may carry, in the order they are usually written.
 pub const KEYS: [&str; 9] = [
@@ -218,14 +222,18 @@ pub fn search<'a>(start: &'a Path, stop: &Stop<'a>) -> Vec<&'a Path> {
 /// Why `find` found no ledger.
 #[derive(Debug)]
 pub enum Missing<'a> {
-    /// No directory that `search` gives has a ley.toml. The search stopped as `Stop` says.
+    /// No directory that `search` gives has a GLOSSARY.toml or a ley.toml. The search
+    /// stopped as `Stop` says.
     Nowhere(Stop<'a>),
-    /// The nearest directory where the file system could not say whether it has a
-    /// ley.toml, with the error it gave. There may be one, so the search stops there
-    /// rather than pass it and read one above it.
-    Unsure(&'a Path, std::io::Error),
-    /// The nearest ley.toml is not a file, or it is a link that leads to something that
-    /// is not a file. `kind` says what it is, in words such as "a directory", when `ley`
+    /// The nearest directory where the file system could not say whether it has an entry
+    /// with one of the two names, with that name and the error it gave. There may be one,
+    /// so the search stops there rather than pass it and read one above it.
+    Unsure(&'a Path, &'static str, std::io::Error),
+    /// The nearest directory with an entry of either name has both, of any kind. `ley`
+    /// will not guess which one is meant, so it reads neither, and no ledger above them.
+    Both(&'a Path),
+    /// The nearest entry is not a file, or it is a link that leads to something that is
+    /// not a file. `kind` says what it is, in words such as "a directory", when `ley`
     /// has a name for that kind of entry.
     NotAFile {
         path: PathBuf,
@@ -233,8 +241,8 @@ pub enum Missing<'a> {
         link: Option<PathBuf>,
         kind: Option<&'static str>,
     },
-    /// The nearest ley.toml is a link, and the file system could not look at what it
-    /// leads to, with the error it gave. The error says "not found" when the link leads
+    /// The nearest entry is a link, and the file system could not look at what it leads
+    /// to, with the error it gave. The error says "not found" when the link leads
     /// nowhere.
     Broken {
         path: PathBuf,
@@ -243,20 +251,29 @@ pub enum Missing<'a> {
     },
 }
 
-/// The nearest ledger in the directories `search` gives. The nearest entry named
-/// ley.toml stops the search, whatever kind of entry it is. It is the ledger when it
-/// is a file, or a link to a file. Anything else is not read, as a pipe or a device
-/// could make `ley` wait, or read without end. Then `find` says what the entry
-/// is, and no ledger above it is read in its place.
+/// The nearest ledger in the directories `search` gives. In each directory `find` looks
+/// for an entry named GLOSSARY.toml and one named ley.toml. The nearest entry of either
+/// name stops the search, whatever kind of entry it is. It is the ledger when it is a
+/// file, or a link to a file. Anything else is not read, as a pipe or a device could make
+/// `ley` wait, or read without end. Then `find` says what the entry is, and no ledger
+/// above it is read in its place. A directory with an entry of each name stops the
+/// search too, and neither is read.
 pub fn find(start: &Path) -> Result<PathBuf, Missing<'_>> {
     let stop = stop(start);
     for dir in search(start, &stop) {
-        let path = dir.join(FILE_NAME);
-        let entry = match path.symlink_metadata() {
-            Ok(entry) => entry,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(Missing::Unsure(dir, e)),
+        let mut found = None;
+        for name in [FILE_NAME, FALLBACK] {
+            match dir.join(name).symlink_metadata() {
+                Ok(entry) if found.is_none() => found = Some((name, entry)),
+                Ok(_) => return Err(Missing::Both(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(Missing::Unsure(dir, name, e)),
+            }
+        }
+        let Some((name, entry)) = found else {
+            continue;
         };
+        let path = dir.join(name);
         if entry.is_file() {
             return Ok(path);
         }
@@ -269,7 +286,7 @@ pub fn find(start: &Path) -> Result<PathBuf, Missing<'_>> {
             });
         }
         // Reading a link fails only when the entry changed after it was looked at.
-        let link = std::fs::read_link(&path).map_err(|e| Missing::Unsure(dir, e))?;
+        let link = std::fs::read_link(&path).map_err(|e| Missing::Unsure(dir, name, e))?;
         return match path.metadata() {
             Ok(target) if target.is_file() => Ok(path),
             Ok(target) => Err(Missing::NotAFile {
@@ -1420,7 +1437,7 @@ mod tests {
         let deep = repo.join("a").join("b");
         std::fs::create_dir_all(&deep).unwrap();
         std::fs::create_dir(repo.join(".git")).unwrap();
-        std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
+        std::fs::write(holder.path().join(FALLBACK), "").unwrap();
 
         let stopped = stop(&deep);
         assert!(matches!(stopped, Stop::Root(root) if root == repo.as_path()));
@@ -1436,11 +1453,11 @@ mod tests {
             Err(Missing::Nowhere(Stop::Root(root))) if root == repo.as_path()
         ));
 
-        std::fs::write(repo.join(FILE_NAME), "").unwrap();
-        assert_eq!(find(&deep).ok(), Some(repo.join(FILE_NAME)));
+        std::fs::write(repo.join(FALLBACK), "").unwrap();
+        assert_eq!(find(&deep).ok(), Some(repo.join(FALLBACK)));
         // The nearest ledger is the one found.
-        std::fs::write(a.join(FILE_NAME), "").unwrap();
-        assert_eq!(find(&deep).ok(), Some(a.join(FILE_NAME)));
+        std::fs::write(a.join(FALLBACK), "").unwrap();
+        assert_eq!(find(&deep).ok(), Some(a.join(FALLBACK)));
     }
 
     #[test]
@@ -1452,7 +1469,7 @@ mod tests {
         let src = worktree.join("src");
         std::fs::create_dir_all(&src).unwrap();
         std::fs::write(worktree.join(".git"), "gitdir: ../elsewhere\n").unwrap();
-        std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
+        std::fs::write(holder.path().join(FALLBACK), "").unwrap();
 
         let stopped = stop(&src);
         assert!(matches!(stopped, Stop::Root(root) if root == worktree.as_path()));
@@ -1471,8 +1488,8 @@ mod tests {
         let sub = repo.join("sub");
         std::fs::create_dir_all(&sub).unwrap();
         std::fs::create_dir(repo.join(".git")).unwrap();
-        std::fs::write(repo.join(FILE_NAME), "").unwrap();
-        let entry = sub.join(FILE_NAME);
+        std::fs::write(repo.join(FALLBACK), "").unwrap();
+        let entry = sub.join(FALLBACK);
 
         std::fs::create_dir(&entry).unwrap();
         assert!(matches!(
@@ -1506,8 +1523,8 @@ mod tests {
     #[test]
     fn the_search_stops_where_the_file_system_cannot_say_what_a_directory_holds() {
         // A path longer than the system allows cannot be looked at. It may hold a `.git`,
-        // so the search goes no higher. It may hold a ley.toml too, so `find` does not
-        // say that it has none.
+        // so the search goes no higher. It may hold a ledger too, so `find` does not say
+        // that it has none. It names GLOSSARY.toml, the first name it could not look for.
         let holder = tempfile::tempdir().unwrap();
         let mut long = holder.path().to_path_buf();
         while long.as_os_str().len() < 5000 {
@@ -1521,7 +1538,61 @@ mod tests {
         assert_eq!(search(&long, &stopped), [long.as_path()]);
         assert!(matches!(
             find(&long),
-            Err(Missing::Unsure(dir, e)) if dir == long.as_path() && e.kind() != std::io::ErrorKind::NotFound
+            Err(Missing::Unsure(dir, FILE_NAME, e)) if dir == long.as_path() && e.kind() != std::io::ErrorKind::NotFound
         ));
+    }
+
+    #[test]
+    fn the_nearest_directory_with_either_name_is_the_one_read() {
+        let holder = tempfile::tempdir().unwrap();
+        let repo = holder.path().join("repo");
+        let sub = repo.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::create_dir(repo.join(".git")).unwrap();
+
+        std::fs::write(repo.join(FILE_NAME), "").unwrap();
+        assert_eq!(find(&sub).ok(), Some(repo.join(FILE_NAME)));
+        // A ley.toml below a GLOSSARY.toml is nearer, so it is the one read.
+        std::fs::write(sub.join(FALLBACK), "").unwrap();
+        assert_eq!(find(&sub).ok(), Some(sub.join(FALLBACK)));
+
+        // And the other way round.
+        std::fs::remove_file(repo.join(FILE_NAME)).unwrap();
+        std::fs::remove_file(sub.join(FALLBACK)).unwrap();
+        std::fs::write(repo.join(FALLBACK), "").unwrap();
+        assert_eq!(find(&sub).ok(), Some(repo.join(FALLBACK)));
+        std::fs::write(sub.join(FILE_NAME), "").unwrap();
+        assert_eq!(find(&sub).ok(), Some(sub.join(FILE_NAME)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_directory_that_holds_both_names_is_not_read() {
+        // Each kind of entry counts, a link that leads nowhere among them. Neither entry
+        // is read, and neither is the ledger above them.
+        use std::os::unix::fs::symlink;
+        let holder = tempfile::tempdir().unwrap();
+        let repo = holder.path().join("repo");
+        let sub = repo.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::create_dir(repo.join(".git")).unwrap();
+        std::fs::write(repo.join(FILE_NAME), "").unwrap();
+        std::fs::write(sub.join(FALLBACK), "").unwrap();
+        let entry = sub.join(FILE_NAME);
+
+        std::fs::write(&entry, "").unwrap();
+        assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
+        std::fs::remove_file(&entry).unwrap();
+
+        std::fs::create_dir(&entry).unwrap();
+        assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
+        std::fs::remove_dir(&entry).unwrap();
+
+        symlink("missing.toml", &entry).unwrap();
+        assert!(matches!(find(&sub), Err(Missing::Both(dir)) if dir == sub.as_path()));
+        std::fs::remove_file(&entry).unwrap();
+
+        // With one of the two gone, the other is read.
+        assert_eq!(find(&sub).ok(), Some(sub.join(FALLBACK)));
     }
 }

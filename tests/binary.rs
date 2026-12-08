@@ -10,7 +10,9 @@ use std::process::Command;
 use ley_lines::ledger;
 
 mod common;
-use common::{History, example, have, ley, ley_command, repository, stderr, stdout};
+use common::{
+    History, example, example_without_ledger, have, ley, ley_command, repository, stderr, stdout,
+};
 
 #[test]
 fn this_repositorys_own_ledger_holds() {
@@ -64,9 +66,9 @@ fn a_changed_place_is_reported() {
     assert_eq!(output.status.code(), Some(1));
     let printed = stdout(&output);
     let expected = "\
-ley.toml:20: differs: \"stage\": the row says 3 results, the command showed 2
+GLOSSARY.toml:20: differs: \"stage\": the row says 3 results, the command showed 2
     rg -n -F '[stage.' pipeline.toml
-ley.toml:31: differs: \"platform\": the row says 3 results, the command showed 2
+GLOSSARY.toml:31: differs: \"platform\": the row says 3 results, the command showed 2
     rg -n '^platform' pipeline.toml
 8 rows: 4 hold, 2 differ, 2 have no command.
 ";
@@ -107,7 +109,7 @@ fn a_row_that_repeats_what_its_command_printed_is_reported() {
         return;
     }
     let (_holder, dir) = example();
-    let ledger = dir.join("ley.toml");
+    let ledger = dir.join("GLOSSARY.toml");
     let text = fs::read_to_string(&ledger).unwrap();
     let added = format!(
         "{text}\n[[row]]\nname = \"Larkspur\"\nrun = \"rg -n -F Larkspur docs/glossary.md\"\nshows = \"the glossary line that defines Larkspur as the streaming platform\"\n\n[[row]]\nname = \"extensions\"\nrun = \"rg -n -F packageManager extensions/package.json\"\nshows = \"the package manager the extensions directory declares: npm@10.8.0\"\n"
@@ -217,7 +219,7 @@ fn with_no_ledger_ley_says_so() {
     fs::create_dir(holder.path().join(".git")).unwrap();
     let output = ley(holder.path(), &["show"]);
     assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("no ley.toml in"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("no GLOSSARY.toml or ley.toml in"));
 }
 
 /// The fields of a row that `ley show` lists as "Quillon  what it is".
@@ -256,7 +258,7 @@ fn a_ledger_above_the_repository_root_is_not_found() {
     assert_eq!(
         stderr(&output),
         format!(
-            "ley: no ley.toml in {}, in the repository root {}, or in any directory between them\n",
+            "ley: no GLOSSARY.toml or ley.toml in {}, in the repository root {}, or in any directory between them\n",
             src.display(),
             repo.display()
         )
@@ -268,7 +270,7 @@ fn a_ledger_above_the_repository_root_is_not_found() {
     assert_eq!(
         stderr(&output),
         format!(
-            "ley: no ley.toml in {}, the repository root\n",
+            "ley: no GLOSSARY.toml or ley.toml in {}, the repository root\n",
             repo.display()
         )
     );
@@ -299,7 +301,7 @@ fn a_git_file_marks_the_root_as_a_git_directory_does() {
     assert_eq!(
         stderr(&output),
         format!(
-            "ley: no ley.toml in {}, in the repository root {}, or in any directory between them\n",
+            "ley: no GLOSSARY.toml or ley.toml in {}, in the repository root {}, or in any directory between them\n",
             src.display(),
             worktree.display()
         )
@@ -356,7 +358,7 @@ fn with_no_git_above_ley_looks_in_the_current_directory_only() {
     assert_eq!(
         stderr(&output),
         format!(
-            "ley: no ley.toml in {}, and no directory at or above it holds .git, so no other directory was searched\n",
+            "ley: no GLOSSARY.toml or ley.toml in {}, and no directory at or above it holds .git, so no other directory was searched\n",
             sub.display()
         )
     );
@@ -373,9 +375,11 @@ fn a_repository_with_a_ledger(holder: &tempfile::TempDir) -> (PathBuf, PathBuf) 
     (repo, sub)
 }
 
-/// What `ley` says when the nearest ley.toml is `what`, and is not read.
+/// What `ley` says when the nearest entry of either name is `what`, and is not read.
 fn not_read(what: &str) -> String {
-    format!("ley: {what}. It is the nearest ley.toml, so ley reads no ledger above it.\n")
+    format!(
+        "ley: {what}. It is the nearest GLOSSARY.toml or ley.toml, so ley reads no ledger above it.\n"
+    )
 }
 
 /// Run `ley` in `dir`, and stop it if it has not finished within a minute. A test of
@@ -492,8 +496,8 @@ fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
     assert!(
         stderr(&output).starts_with(
             "ley: ley.toml is a link to ley.toml, and the file system could not say what that \
-             is. It is the nearest ley.toml, so ley reads no ledger above it. The file system \
-             said: "
+             is. It is the nearest GLOSSARY.toml or ley.toml, so ley reads no ledger above it. \
+             The file system said: "
         ),
         "{}",
         stderr(&output)
@@ -534,6 +538,164 @@ fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
     assert_eq!(stdout(&output), "Quillon  what it is\n");
 }
 
+/// The fields of a second row, which `ley show` lists as "Larkspur  what it is". A test
+/// with two ledgers gives each a different row, to show which one was read.
+const ANOTHER_DEFINITION: &str = "\
+name = \"Larkspur\"
+is = \"the streaming platform\"
+said = [{ by = \"maintainer\", on = 2026-11-10 }]";
+
+/// A ledger with one row, named GLOSSARY.toml.
+fn one_glossary_row(dir: &Path, fields: &str) {
+    fs::write(dir.join("GLOSSARY.toml"), format!("[[row]]\n{fields}\n")).unwrap();
+}
+
+/// What `ley` says when `dir` holds both names.
+fn both(dir: &Path) -> String {
+    format!(
+        "ley: {} holds both GLOSSARY.toml and ley.toml. ley will not guess which one is meant, so it reads no ledger. Keep one of them.\n",
+        dir.display()
+    )
+}
+
+#[test]
+fn a_glossary_toml_is_found_and_a_ley_toml_where_there_is_none() {
+    let holder = tempfile::tempdir().unwrap();
+    let repo = holder.path().join("repo");
+    let deep = repo.join("services").join("quillon");
+    fs::create_dir_all(&deep).unwrap();
+    fs::create_dir(repo.join(".git")).unwrap();
+    one_glossary_row(&repo, A_DEFINITION);
+
+    let output = ley(&deep, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+
+    fs::remove_file(repo.join("GLOSSARY.toml")).unwrap();
+    one_row(&repo, ANOTHER_DEFINITION);
+    let output = ley(&deep, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Larkspur  what it is\n");
+}
+
+#[test]
+fn the_nearest_directory_is_read_whichever_name_it_holds() {
+    let holder = tempfile::tempdir().unwrap();
+    let (repo, sub) = a_repository_with_a_ledger(&holder);
+
+    // A GLOSSARY.toml below a ley.toml is read, and the ley.toml is not.
+    one_glossary_row(&sub, ANOTHER_DEFINITION);
+    let output = ley(&sub, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Larkspur  what it is\n");
+
+    // A ley.toml below a GLOSSARY.toml is read, and the GLOSSARY.toml is not.
+    fs::remove_file(sub.join("GLOSSARY.toml")).unwrap();
+    fs::rename(repo.join("ley.toml"), repo.join("GLOSSARY.toml")).unwrap();
+    one_row(&sub, ANOTHER_DEFINITION);
+    let output = ley(&sub, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Larkspur  what it is\n");
+
+    // From the root, the GLOSSARY.toml there is the nearest.
+    let output = ley(&repo, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+#[test]
+fn a_directory_that_holds_both_names_is_not_read() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    one_glossary_row(&sub, ANOTHER_DEFINITION);
+    one_row(&sub, ANOTHER_DEFINITION);
+    let deep = sub.join("deep");
+    fs::create_dir(&deep).unwrap();
+
+    // Neither is read, and neither is the ledger at the root above them.
+    for dir in [&sub, &deep] {
+        for command in ["show", "check", "since"] {
+            let output = ley(dir, &[command]);
+            assert_eq!(output.status.code(), Some(2), "{command}");
+            assert_eq!(stdout(&output), "", "{command}");
+            assert_eq!(stderr(&output), both(&sub), "{command}");
+        }
+    }
+
+    // `--ledger` names one of them, and no search is made.
+    let output = ley(&sub, &["--ledger", "GLOSSARY.toml", "show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Larkspur  what it is\n");
+}
+
+#[test]
+fn a_glossary_toml_that_is_a_directory_stops_the_search() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    fs::create_dir(sub.join("GLOSSARY.toml")).unwrap();
+
+    for command in ["show", "check", "since"] {
+        let output = ley(&sub, &[command]);
+        assert_eq!(output.status.code(), Some(2), "{command}");
+        assert_eq!(stdout(&output), "", "{command}");
+        assert_eq!(
+            stderr(&output),
+            not_read("GLOSSARY.toml is a directory, not a file")
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_glossary_toml_that_leads_nowhere_beside_a_ley_toml_counts_as_both() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    one_row(&sub, ANOTHER_DEFINITION);
+    std::os::unix::fs::symlink("gone.toml", sub.join("GLOSSARY.toml")).unwrap();
+
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), both(&sub));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_glossary_toml_that_is_a_named_pipe_beside_a_ley_toml_is_not_opened() {
+    // Opening a named pipe waits until something writes to it. Nothing does here.
+    if !have(&["mkfifo"]) {
+        return;
+    }
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    one_row(&sub, ANOTHER_DEFINITION);
+    let made = Command::new("mkfifo")
+        .arg(sub.join("GLOSSARY.toml"))
+        .status()
+        .unwrap();
+    assert!(made.success());
+
+    let output = ley_or_stop(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), both(&sub));
+}
+
+#[test]
+fn with_no_git_above_a_directory_that_holds_both_names_is_not_read() {
+    let Some((_holder, place)) = outside_any_repository() else {
+        eprintln!("skipped: could not make a temporary directory with no .git at or above it");
+        return;
+    };
+    one_glossary_row(&place, A_DEFINITION);
+    one_row(&place, ANOTHER_DEFINITION);
+
+    let output = ley(&place, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), both(&place));
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_ledger() {
@@ -566,7 +728,7 @@ fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_le
     );
     assert!(
         said.contains(
-            " holds ley.toml, so no directory above it was searched. The file system said: "
+            " holds GLOSSARY.toml, so no directory above it was searched. The file system said: "
         ),
         "{said}"
     );
@@ -677,7 +839,7 @@ fn a_rule_whose_severity_is_error_is_counted_and_not_failed() {
     if !have(&["ast-grep"]) {
         return;
     }
-    let (_holder, dir) = example();
+    let (_holder, dir) = example_without_ledger();
     // ast-grep then ends with "Error: 1 error(s) found in code." That is a count of matches.
     one_row(
         &dir,
@@ -699,7 +861,7 @@ fn a_personal_ripgrep_configuration_changes_nothing() {
     if !have(&["rg"]) {
         return;
     }
-    let (holder, dir) = example();
+    let (holder, dir) = example_without_ledger();
     let config = holder.path().join("ripgreprc");
     fs::write(&config, "--context=1\n--smart-case\n").unwrap();
     one_row(&dir, QUILLON);
@@ -716,7 +878,7 @@ fn an_empty_line_that_rg_prints_is_a_result() {
     if !have(&["rg"]) {
         return;
     }
-    let (_holder, dir) = example();
+    let (_holder, dir) = example_without_ledger();
     fs::write(dir.join("blanks.txt"), "\n\n\n").unwrap();
     one_row(
         &dir,
@@ -1072,7 +1234,7 @@ fn a_path_that_is_not_there_is_reported_and_never_counted_as_nothing() {
     }
     // Given a path that does not exist, ast-grep prints nothing and exits the way it
     // does when it finds no match. A row that says `count = 0` must not hold for it.
-    let (_holder, dir) = example();
+    let (_holder, dir) = example_without_ledger();
     rows(
         &dir,
         &[
@@ -1101,7 +1263,7 @@ fn a_rule_that_is_switched_off_matches_nothing() {
     }
     // `ley` passes no flag that changes a rule's severity. One such flag would make
     // the "error(s) found" line go away, and would also switch this rule back on.
-    let (_holder, dir) = example();
+    let (_holder, dir) = example_without_ledger();
     one_row(
         &dir,
         r#"name = "interface"
@@ -1120,7 +1282,7 @@ fn a_second_run_that_fails_is_reported_and_not_passed_over() {
     }
     // For an ast-grep row `ley` counts JSON, then runs the command once more to see
     // the text a reader would see. This ast-grep fails on that second run.
-    let (holder, dir) = example();
+    let (holder, dir) = example_without_ledger();
     let bin = holder.path().join("bin");
     let script = format!(
         "#!/bin/sh\ncase \" $* \" in\n*\" --json=stream \"*) exec '{}' \"$@\" ;;\n*) echo 'Error: no plain text today' >&2; exit 2 ;;\nesac\n",
@@ -1522,7 +1684,7 @@ fn a_link_that_leads_out_of_the_ledgers_directory_is_not_followed() {
     if !have(&["rg"]) {
         return;
     }
-    let (holder, dir) = example();
+    let (holder, dir) = example_without_ledger();
     // A file outside the ledger's directory, and a link to its directory inside.
     let elsewhere = holder.path().join("elsewhere");
     fs::create_dir(&elsewhere).unwrap();
@@ -1602,7 +1764,7 @@ fn a_glob_that_includes_files_is_shown_and_not_run() {
     // A glob as plain as `*` makes rg and ast-grep search what git ignores and what
     // is hidden, `.git` among it. Those are not the same on every machine, so the
     // row is not run. Nothing is started, so this test needs neither program.
-    let (_holder, dir) = example();
+    let (_holder, dir) = example_without_ledger();
     rows(
         &dir,
         &[
@@ -1633,7 +1795,7 @@ fn a_glob_that_leaves_files_out_runs_as_written() {
         return;
     }
     // The ledger holds the words of its own command. The glob leaves it out.
-    let (_holder, dir) = example();
+    let (_holder, dir) = example_without_ledger();
     one_row(
         &dir,
         "name = \"stage\"\nrun = \"rg -l -F Stage -g '!*.toml' .\"\nshows = \"the files that mention a stage, other than this ledger\"",

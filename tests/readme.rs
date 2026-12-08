@@ -90,8 +90,8 @@ fn console_blocks_show_what_ley_really_prints() {
 #[test]
 fn rows_quoted_in_the_readme_are_rows_of_a_real_ledger() {
     let ledgers = [
-        "ley.toml",
-        "examples/pipeline/ley.toml",
+        "GLOSSARY.toml",
+        "examples/pipeline/GLOSSARY.toml",
         "fixtures/rejection/ley.toml",
     ]
     .map(|path| fs::read_to_string(repository().join(path)).unwrap())
@@ -132,7 +132,7 @@ fn the_readme_and_the_ledger_name_the_same_rules() {
         })
         .collect();
 
-    // `ley rules` prints these. They are read from ley.toml when `ley` is built.
+    // `ley rules` prints these. They are read from GLOSSARY.toml when `ley` is built.
     let in_ledger: BTreeSet<String> = rules::rules().into_iter().map(|(name, _)| name).collect();
 
     assert!(in_readme.len() >= 5);

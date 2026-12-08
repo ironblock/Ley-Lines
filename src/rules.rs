@@ -5,7 +5,7 @@
 
 use crate::text::wrap;
 
-const OWN_LEDGER: &str = include_str!("../ley.toml");
+const OWN_LEDGER: &str = include_str!("../GLOSSARY.toml");
 
 /// A row whose definition opens with these words is a rule.
 pub const OPENING: &str = "the rule that ";

@@ -14,7 +14,7 @@ The row stores the command. It never stores what the command printed. So what a 
 
 ## An example
 
-[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages, a glossary, and two package manifests. Three rows of [its ledger](examples/pipeline/ley.toml):
+[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages, a glossary, and two package manifests. Three rows of [its ledger](examples/pipeline/GLOSSARY.toml):
 
 ```toml
 [[row]]
@@ -69,9 +69,9 @@ Then someone removes the `publish` stage from `pipeline.toml`, and tells nobody:
 
 ```text
 $ ley check
-ley.toml:20: differs: "stage": the row says 3 results, the command showed 2
+GLOSSARY.toml:20: differs: "stage": the row says 3 results, the command showed 2
     rg -n -F '[stage.' pipeline.toml
-ley.toml:31: differs: "platform": the row says 3 results, the command showed 2
+GLOSSARY.toml:31: differs: "platform": the row says 3 results, the command showed 2
     rg -n '^platform' pipeline.toml
 8 rows: 4 hold, 2 differ, 2 have no command.
 ```
@@ -101,7 +101,7 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 
 ## The file
 
-A ledger is a TOML file named `ley.toml`. Its commands run in the directory that holds it.
+A ledger is a TOML file named `GLOSSARY.toml`, or `ley.toml`, its older name. Its commands run in the directory that holds it.
 
 ```toml
 [[row]]
@@ -140,14 +140,18 @@ A row with `count = 0` holds whenever its command runs and shows no result. That
 
 ### Where `ley` looks for the ledger
 
-`ley` looks for `ley.toml` in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds an entry named `.git`. That entry is usually a directory. A linked worktree and a submodule have a `.git` file. Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--ledger FILE` names the ledger, and then no search is made.
+`ley` looks for a ledger in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds an entry named `.git`. That entry is usually a directory. A linked worktree and a submodule have a `.git` file. Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--ledger FILE` names the ledger, and then no search is made.
 
-The first `ley.toml` that `ley` finds stops the search, whatever kind of entry it is. It is the ledger when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, such as a directory or a link that leads nowhere, `ley` says what it is and reads no ledger above it. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end, as some files under `/proc` on Linux do, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)). What `--ledger` names is read whatever kind of entry it is, so a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
+In each directory, `ley` looks for an entry named `GLOSSARY.toml` and one named `ley.toml`. `GLOSSARY.toml` is the name to give a ledger. `ley.toml` is its older name, and `ley` still reads it. On a file system that ignores letter case, a file named `glossary.toml` or `Ley.toml` counts too, because `ley` asks for the name and the file system answers.
+
+The nearest directory that holds either name stops the search. So a `ley.toml` in the current directory is read, and a `GLOSSARY.toml` above it is not. The same holds the other way round. A directory that holds both is not read, whatever kind of entry each one is. `ley` will not guess which one is meant. It names the directory and both names, and reads no ledger.
+
+The entry that stops the search may be of any kind. It is the ledger when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, such as a directory or a link that leads nowhere, `ley` says what it is and reads no ledger above it. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end, as some files under `/proc` on Linux do, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)). What `--ledger` names is read whatever kind of entry it is, so a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
 
 `ley show` prints a ledger's text to whoever runs it, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
 
-- Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `ley.toml` there when it finds none nearer.
-- A `ley.toml` in the repository may be a link that leads out of it.
+- Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `GLOSSARY.toml` or `ley.toml` there when it finds none nearer.
+- A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it.
 - You may reach the current directory through a link that leads out of the repository. The current directory is then where the link leads, and the search starts there.
 
 ## The commands
