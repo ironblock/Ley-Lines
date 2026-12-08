@@ -6,23 +6,28 @@
 //! passed the ledger's text checks, in sentences that `ley` writes. It never prints a
 //! word of the text it reads, so that text cannot forge a line. It runs nothing.
 //!
-//! A name is found as a whole word: with no letter, digit or `_` just before it or just
-//! after it. A name with a capital letter is found only as written. A name in lower case
-//! is found in any case. Each run of white space counts as one space, in the text and in
-//! the name. There is no rule for plurals.
+//! A name is found as a whole word: with no character of a word just before it or just
+//! after it. A character of a word is a letter, a digit, `_` or a combining mark (see
+//! `in_word`). A name with a capital letter is found only as written. A name with none
+//! is found in any case, one letter for one letter (see `fold`). Each run of white
+//! space counts as one space, in the text and in the name. There is no rule for plurals.
 //!
 //! The ledger may hold thousands of names, and the text may be megabytes long. So both
-//! are read as tokens: a run of letters, digits and `_`, or one other character, with a
-//! run of white space as one space. A name is found where its tokens come one after
-//! another in the text. A token never splits a run of letters, digits and `_`, so a name
-//! found this way has none of them just before it or just after it. Only a name that
-//! starts or ends with another character needs a look at the token beside it.
+//! are read as tokens: a run of characters of a word, or one other character, with a run
+//! of white space as one space. A name is found where its tokens come one after another
+//! in the text. A token never splits a run of characters of a word, so a name found this
+//! way has none of them just before it or just after it. Only a name that starts or ends
+//! with another character needs a look at the token beside it.
 //!
-//! The names are kept as a tree of tokens. From each token of the text, `ley` follows the
-//! tree for as long as the tokens that come next agree with it. So the work at each token
-//! grows with the longest name that agrees there, not with the number of names.
+//! The names are kept as a tree of tokens. The text is read once, a piece at a time, and
+//! is never held whole. At each token, `ley` keeps one walk down the tree for each place
+//! where a name may have started, for as long as the tokens that come next agree with
+//! it. So the work at each token grows with the longest name that agrees there, not with
+//! the number of names, and what `ley` holds grows with the longest name, not with the
+//! text.
 
 use std::collections::HashMap;
+use std::io::{self, Read};
 
 use crate::ledger::{Ledger, Row};
 use crate::show;
@@ -30,20 +35,64 @@ use crate::show;
 /// The definition rows whose names appear in `text`, in the order of the ledger. A row
 /// with only a command is left out.
 pub fn named<'a>(ledger: &'a Ledger, text: &str) -> Vec<&'a Row> {
-    // Each name once, though several rows may share it.
-    let mut index: HashMap<&str, usize> = HashMap::new();
-    let mut names = Names::new();
-    for row in ledger.rows.iter().filter(|row| row.definition().is_some()) {
-        if !index.contains_key(row.name.as_str()) {
-            index.insert(&row.name, names.add(&row.name));
+    let mut finder = Finder::new(ledger);
+    finder.feed(text);
+    finder.finish()
+}
+
+/// The definition rows whose names appear in what `text` gives, in the order of the
+/// ledger. The bytes are read as UTF-8, and bytes that are not UTF-8 are read as U+FFFD,
+/// as `String::from_utf8_lossy` reads them. The text is read a piece at a time,
+/// and is never held whole.
+pub fn read(ledger: &Ledger, mut text: impl Read) -> io::Result<Vec<&Row>> {
+    let mut finder = Finder::new(ledger);
+    let mut buffer = vec![0; 1 << 16];
+    // Bytes at the start of `buffer` that begin a character the last read cut off.
+    let mut kept = 0;
+    loop {
+        let read = match text.read(&mut buffer[kept..]) {
+            Ok(read) => read,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
+        let end = kept + read;
+        let mut rest = &buffer[..end];
+        loop {
+            match std::str::from_utf8(rest) {
+                Ok(valid) => {
+                    finder.feed(valid);
+                    rest = &[];
+                    break;
+                }
+                Err(e) => {
+                    let (valid, after) = rest.split_at(e.valid_up_to());
+                    finder.feed(std::str::from_utf8(valid).expect("valid up to here"));
+                    match e.error_len() {
+                        Some(bad) => {
+                            finder.feed("\u{FFFD}");
+                            rest = &after[bad..];
+                        }
+                        // The text ends part way through a character.
+                        None if read == 0 => {
+                            finder.feed("\u{FFFD}");
+                            rest = &[];
+                            break;
+                        }
+                        // The next read may finish the character.
+                        None => {
+                            rest = after;
+                            break;
+                        }
+                    }
+                }
+            }
         }
+        if read == 0 {
+            return Ok(finder.finish());
+        }
+        kept = rest.len();
+        buffer.copy_within(end - kept..end, 0);
     }
-    let found = names.find(text);
-    ledger
-        .rows
-        .iter()
-        .filter(|row| row.definition().is_some() && found[index[row.name.as_str()]])
-        .collect()
 }
 
 /// What `ley terms` prints for the rows: each one's definition as `ley show` prints it,
@@ -55,10 +104,31 @@ pub fn render(rows: &[&Row]) -> String {
         .join("\n")
 }
 
-/// True for a character that is part of a word: a letter, a digit or `_`. A name is
-/// found only where the text has none of these just before it and just after it.
+/// True for a character that is part of a word: a letter, a digit, `_`, or a combining
+/// mark. A combining mark is drawn on the character before it, as an accent written as a
+/// character of its own is, or a virama. A name is found only where the text has none of
+/// these just before it and just after it.
+///
+/// In full, a character is part of a word when Rust calls it alphanumeric, when Unicode
+/// lets it go on a name in code (XID_Continue), or when it is a mark that encloses the
+/// character before it. XID_Continue takes in `_`, the marks that sit over, under or
+/// beside a letter, and a few others that join a word, such as the middle dot "·" and
+/// the joiners that some scripts need.
 fn in_word(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
+    if c.is_ascii() {
+        return c.is_ascii_alphanumeric() || c == '_';
+    }
+    c.is_alphanumeric()
+        || unicode_ident::is_xid_continue(c)
+        // The enclosing marks, which XID_Continue leaves out.
+        || matches!(
+            c,
+            '\u{0488}'..='\u{0489}'
+                | '\u{1ABE}'
+                | '\u{20DD}'..='\u{20E0}'
+                | '\u{20E2}'..='\u{20E4}'
+                | '\u{A670}'..='\u{A672}'
+        )
 }
 
 /// `c` in lower case, as one character. Only "İ" has a lower case of two characters, "i"
@@ -71,35 +141,110 @@ fn lower(c: char) -> char {
     }
 }
 
-/// Call `each` with every token of `text` in turn, and whether the token is a word. A
-/// token is a run of letters, digits and `_`, or one other character. A run of white
-/// space is one token, a single space.
-fn tokenize(text: &str, mut each: impl FnMut(&str, bool)) {
-    let mut token = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        token.clear();
-        if c.is_whitespace() {
-            while chars.next_if(|c| c.is_whitespace()).is_some() {}
-            token.push(' ');
-        } else {
-            token.push(c);
-            if in_word(c) {
-                while let Some(c) = chars.next_if(|&c| in_word(c)) {
-                    token.push(c);
-                }
-            }
+/// True for a capital letter: a letter in upper case, or one that has a lower case of its
+/// own, as the title-case "ǅ" has. A name with one is found only as written.
+fn capital(c: char) -> bool {
+    c.is_uppercase() || lower(c) != c
+}
+
+/// `c` with its case folded, as one character: the lower case of its capital. So "Σ", "σ"
+/// and the final "ς" are all "σ", and a lower-case name is found in capitals wherever it
+/// ends. A letter whose capital is two letters, as the capital of "ß" is "SS", is kept as
+/// it is, so "straße" is not found in "STRASSE". One character stays one character, in
+/// the name and in the text alike.
+///
+/// It puts together the letters that Unicode's simple case folding puts together, but for
+/// one set. Here "I", "i", the dotted "İ" and the dotless "ı" all fold to "i", as Turkish
+/// writes the capital of "ı" as "I". So "ıstanbul" is found in "ISTANBUL", and in
+/// "istanbul" too.
+fn fold(c: char) -> char {
+    if c.is_ascii() {
+        return c.to_ascii_lowercase();
+    }
+    let mut upper = c.to_uppercase();
+    match (upper.next(), upper.next()) {
+        (Some(capital), None) => lower(capital),
+        _ => lower(c),
+    }
+}
+
+/// Splits a text into tokens, one character at a time. A token is a run of characters of
+/// a word, or one other character. A run of white space is one token, a single space.
+struct Tokenizer {
+    /// The token so far.
+    token: String,
+    kind: Kind,
+    /// How many characters the word so far has.
+    length: usize,
+    /// The most characters a word may have and still be kept. A longer word is no name's
+    /// token, so `ley` does not hold it.
+    longest: usize,
+}
+
+/// What the token so far is.
+#[derive(PartialEq)]
+enum Kind {
+    Nothing,
+    Word,
+    Space,
+}
+
+impl Tokenizer {
+    fn new(longest: usize) -> Tokenizer {
+        Tokenizer {
+            token: String::new(),
+            kind: Kind::Nothing,
+            length: 0,
+            longest,
         }
-        each(&token, in_word(c));
+    }
+
+    /// Take the next character. `each` is called with each token that it ends: the
+    /// token's text, or None for a word longer than `longest`, and whether it is a word.
+    fn push(&mut self, c: char, each: &mut impl FnMut(Option<&str>, bool)) {
+        if c.is_whitespace() {
+            if self.kind != Kind::Space {
+                self.end(each);
+                self.kind = Kind::Space;
+            }
+        } else if in_word(c) {
+            if self.kind != Kind::Word {
+                self.end(each);
+                self.kind = Kind::Word;
+            }
+            self.length += 1;
+            if self.length <= self.longest {
+                self.token.push(c);
+            }
+        } else {
+            self.end(each);
+            each(Some(c.encode_utf8(&mut [0; 4])), false);
+        }
+    }
+
+    /// End the token so far, if there is one.
+    fn end(&mut self, each: &mut impl FnMut(Option<&str>, bool)) {
+        match self.kind {
+            Kind::Nothing => return,
+            Kind::Space => each(Some(" "), false),
+            Kind::Word => each(
+                (self.length <= self.longest).then_some(self.token.as_str()),
+                true,
+            ),
+        }
+        self.kind = Kind::Nothing;
+        self.token.clear();
+        self.length = 0;
     }
 }
 
 /// Where the names found only as written start, in the tree of `Names`.
 const AS_WRITTEN: u32 = 0;
-/// Where the names in lower case start. They are found in any case.
+/// Where the names with no capital letter start. They are found in any case.
 const ANY_CASE: u32 = 1;
 
-/// The names `ley terms` looks for, as a tree of tokens.
+/// The names `ley terms` looks for, as a tree of tokens. A name found in any case is
+/// kept with its case folded.
 struct Names {
     /// Each token that some name has, as a number.
     tokens: HashMap<String, u32>,
@@ -108,14 +253,8 @@ struct Names {
     /// The names that end at each node, by the order they were added.
     ends: Vec<Vec<usize>>,
     count: usize,
-}
-
-/// One token of a text: whether it is a word, and its number as written and in lower
-/// case, when some name has it.
-struct Token {
-    word: bool,
-    as_written: Option<u32>,
-    lowered: Option<u32>,
+    /// The most characters in a word of any name.
+    longest: usize,
 }
 
 impl Names {
@@ -125,17 +264,31 @@ impl Names {
             next: HashMap::new(),
             ends: vec![Vec::new(), Vec::new()],
             count: 0,
+            longest: 0,
         }
     }
 
     /// Add a name, and return its number: 0 for the first name added, 1 for the next.
     fn add(&mut self, name: &str) -> usize {
-        // A name with no capital letter is all in lower case already.
-        let mut node = match name.chars().all(|c| lower(c) == c) {
+        let any_case = !name.chars().any(capital);
+        let mut node = match any_case {
             true => ANY_CASE,
             false => AS_WRITTEN,
         };
-        tokenize(name, |token, _| {
+        let mut folded = String::new();
+        let mut each = |token: Option<&str>, word: bool| {
+            let token = token.expect("a name's words are all kept");
+            let token = match any_case {
+                true => {
+                    folded.clear();
+                    folded.extend(token.chars().map(fold));
+                    folded.as_str()
+                }
+                false => token,
+            };
+            if word {
+                self.longest = self.longest.max(token.chars().count());
+            }
             let id = match self.tokens.get(token) {
                 Some(&id) => id,
                 None => {
@@ -149,62 +302,168 @@ impl Names {
             if node == fresh {
                 self.ends.push(Vec::new());
             }
-        });
+        };
+        let mut tokens = Tokenizer::new(usize::MAX);
+        for c in name.chars() {
+            tokens.push(c, &mut each);
+        }
+        tokens.end(&mut each);
         self.ends[node as usize].push(self.count);
         self.count += 1;
         self.count - 1
     }
+}
 
-    /// Which names appear in `text`, by the order they were added.
-    fn find(&self, text: &str) -> Vec<bool> {
-        let mut tokens: Vec<Token> = Vec::new();
-        let mut lowered = String::new();
-        tokenize(text, |token, word| {
-            let as_written = self.tokens.get(token).copied();
-            lowered.clear();
-            lowered.extend(token.chars().map(lower));
-            tokens.push(Token {
-                word,
-                as_written,
-                lowered: match lowered == token {
-                    true => as_written,
-                    false => self.tokens.get(lowered.as_str()).copied(),
-                },
-            });
-        });
+/// What `ley terms` knows part way through a text.
+struct Walks {
+    /// The nodes that the walks have reached, each with whether it is in the tree of
+    /// names found in any case.
+    live: Vec<(u32, bool)>,
+    /// Where `live` goes at the next token. It is kept to save its memory.
+    next: Vec<(u32, bool)>,
+    /// The names that ended at the token before with a character that is not part of a
+    /// word. Each is found unless this token is part of a word.
+    waiting: Vec<usize>,
+    /// Whether the token before was part of a word.
+    after_word: bool,
+    /// Which names were found, by number.
+    found: Vec<bool>,
+    /// The token with its case folded.
+    folded: String,
+}
 
-        let mut found = vec![false; self.count];
-        for start in 0..tokens.len() {
-            // Here a name would start with a character that is not part of a word, just
-            // after one that is.
-            if start > 0 && !tokens[start].word && tokens[start - 1].word {
-                continue;
-            }
-            for root in [AS_WRITTEN, ANY_CASE] {
-                let mut node = root;
-                for at in start..tokens.len() {
-                    let id = match root {
-                        AS_WRITTEN => tokens[at].as_written,
-                        _ => tokens[at].lowered,
-                    };
-                    let Some(&next) = id.and_then(|id| self.next.get(&(node, id))) else {
-                        break;
-                    };
-                    node = next;
-                    let ends = &self.ends[node as usize];
-                    // A name that ends with a character that is not part of a word may
-                    // not have a letter, digit or `_` just after it.
-                    if !ends.is_empty()
-                        && (tokens[at].word || tokens.get(at + 1).is_none_or(|after| !after.word))
-                    {
-                        for &name in ends {
-                            found[name] = true;
-                        }
-                    }
-                }
+impl Walks {
+    fn new(names: &Names) -> Walks {
+        Walks {
+            live: Vec::new(),
+            next: Vec::new(),
+            waiting: Vec::new(),
+            after_word: false,
+            found: vec![false; names.count],
+            folded: String::new(),
+        }
+    }
+
+    /// Take the next token of the text: its text, or None for a word that no name has,
+    /// and whether it is a word.
+    fn step(&mut self, names: &Names, token: Option<&str>, word: bool) {
+        if !word {
+            for &name in &self.waiting {
+                self.found[name] = true;
             }
         }
-        found
+        self.waiting.clear();
+        // Here a name may start, unless it would start with a character that is not part
+        // of a word, just after one that is.
+        let start = word || !self.after_word;
+        self.after_word = word;
+
+        let (as_written, folded) = match token {
+            None => (None, None),
+            Some(token) => {
+                let as_written = names.tokens.get(token).copied();
+                self.folded.clear();
+                self.folded.extend(token.chars().map(fold));
+                let folded = match self.folded == token {
+                    true => as_written,
+                    false => names.tokens.get(self.folded.as_str()).copied(),
+                };
+                (as_written, folded)
+            }
+        };
+        self.next.clear();
+        if as_written.is_none() && folded.is_none() {
+            // No name has this token, so every walk ends here.
+            self.live.clear();
+            return;
+        }
+        let roots = [(AS_WRITTEN, false), (ANY_CASE, true)];
+        let walks = self
+            .live
+            .iter()
+            .copied()
+            .chain(roots.into_iter().filter(|_| start));
+        for (node, any_case) in walks {
+            let id = match any_case {
+                true => folded,
+                false => as_written,
+            };
+            let Some(&next) = id.and_then(|id| names.next.get(&(node, id))) else {
+                continue;
+            };
+            self.next.push((next, any_case));
+            let ends = &names.ends[next as usize];
+            match word {
+                true => {
+                    for &name in ends {
+                        self.found[name] = true;
+                    }
+                }
+                // A name that ends with a character that is not part of a word may not
+                // have a character of a word just after it.
+                false => self.waiting.extend(ends),
+            }
+        }
+        std::mem::swap(&mut self.live, &mut self.next);
+    }
+
+    /// The text has ended. A name that was waiting on the next token is found.
+    fn end(&mut self) {
+        for &name in &self.waiting {
+            self.found[name] = true;
+        }
+        self.waiting.clear();
+    }
+}
+
+/// Finds the definitions whose names appear in a text, given a piece at a time.
+struct Finder<'a> {
+    ledger: &'a Ledger,
+    names: Names,
+    /// Each name with a definition, and its number in `names`. Several rows may share it.
+    index: HashMap<&'a str, usize>,
+    tokens: Tokenizer,
+    walks: Walks,
+}
+
+impl<'a> Finder<'a> {
+    fn new(ledger: &'a Ledger) -> Finder<'a> {
+        let mut index = HashMap::new();
+        let mut names = Names::new();
+        for row in ledger.rows.iter().filter(|row| row.definition().is_some()) {
+            if !index.contains_key(row.name.as_str()) {
+                index.insert(row.name.as_str(), names.add(&row.name));
+            }
+        }
+        Finder {
+            ledger,
+            tokens: Tokenizer::new(names.longest),
+            walks: Walks::new(&names),
+            names,
+            index,
+        }
+    }
+
+    /// Read the next piece of the text.
+    fn feed(&mut self, text: &str) {
+        let mut each = |token: Option<&str>, word| self.walks.step(&self.names, token, word);
+        for c in text.chars() {
+            self.tokens.push(c, &mut each);
+        }
+    }
+
+    /// The text has ended: the rows whose names it holds, in the order of the ledger.
+    fn finish(mut self) -> Vec<&'a Row> {
+        self.tokens
+            .end(&mut |token, word| self.walks.step(&self.names, token, word));
+        self.walks.end();
+        self.ledger
+            .rows
+            .iter()
+            .filter(|row| {
+                row.definition().is_some() && self.walks.found[self.index[row.name.as_str()]]
+            })
+            .collect()
     }
 }
 
@@ -266,6 +525,41 @@ mod tests {
     }
 
     #[test]
+    fn a_name_in_lower_case_is_found_in_capitals_wherever_it_ends() {
+        // Greek writes a final sigma, "ς", at the end of a word. Its capital is "Σ", as for
+        // "σ" anywhere else.
+        for text in ["λόγος", "Λόγος", "ΛΌΓΟΣ", "the ΛΌΓΟΣ ΛΌΓΟΙ"] {
+            assert!(finds("λόγος", text), "{text}");
+        }
+        assert!(finds("σοφός", "ΣΟΦΌΣ"));
+        // The micro sign's capital is the Greek capital mu.
+        assert!(finds("µs", "ΜS"));
+        // The capital of the dotless "ı" is "I".
+        assert!(finds("ıstanbul", "ISTANBUL"));
+        // A name in capitals is still found only as written.
+        assert!(finds("ΛΌΓΟΣ", "ΛΌΓΟΣ"));
+        assert!(!finds("ΛΌΓΟΣ", "λόγος"));
+    }
+
+    #[test]
+    fn a_letter_whose_capital_is_two_letters_is_not_found_in_capitals() {
+        // One letter is compared with one letter. The README says so.
+        assert!(!finds("straße", "STRASSE"));
+        assert!(finds("straße", "Straße"));
+        assert!(!finds("ﬁle", "FILE"));
+    }
+
+    #[test]
+    fn any_capital_letter_makes_a_name_found_only_as_written() {
+        // A capital with no lower case of its own counts too.
+        assert!(finds("𝐀pi", "the 𝐀pi"));
+        assert!(!finds("𝐀pi", "the 𝐀PI"));
+        // So does a letter in title case.
+        assert!(finds("ǅemal", "ǅemal"));
+        assert!(!finds("ǅemal", "ǆemal"));
+    }
+
+    #[test]
     fn a_name_is_found_only_as_a_whole_word() {
         // A letter, a digit or `_` on either side: not found.
         for text in [
@@ -274,6 +568,13 @@ mod tests {
         ] {
             assert!(!finds("task", text), "{text}");
         }
+        // A combining mark is part of the word it is drawn on: an accent written as a
+        // character of its own, a virama, a mark that encloses a letter.
+        assert!(!finds("cafe", "the cafe\u{301} opens"));
+        assert!(!finds("tude", "e\u{301}tude"));
+        assert!(!finds("hin", "hin\u{94d}di"));
+        assert!(!finds("task", "task\u{20dd}"));
+        assert!(!finds("task", "\u{301}task"));
         // Anything else on either side, or the start or end of the text: found.
         for text in [
             "task",
@@ -296,6 +597,16 @@ mod tests {
     }
 
     #[test]
+    fn a_name_is_found_only_as_its_letters_are_written() {
+        // "é" as one character, or as "e" and a combining accent. The two look alike, and
+        // `ley` compares characters. The README says so.
+        assert!(finds("café", "the café opens"));
+        assert!(!finds("café", "the cafe\u{301} opens"));
+        assert!(finds("cafe\u{301}", "the cafe\u{301} opens"));
+        assert!(!finds("cafe\u{301}", "the café opens"));
+    }
+
+    #[test]
     fn a_name_that_starts_or_ends_with_a_mark_is_a_whole_word_too() {
         assert!(finds("C++", "in C++ and C"));
         assert!(!finds("C++", "C++x"));
@@ -307,6 +618,13 @@ mod tests {
         assert!(!finds(".git", "a.git"));
         assert!(!finds("QUILLON-409", "QUILLON-4090"));
         assert!(!finds("QUILLON-409", "XQUILLON-409"));
+        // At the very start of the text, and at its very end.
+        assert!(finds(".git", ".git/b"));
+        assert!(finds(".git", ".git"));
+        assert!(!finds(".git", "x.git"));
+        assert!(finds("C++", "in C++"));
+        assert!(finds("C++", "C++"));
+        assert!(!finds("C++", "in C++x"));
     }
 
     #[test]
@@ -357,6 +675,94 @@ mod tests {
         assert!(finds("stage", "İİİ STAGE"));
         assert!(!finds("Quillon", "İİİQuillon"));
         assert!(finds("istanbul", "İSTANBUL"));
+    }
+
+    #[test]
+    fn a_word_longer_than_any_name_is_not_kept_and_not_cut() {
+        // `ley` keeps no more of a word than the longest word of a name. A longer word is
+        // not found by what it starts with.
+        assert!(finds("Quil", "the Quil run"));
+        assert!(!finds("Quil", "the Quillon run"));
+        assert!(!finds("Quil", "Quillon"));
+        let long = "x".repeat(10_000);
+        assert!(finds("Quil", &format!("{long} Quil {long}")));
+        assert!(!finds("Quil", &format!("Quil{long}")));
+    }
+
+    /// Gives `bytes` one at a time, and says it was interrupted before each one.
+    struct Trickle<'a> {
+        bytes: &'a [u8],
+        interrupted: bool,
+    }
+
+    impl Read for Trickle<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            self.interrupted = !self.interrupted;
+            if self.interrupted {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            let Some((&first, rest)) = self.bytes.split_first() else {
+                return Ok(0);
+            };
+            buffer[0] = first;
+            self.bytes = rest;
+            Ok(1)
+        }
+    }
+
+    #[test]
+    fn a_text_read_in_pieces_is_read_as_one() {
+        let ledger = ledger_of(&[
+            definition("Quillon"),
+            definition("Brimstone"),
+            definition("λόγος"),
+            definition("package manager"),
+            definition("C++"),
+        ]);
+        let texts: [&[u8]; 7] = [
+            b"Quillon and Brimstone",
+            "the ΛΌΓΟΣ, the package\n manager".as_bytes(),
+            b"Quil\xfflon \xffBrimstone\xc3",
+            // A character that the last bytes cut off counts as one that is not a letter.
+            b"in C++ and Brimstone\xe2\x82",
+            // Cut in two by a read, "\xc3\xa9" is still "e" with an accent, a letter.
+            b"Brimstone\xc3\xa9",
+            b"",
+            b"\xff\xfe\xc3",
+        ];
+        for bytes in texts {
+            let whole = named(&ledger, &String::from_utf8_lossy(bytes));
+            let trickled = read(
+                &ledger,
+                Trickle {
+                    bytes,
+                    interrupted: false,
+                },
+            )
+            .expect("a trickle gives every byte");
+            assert_eq!(render(&trickled), render(&whole), "{bytes:?}");
+            assert_eq!(
+                render(&read(&ledger, bytes).unwrap()),
+                render(&whole),
+                "{bytes:?}"
+            );
+        }
+        let rows = |bytes: &[u8]| -> Vec<String> {
+            read(
+                &ledger,
+                Trickle {
+                    bytes,
+                    interrupted: false,
+                },
+            )
+            .unwrap()
+            .into_iter()
+            .map(|row| row.name.clone())
+            .collect()
+        };
+        assert_eq!(rows(b"in C++ and Brimstone\xe2\x82"), ["Brimstone", "C++"]);
+        assert!(rows(b"Brimstone\xc3\xa9").is_empty());
+        assert_eq!(rows(b"Quil\xfflon \xffBrimstone\xc3"), ["Brimstone"]);
     }
 
     #[test]

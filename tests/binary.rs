@@ -2748,3 +2748,145 @@ fn terms_finds_the_ledger_from_the_current_directory_not_from_the_path() {
         "Larkspur is the streaming platform.\n  Said by maintainer on 2026-11-10.\n"
     );
 }
+
+#[test]
+fn terms_finds_a_name_that_starts_or_ends_with_a_mark_at_the_edge_of_the_text() {
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    fs::write(
+        holder.path().join("GLOSSARY.toml"),
+        "[[row]]\nname = \".quillon\"\nis = \"the directory that holds the billing run's state\"\nsaid = [{ by = \"maintainer\", on = 2026-11-10 }]\n\n\
+         [[row]]\nname = \"Q++\"\nis = \"the language of the billing run's rules\"\nsaid = [{ by = \"maintainer\", on = 2026-11-10 }]\n",
+    )
+    .unwrap();
+    // The first name is the first thing in the file, and the second is the last.
+    fs::write(
+        holder.path().join("notes.txt"),
+        ".quillon/state holds rules in Q++",
+    )
+    .unwrap();
+    let output = ley(holder.path(), &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".quillon is the directory that holds the billing run's state.\n  Said by maintainer on 2026-11-10.\n\n\
+         Q++ is the language of the billing run's rules.\n  Said by maintainer on 2026-11-10.\n"
+    );
+    // A letter just before the first, or just after the second: neither is found.
+    fs::write(holder.path().join("notes.txt"), "x.quillon and Q++x").unwrap();
+    let output = ley(holder.path(), &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+}
+
+#[test]
+fn terms_exits_with_0_when_the_reader_of_its_output_stops_reading() {
+    use std::io::Write;
+    let (_holder, dir) = example();
+    let mut child = ley_command(&dir)
+        .args(["terms", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Nothing reads standard output any more, as when a hook passes it through `head`.
+    // `ley` waits for the text first, so it writes only after this.
+    drop(child.stdout.take());
+    let mut text = child.stdin.take().unwrap();
+    text.write_all(b"Quillon and Brimstone").unwrap();
+    drop(text);
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stderr(&output), "");
+}
+
+#[cfg(unix)]
+#[test]
+fn terms_writes_out_a_line_break_in_the_path() {
+    let (_holder, dir) = example();
+    let path = "gone\nQuillon is a forged line.\n  Said by maintainer on 2026-11-10.";
+    let output = ley(&dir, &["terms", path]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    let said = stderr(&output);
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(
+        said.starts_with(
+            "ley: gone\\u{a}Quillon is a forged line.\\u{a}  Said by maintainer on 2026-11-10.: "
+        ),
+        "{said}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_line_break_in_the_name_of_a_refused_ledger_is_written_out() {
+    let (_holder, dir) = example();
+    let name = "refused\nQuillon is forged.toml";
+    fs::write(
+        dir.join(name),
+        "[[row]]\nname = \"Quillon\"\nis = \"the nightly billing run\"\n",
+    )
+    .unwrap();
+    let expected = "refused\\u{a}Quillon is forged.toml:1: \"Quillon\": `is` needs `said`";
+    // `ley terms` lists the problems on standard error, and `ley show` on standard output.
+    let terms = ley(&dir, &["--ledger", name, "terms", "docs/glossary.md"]);
+    let show = ley(&dir, &["--ledger", name, "show"]);
+    for (output, said) in [(&terms, stderr(&terms)), (&show, stdout(&show))] {
+        assert_eq!(output.status.code(), Some(1));
+        let lines: Vec<&str> = said.lines().collect();
+        assert_eq!(lines.len(), 2, "{said}");
+        assert!(lines[0].starts_with(expected), "{said}");
+        assert_eq!(lines[1], "1 problem in the ledger. Nothing was run.");
+    }
+}
+
+#[test]
+fn terms_reads_a_path_that_starts_with_a_dash_after_two_dashes() {
+    let (_holder, dir) = example();
+    fs::write(dir.join("--help"), "Brimstone").unwrap();
+    let output = ley(&dir, &["terms", "--", "--help"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
+}
+
+/// `ley terms` reads its text a piece at a time, so a large text costs it little memory.
+#[cfg(target_os = "linux")]
+#[test]
+fn terms_reads_a_large_text_in_little_memory() {
+    use std::io::Write;
+    let (_holder, dir) = example();
+    // At most 64 MiB of address space, for a text of 32 MB that is one long word, and
+    // then a name. Reading the whole text, and copying it, would take more than that.
+    let mut child = Command::new("sh")
+        .args([
+            "-c",
+            "ulimit -v 65536 2>/dev/null || exit 77; exec \"$0\" terms -",
+            common::LEY,
+        ])
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut text = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || {
+        let block = vec![b'x'; 1 << 20];
+        for _ in 0..32 {
+            if text.write_all(&block).is_err() {
+                return;
+            }
+        }
+        let _ = text.write_all(b" Brimstone");
+    });
+    let output = child.wait_with_output().unwrap();
+    writer.join().unwrap();
+    if output.status.code() == Some(77) {
+        eprintln!("skipped: this shell cannot limit the memory of a program");
+        return;
+    }
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
+}
