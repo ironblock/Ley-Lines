@@ -1,7 +1,8 @@
 //! Run the built `ley` against real files, with the real `rg`, `ast-grep` and `git`.
 //!
 //! A test that needs a program skips itself when the program is missing, and says so.
-//! Set LEY_TEST_REQUIRE_TOOLS=1 to make a missing program a failure instead.
+//! So does a test that needs the shell to limit memory, when it cannot. Set
+//! LEY_TEST_REQUIRE_TOOLS=1 to make each of these a failure instead.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -2801,6 +2802,55 @@ fn terms_exits_with_0_when_the_reader_of_its_output_stops_reading() {
     assert_eq!(stderr(&output), "");
 }
 
+/// The README says so: a path of `-` is standard input even after `--`, and `./-` is
+/// the file.
+#[test]
+fn terms_reads_standard_input_for_a_dash_even_after_two_dashes() {
+    use std::io::Write;
+    let (_holder, dir) = example();
+    fs::write(dir.join("-"), "Quillon").unwrap();
+    let mut child = ley_command(&dir)
+        .args(["terms", "--", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(b"Brimstone").unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
+
+    let output = ley(&dir, &["terms", "--", "./-"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Quillon is the codename for the nightly billing run.\n  Said by maintainer on 2026-11-10.\n"
+    );
+}
+
+/// The README says so: `ley terms` exits with 2 when it cannot write what it prints.
+#[cfg(target_os = "linux")]
+#[test]
+fn terms_exits_with_2_when_it_cannot_write_what_it_prints() {
+    let (_holder, dir) = example();
+    let full = fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    let output = ley_command(&dir)
+        .args(["terms", "docs/glossary.md"])
+        .stdout(full)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).starts_with("ley: standard output: "),
+        "{}",
+        stderr(&output)
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn terms_writes_out_a_line_break_in_the_path() {
@@ -2884,7 +2934,7 @@ fn terms_reads_a_large_text_in_little_memory() {
     let output = child.wait_with_output().unwrap();
     writer.join().unwrap();
     if output.status.code() == Some(77) {
-        eprintln!("skipped: this shell cannot limit the memory of a program");
+        common::skip("this shell cannot limit the memory of a program");
         return;
     }
     assert!(output.status.success(), "{}", stderr(&output));

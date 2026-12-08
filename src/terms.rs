@@ -7,10 +7,12 @@
 //! word of the text it reads, so that text cannot forge a line. It runs nothing.
 //!
 //! A name is found as a whole word: with no character of a word just before it or just
-//! after it. A character of a word is a letter, a digit, `_` or a combining mark (see
-//! `in_word`). A name with a capital letter is found only as written. A name with none
-//! is found in any case, one letter for one letter (see `fold`). Each run of white
-//! space counts as one space, in the text and in the name. There is no rule for plurals.
+//! after it. A character of a word is a letter, a digit or other number, a mark, `_` or
+//! another connector, or a joiner (see `in_word`). So in a script that puts no spaces
+//! between words, a run of letters is one word. A name with a capital letter is found
+//! only as written. A name with none is found in any case, one letter for one letter
+//! (see `fold`). Each run of white space counts as one space, in the text and in the
+//! name. There is no rule for plurals.
 //!
 //! The ledger may hold thousands of names, and the text may be megabytes long. So both
 //! are read as tokens: a run of characters of a word, or one other character, with a run
@@ -104,22 +106,29 @@ pub fn render(rows: &[&Row]) -> String {
         .join("\n")
 }
 
-/// True for a character that is part of a word: a letter, a digit, `_`, or a combining
-/// mark. A combining mark is drawn on the character before it, as an accent written as a
-/// character of its own is, or a virama. A name is found only where the text has none of
-/// these just before it and just after it.
+/// True for a character that is part of a word: a letter, a digit or other number, a
+/// mark, `_` or another connector, or a joiner. A mark is drawn on the character before
+/// it, as an accent written as a character of its own is, or a virama. A name is found
+/// only where the text has none of these just before it and just after it.
 ///
-/// In full, a character is part of a word when Rust calls it alphanumeric, when Unicode
-/// lets it go on a name in code (XID_Continue), or when it is a mark that encloses the
-/// character before it. XID_Continue takes in `_`, the marks that sit over, under or
-/// beside a letter, and a few others that join a word, such as the middle dot "·" and
-/// the joiners that some scripts need.
+/// In full, a character is part of a word when Rust calls it alphanumeric (Unicode's
+/// Alphabetic, and the numbers Nd, Nl and No), when it is a mark (Mn, Mc or Me), when it
+/// is a connector (Pc), or when it is the zero-width joiner or non-joiner. Unicode's
+/// XID_Continue, the characters that may go on a name in code, holds the marks but Me,
+/// the connectors and the joiners. It holds six more characters, which are left out
+/// here. Four are middle dots: U+00B7 "·"; U+0387, the Greek semicolon, which NFC
+/// writes as U+00B7; and U+30FB "・" and U+FF65 "･", which Japanese writes between
+/// words. Two are the symbols "℘" and "℮".
 fn in_word(c: char) -> bool {
     if c.is_ascii() {
         return c.is_ascii_alphanumeric() || c == '_';
     }
     c.is_alphanumeric()
-        || unicode_ident::is_xid_continue(c)
+        || (unicode_ident::is_xid_continue(c)
+            && !matches!(
+                c,
+                '\u{00B7}' | '\u{0387}' | '\u{30FB}' | '\u{FF65}' | '\u{2118}' | '\u{212E}'
+            ))
         // The enclosing marks, which XID_Continue leaves out.
         || matches!(
             c,
@@ -154,9 +163,13 @@ fn capital(c: char) -> bool {
 /// the name and in the text alike.
 ///
 /// It puts together the letters that Unicode's simple case folding puts together, but for
-/// one set. Here "I", "i", the dotted "İ" and the dotless "ı" all fold to "i", as Turkish
-/// writes the capital of "ı" as "I". So "ıstanbul" is found in "ISTANBUL", and in
-/// "istanbul" too.
+/// a few sets. Here "I", "i", the dotted "İ" and the dotless "ı" all fold to "i", as
+/// Turkish writes the capital of "ı" as "I". So "ıstanbul" is found in "ISTANBUL", and
+/// in "istanbul" too, and "kil" is found in "kıl", another word. Simple case folding
+/// also puts together three pairs that are kept apart here, as the capital of each
+/// letter in them is more than one letter: U+0390 and U+1FD3, two codes for "ΐ";
+/// U+03B0 and U+1FE3, two codes for "ΰ"; and the ligatures U+FB05 "ﬅ" and
+/// U+FB06 "ﬆ". They are rare.
 fn fold(c: char) -> char {
     if c.is_ascii() {
         return c.to_ascii_lowercase();
@@ -536,6 +549,10 @@ mod tests {
         assert!(finds("µs", "ΜS"));
         // The capital of the dotless "ı" is "I".
         assert!(finds("ıstanbul", "ISTANBUL"));
+        // So "i" and "ı" count as one letter, though they are two in Turkish. The README
+        // says so.
+        assert!(finds("kil", "kıl"));
+        assert!(finds("kıl", "kil"));
         // A name in capitals is still found only as written.
         assert!(finds("ΛΌΓΟΣ", "ΛΌΓΟΣ"));
         assert!(!finds("ΛΌΓΟΣ", "λόγος"));
@@ -594,6 +611,37 @@ mod tests {
         assert!(!finds("v2", "v20"));
         assert!(!finds("v2", "2v2"));
         assert!(finds("v2", "v2."));
+        assert!(!finds("task", "task²"));
+        // So are `_` and the other connectors, and the joiners that some scripts need.
+        for text in ["task‿x", "task＿", "task\u{200d}", "\u{200c}task"] {
+            assert!(!finds("task", text), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_middle_dot_is_not_part_of_a_word() {
+        // Japanese writes "・" between words, and half-width text writes "･".
+        assert!(finds("コーヒー", "コーヒー・ブレイク"));
+        assert!(finds("ﾌﾞﾚｲｸ", "ｺｰﾋｰ･ﾌﾞﾚｲｸ"));
+        // Greek writes "·" as its semicolon. U+0387 is its own code for it, and NFC
+        // writes U+0387 as U+00B7.
+        assert!(finds("λόγος", "ὁ λόγος· ἀλλά"));
+        assert!(finds("λόγος", "ὁ λόγος\u{387} ἀλλά"));
+        // So Catalan, which writes "·" inside a word, has two words there. The README
+        // says so.
+        assert!(finds("lecció", "col·lecció"));
+        assert!(finds("col·lecció", "la col·lecció"));
+        // Unicode lets a name in code hold "℘" and "℮" too. They are not part of a word.
+        assert!(finds("task", "℘task℮"));
+    }
+
+    #[test]
+    fn a_run_of_letters_in_a_script_with_no_spaces_is_one_word() {
+        // Japanese puts no space between words. The README says so.
+        assert!(!finds("コーヒー", "コーヒーを飲む"));
+        assert!(finds("コーヒー", "「コーヒー」を飲む"));
+        assert!(!finds("task", "用task做"));
+        assert!(finds("task", "用「task」做"));
     }
 
     #[test]

@@ -89,24 +89,33 @@ enum Cmd {
     /// and so is the command of a row that has both. Nothing is run, and no word of the
     /// text is printed.
     ///
-    /// A name is found as a whole word: with no letter, digit, `_` or combining mark
-    /// just before it or just after it. So "task" is not found in `task_id`, and "stage"
-    /// is found in `stage.ts`. A name with a capital letter is found only as written. A
-    /// name in lower case is found in any case, one letter for one letter: "λόγος" is
-    /// found in "ΛΌΓΟΣ", and "straße" is not found in "STRASSE". A name that writes a
-    /// letter and its accent as one character is not found where the text writes them as
-    /// two, and the other way round. Each run of white space counts as one space, so a
-    /// name of two words is found across a line break. There is no rule for plurals:
-    /// "stage" is not found in "stages". A byte that is not UTF-8 is read as U+FFFD,
-    /// which is not a letter.
+    /// A name is found as a whole word: with no character of a word just before it or
+    /// just after it. A character of a word is a letter; a digit or other number, such
+    /// as "²"; a mark, such as an accent written as a character of its own; `_` or
+    /// another connector, such as "‿"; or the zero-width joiner or non-joiner. No other
+    /// character is: the middle dots "·" and "・" are not. So "task" is not found in
+    /// `task_id`, and "stage" is found in `stage.ts`. In a script that does not put
+    /// spaces between words, such as Chinese, Japanese or Thai, a run of letters is one
+    /// word. So there a name is found only with no character of a word on either side,
+    /// as between punctuation or white space.
+    ///
+    /// A name with a capital letter is found only as written. A name in lower case is
+    /// found in any case, one letter for one letter: "λόγος" is found in "ΛΌΓΟΣ", and
+    /// "straße" is not found in "STRASSE". The letters "i" and the dotless "ı" count as
+    /// one, so "kil" is found in "kıl". A name that writes a letter and its accent as one
+    /// character is not found where the text writes them as two, and the other way
+    /// round. Each run of white space counts as one space, so a name of two words is
+    /// found across a line break. There is no rule for plurals: "stage" is not found in
+    /// "stages". A byte that is not UTF-8 is read as U+FFFD, which is not part of a word.
     ///
     /// It is meant for a hook: a command that an agent's harness runs at a set step,
     /// such as each read of a file, and whose output it passes to the agent. It is not
     /// a check: a name is found in its plain sense too, and in code. A hook should run
     /// `ley terms -- PATH`: without `--`, a PATH that starts with `-` is read as an
-    /// option. `ley terms` reads all of PATH, so a pipe or a device can make it wait or
-    /// read without end. What it prints has no limit, and the ledger itself names every
-    /// definition.
+    /// option. A PATH of `-` means standard input even after `--`, so to read a file
+    /// named `-`, give `./-` or its full path. `ley terms` reads all of PATH, so a pipe
+    /// or a device can make it wait or read without end. What it prints has no limit,
+    /// and the ledger itself names every definition.
     ///
     /// The ledger is found as for every command, from the current directory, not from
     /// PATH. `ley terms` exits with 0, also when no name appears in the text, and when
@@ -114,7 +123,8 @@ enum Cmd {
     /// each problem on standard error, prints nothing on standard output, and exits
     /// with 1. It exits with 2 when it finds no ledger or cannot read it, or finds both
     /// GLOSSARY.toml and ley.toml in one directory. It exits with 2 too when it cannot
-    /// read PATH: when PATH is not there, is a directory, or may not be read. The ledger
+    /// read PATH: when PATH is not there, is a directory, or may not be read. And it
+    /// exits with 2 when it cannot write what it prints, as to a full disk. The ledger
     /// is read first, so with no ledger, `ley terms -` does not wait for standard input.
     Terms {
         /// The file to read, or `-` for standard input
