@@ -292,7 +292,7 @@ fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::FileTypeExt;
-        // A pipe with no name, such as /dev/stdin may lead to, is this kind too.
+        // /dev/stdin may lead to a pipe with no name. That is this kind too.
         if file_type.is_fifo() {
             return Some("a pipe");
         }
@@ -307,7 +307,7 @@ fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
 }
 
 /// Read the ledger at `path` to its end. Some files can make that wait, or never end,
-/// as some files in /proc on Linux do. `ley` does not guard against that yet.
+/// as some files in /proc on Linux do. `ley` does not guard against that.
 pub fn load(path: &Path) -> Result<Ledger, LoadError> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| LoadError::Unreadable(format!("{}: {e}", path.display())))?;
