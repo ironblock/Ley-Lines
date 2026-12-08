@@ -281,7 +281,7 @@ fn a_ledger_above_the_repository_root_is_not_found() {
 
 #[test]
 fn a_git_file_marks_the_root_as_a_git_directory_does() {
-    // A worktree or a submodule has a `.git` file in place of the directory.
+    // A linked worktree or a submodule has a `.git` file in place of the directory.
     let holder = tempfile::tempdir().unwrap();
     let above = holder.path().canonicalize().unwrap();
     one_row(&above, A_DEFINITION);
@@ -312,12 +312,11 @@ fn a_git_file_marks_the_root_as_a_git_directory_does() {
     assert_eq!(stdout(&output), "Quillon  what it is\n");
 }
 
-/// A new directory that no git repository holds, with the path `ley` will see for it.
-/// A place is judged as `ley` judges it. It is passed over when the directory, or a
-/// directory above it, has a `.git` entry, or when the file system cannot say whether
-/// one of them has. A temporary directory is usually outside any repository, but not
-/// when TMPDIR is inside a checkout. So the usual places for temporary files are tried
-/// too. None when no place here will do.
+/// A new directory with no `.git` entry at or above it, with the path `ley` will see
+/// for it. A place is judged by `ley`'s own `stop`, so this helper and `ley` cannot
+/// disagree. A temporary directory usually has no `.git` above it, but it does when
+/// TMPDIR is inside a checkout. So the usual places for temporary files are tried too.
+/// None when no place here will do.
 fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
     let places = [
         std::env::temp_dir(),
@@ -329,13 +328,7 @@ fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
             continue;
         };
         let dir = holder.path().canonicalize().unwrap();
-        let passed_over = dir.ancestors().any(|above| {
-            !matches!(
-                above.join(".git").symlink_metadata(),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound
-            )
-        });
-        if !passed_over {
+        if matches!(ledger::stop(&dir), ledger::Stop::Outside) {
             return Some((holder, dir));
         }
     }
@@ -343,9 +336,9 @@ fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
 }
 
 #[test]
-fn outside_a_repository_ley_looks_in_the_current_directory_only() {
+fn with_no_git_above_ley_looks_in_the_current_directory_only() {
     let Some((_holder, place)) = outside_any_repository() else {
-        eprintln!("skipped: every place for temporary files here is inside a git repository");
+        eprintln!("skipped: could not make a temporary directory with no .git at or above it");
         return;
     };
     one_row(&place, A_DEFINITION);
@@ -363,9 +356,67 @@ fn outside_a_repository_ley_looks_in_the_current_directory_only() {
     assert_eq!(
         stderr(&output),
         format!(
-            "ley: no ley.toml in {}. It is not in a git repository, so no other directory was searched\n",
+            "ley: no ley.toml in {}, and no directory at or above it holds .git, so no other directory was searched\n",
             sub.display()
         )
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_ley_toml_that_cannot_be_read_is_not_passed_over() {
+    // A link that leads nowhere is still the nearest ley.toml. `ley` says it cannot read
+    // it, and does not read the ledger above it in its place.
+    let holder = tempfile::tempdir().unwrap();
+    let repo = holder.path().join("repo");
+    let sub = repo.join("sub");
+    fs::create_dir_all(&sub).unwrap();
+    fs::create_dir(repo.join(".git")).unwrap();
+    one_row(&repo, A_DEFINITION);
+    std::os::unix::fs::symlink("missing.toml", sub.join("ley.toml")).unwrap();
+
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).starts_with("ley: ley.toml: "),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_ledger() {
+    // The path of this current directory is longer than the system allows, so `ley`
+    // cannot look in it by that path. It holds a ledger. `ley` does not say it has none,
+    // and reads no ledger above it.
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    one_row(holder.path(), A_DEFINITION);
+    // `cd -P` takes one short step at a time, so the shell reaches a directory that no
+    // one path can name.
+    let script = "\
+        name=$(printf '%0200d' 0)
+        i=0
+        while [ $i -lt 25 ]; do mkdir $name && cd -P $name || exit 9; i=$((i+1)); done
+        printf '%s' \"$1\" > ley.toml || exit 9
+        exec \"$0\" show";
+    let output = Command::new("sh")
+        .args(["-c", script, common::LEY])
+        .arg(format!("[[row]]\n{A_DEFINITION}\n"))
+        .current_dir(holder.path())
+        .output()
+        .unwrap();
+    let said = stderr(&output);
+    assert_eq!(output.status.code(), Some(2), "{said}");
+    assert_eq!(stdout(&output), "");
+    assert!(said.starts_with("ley: could not tell whether /"), "{said}");
+    assert!(
+        said.contains(
+            " holds ley.toml, so no directory above it was searched. The file system said: "
+        ),
+        "{said}"
     );
 }
 

@@ -103,10 +103,6 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 
 A ledger is a TOML file named `ley.toml`. Its commands run in the directory that holds it.
 
-`ley` looks for the ledger in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds `.git`, as a directory or as a file: a worktree and a submodule have a `.git` file. `ley` never looks above the root. Outside a repository, it looks in the current directory only. `--ledger FILE` names the ledger, and then no search is made.
-
-`ley show` prints a ledger's text to whoever runs it, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. Inside a repository, stopping at the root keeps the search inside what the repository holds. Outside one, anyone who can write to a directory above can put a `.git` there. That directory is then the root, and `ley` reads a `ley.toml` there when it finds none nearer.
-
 ```toml
 [[row]]
 name = "…"
@@ -141,6 +137,18 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 ### A count of 0
 
 A row with `count = 0` holds whenever its command runs and shows no result. That is so when the thing is truly not there. It is also so when the command searched no file: a glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches. And it is so when the pattern or the rule is written wrong. `ley` does not tell these apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
+
+### Where `ley` looks for the ledger
+
+`ley` looks for `ley.toml` in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds an entry named `.git`. That entry is usually a directory. A linked worktree and a submodule have a `.git` file. Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--ledger FILE` names the ledger, and then no search is made.
+
+The first `ley.toml` that `ley` finds is the ledger. If `ley` cannot read it, as when it is a link that leads nowhere, `ley` says so and reads no other. When the file system cannot say whether a directory holds `.git` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
+
+`ley show` prints a ledger's text to whoever runs it, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
+
+- Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `ley.toml` there when it finds none nearer.
+- A `ley.toml` in the repository may be a link that leads out of it.
+- You may reach the current directory through a link that leads out of the repository. The current directory is then where the link leads, and the search starts there.
 
 ## The commands
 
@@ -255,7 +263,7 @@ A row's glob may only leave files out, as in `-g '!*.md'`. A glob that includes 
 
 A type or a language names a kind of file, as `-t toml` and `-l js` do. Each also reads hidden files of that kind. Neither enters a hidden directory, `.git` among them, and neither reads what git ignores.
 
-Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. It does not trust it more. Without `--ledger`, `ley` looks for a ledger only inside the repository, though a `ley.toml` there may be a link that leads out of it.
+Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. It does not trust it more. Without `--ledger`, `ley` looks for a ledger only from the current directory up to the repository root. A link can still lead the search out of the repository: [Where `ley` looks for the ledger](#where-ley-looks-for-the-ledger) says how.
 
 ## A command its program rejects
 

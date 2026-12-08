@@ -172,15 +172,16 @@ pub enum LoadError {
 /// Where the search for a ledger stops, going up from where it starts.
 #[derive(Debug)]
 pub enum Stop<'a> {
-    /// The root of the git repository: the nearest directory that has a `.git` entry.
-    /// The entry is a directory, or a file, as in a worktree or a submodule.
+    /// The root of the git repository: the nearest directory that has an entry named
+    /// `.git`. Any kind of entry counts. It is usually a directory. A linked worktree
+    /// and a submodule have a `.git` file.
     Root(&'a Path),
     /// The nearest directory where the file system could not say whether it has a
     /// `.git` entry, with the error it gave. There may be one, so the search stops
     /// there rather than pass it.
     Unsure(&'a Path, std::io::Error),
-    /// No directory at the start or above it has a `.git` entry: the start is in no
-    /// git repository.
+    /// No `.git` entry was found at the start or in any directory above it. Git is not
+    /// asked, so a repository that only git knows of, as through `GIT_DIR`, is not seen.
     Outside,
 }
 
@@ -197,12 +198,11 @@ pub fn stop(start: &Path) -> Stop<'_> {
 }
 
 /// The directories `find` looks in, nearest first: `start`, then each directory above
-/// it, up to and including the one where `stop` says the search stops. Never a
-/// directory above it. Outside any repository, `start` alone. `start` is an absolute
-/// path.
-pub fn search(start: &Path) -> Vec<&Path> {
-    let last = match stop(start) {
-        Stop::Root(dir) | Stop::Unsure(dir, _) => dir,
+/// it, up to and including the one where the search stops. Never a directory above
+/// it. When no `.git` entry was found, `start` alone. `start` is an absolute path.
+pub fn search<'a>(start: &'a Path, stop: &Stop<'a>) -> Vec<&'a Path> {
+    let last = match stop {
+        Stop::Root(dir) | Stop::Unsure(dir, _) => *dir,
         Stop::Outside => start,
     };
     let mut dirs = Vec::new();
@@ -215,12 +215,31 @@ pub fn search(start: &Path) -> Vec<&Path> {
     dirs
 }
 
-/// The nearest ledger in the directories `search` gives.
-pub fn find(start: &Path) -> Option<PathBuf> {
-    search(start)
-        .into_iter()
-        .map(|dir| dir.join(FILE_NAME))
-        .find(|path| path.is_file())
+/// Why `find` found no ledger.
+#[derive(Debug)]
+pub enum Missing<'a> {
+    /// No directory that `search` gives has a ley.toml. The search stopped as `Stop` says.
+    Nowhere(Stop<'a>),
+    /// The nearest directory where the file system could not say whether it has a
+    /// ley.toml, with the error it gave. There may be one, so the search stops there
+    /// rather than pass it and read one above it.
+    Unsure(&'a Path, std::io::Error),
+}
+
+/// The nearest ledger in the directories `search` gives. Any kind of entry named
+/// ley.toml counts, even a link that leads nowhere: `load` then says why it cannot be
+/// read, and no ledger above it is read in its place.
+pub fn find(start: &Path) -> Result<PathBuf, Missing<'_>> {
+    let stop = stop(start);
+    for dir in search(start, &stop) {
+        let path = dir.join(FILE_NAME);
+        match path.symlink_metadata() {
+            Ok(_) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(Missing::Unsure(dir, e)),
+        }
+    }
+    Err(Missing::Nowhere(stop))
 }
 
 pub fn load(path: &Path) -> Result<Ledger, LoadError> {
@@ -1337,23 +1356,31 @@ mod tests {
         std::fs::create_dir(repo.join(".git")).unwrap();
         std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
 
-        assert!(matches!(stop(&deep), Stop::Root(root) if root == repo.as_path()));
+        let stopped = stop(&deep);
+        assert!(matches!(stopped, Stop::Root(root) if root == repo.as_path()));
         let a = repo.join("a");
-        assert_eq!(search(&deep), [deep.as_path(), a.as_path(), repo.as_path()]);
-        assert_eq!(search(&repo), [repo.as_path()]);
+        assert_eq!(
+            search(&deep, &stopped),
+            [deep.as_path(), a.as_path(), repo.as_path()]
+        );
+        assert_eq!(search(&repo, &stop(&repo)), [repo.as_path()]);
         // The ledger above the root is not found.
-        assert_eq!(find(&deep), None);
+        assert!(matches!(
+            find(&deep),
+            Err(Missing::Nowhere(Stop::Root(root))) if root == repo.as_path()
+        ));
 
         std::fs::write(repo.join(FILE_NAME), "").unwrap();
-        assert_eq!(find(&deep), Some(repo.join(FILE_NAME)));
+        assert_eq!(find(&deep).ok(), Some(repo.join(FILE_NAME)));
         // The nearest ledger is the one found.
         std::fs::write(a.join(FILE_NAME), "").unwrap();
-        assert_eq!(find(&deep), Some(a.join(FILE_NAME)));
+        assert_eq!(find(&deep).ok(), Some(a.join(FILE_NAME)));
     }
 
     #[test]
     fn a_git_file_marks_a_root_as_a_git_directory_does() {
-        // A worktree or a submodule has a `.git` file that names where git keeps its data.
+        // A linked worktree or a submodule has a `.git` file that names where git keeps
+        // its data.
         let holder = tempfile::tempdir().unwrap();
         let worktree = holder.path().join("worktree");
         let src = worktree.join("src");
@@ -1361,26 +1388,52 @@ mod tests {
         std::fs::write(worktree.join(".git"), "gitdir: ../elsewhere\n").unwrap();
         std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
 
-        assert!(matches!(stop(&src), Stop::Root(root) if root == worktree.as_path()));
-        assert_eq!(search(&src), [src.as_path(), worktree.as_path()]);
-        assert_eq!(find(&src), None);
+        let stopped = stop(&src);
+        assert!(matches!(stopped, Stop::Root(root) if root == worktree.as_path()));
+        assert_eq!(search(&src, &stopped), [src.as_path(), worktree.as_path()]);
+        assert!(matches!(find(&src), Err(Missing::Nowhere(Stop::Root(_)))));
     }
 
     #[cfg(unix)]
     #[test]
-    fn the_search_stops_where_the_file_system_cannot_say_whether_there_is_a_git() {
+    fn a_ley_toml_that_cannot_be_read_is_still_the_nearest_ledger() {
+        // A link that leads nowhere is an entry named ley.toml. It is found, `load` says
+        // why it cannot be read, and the ledger above it is not read in its place.
+        let holder = tempfile::tempdir().unwrap();
+        let repo = holder.path().join("repo");
+        let sub = repo.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::create_dir(repo.join(".git")).unwrap();
+        std::fs::write(repo.join(FILE_NAME), "").unwrap();
+        std::os::unix::fs::symlink("missing.toml", sub.join(FILE_NAME)).unwrap();
+
+        assert_eq!(find(&sub).ok(), Some(sub.join(FILE_NAME)));
+        assert!(matches!(
+            load(&sub.join(FILE_NAME)),
+            Err(LoadError::Unreadable(_))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_search_stops_where_the_file_system_cannot_say_what_a_directory_holds() {
         // A path longer than the system allows cannot be looked at. It may hold a `.git`,
-        // so the search goes no higher, and says why.
+        // so the search goes no higher. It may hold a ley.toml too, so `find` does not
+        // say that it has none.
         let holder = tempfile::tempdir().unwrap();
         let mut long = holder.path().to_path_buf();
         while long.as_os_str().len() < 5000 {
             long.push("d".repeat(200));
         }
+        let stopped = stop(&long);
         assert!(matches!(
-            stop(&long),
-            Stop::Unsure(dir, e) if dir == long.as_path() && e.kind() != std::io::ErrorKind::NotFound
+            &stopped,
+            Stop::Unsure(dir, e) if *dir == long.as_path() && e.kind() != std::io::ErrorKind::NotFound
         ));
-        assert_eq!(search(&long), [long.as_path()]);
-        assert_eq!(find(&long), None);
+        assert_eq!(search(&long, &stopped), [long.as_path()]);
+        assert!(matches!(
+            find(&long),
+            Err(Missing::Unsure(dir, e)) if dir == long.as_path() && e.kind() != std::io::ErrorKind::NotFound
+        ));
     }
 }
