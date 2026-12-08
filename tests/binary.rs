@@ -574,7 +574,7 @@ fn both(dir: &Path) -> String {
 /// "GLOSSARY.toml is a link".
 fn both_with_links(dir: &Path, links: &str) -> String {
     format!(
-        "ley: {} holds both GLOSSARY.toml and ley.toml, and {links}. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them.\n",
+        "ley: {} holds both GLOSSARY.toml and ley.toml, and {links}. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them.\n",
         dir.display()
     )
 }
@@ -702,8 +702,8 @@ fn a_glossary_toml_that_leads_nowhere_beside_a_ley_toml_counts_as_both() {
 #[cfg(unix)]
 #[test]
 fn two_names_that_lead_to_one_file_count_as_both() {
-    // There is one file. `ley` says which names are links, and reads neither all the
-    // same.
+    // There is one file. `ley` says which names are symbolic links, and reads neither
+    // all the same. Two hard links to one file are two names, and no link is named.
     use std::os::unix::fs::symlink;
     let holder = tempfile::tempdir().unwrap();
     let (_repo, sub) = a_repository_with_a_ledger(&holder);
@@ -737,6 +737,16 @@ fn two_names_that_lead_to_one_file_count_as_both() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(stdout(&output), "");
     assert_eq!(stderr(&output), both_with_links(&sub, "each is a link"));
+    fs::remove_file(sub.join("GLOSSARY.toml")).unwrap();
+    fs::remove_file(sub.join("ley.toml")).unwrap();
+
+    // GLOSSARY.toml is a hard link to the ley.toml beside it.
+    one_row(&sub, ANOTHER_DEFINITION);
+    fs::hard_link(sub.join("ley.toml"), sub.join("GLOSSARY.toml")).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), both(&sub));
 }
 
 #[cfg(unix)]

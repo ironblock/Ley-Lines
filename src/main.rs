@@ -307,7 +307,7 @@ fn not_found(here: &Path, missing: Missing) -> String {
                 ),
                 // A link may lead to the other entry. Neither is read all the same.
                 Some(links) => format!(
-                    "{both}, and {links}. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."
+                    "{both}, and {links}. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
                 ),
             }
         }
@@ -561,11 +561,11 @@ mod tests {
         // A link may lead to the other entry. The message then says which names are links.
         assert_eq!(
             both(vec![ledger::OLDER_NAME]),
-            "/far holds both GLOSSARY.toml and ley.toml, and ley.toml is a link. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."
+            "/far holds both GLOSSARY.toml and ley.toml, and ley.toml is a link. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
         );
         assert_eq!(
             both(vec![ledger::NAME, ledger::OLDER_NAME]),
-            "/far holds both GLOSSARY.toml and ley.toml, and each is a link. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."
+            "/far holds both GLOSSARY.toml and ley.toml, and each is a link. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
         );
     }
 }
