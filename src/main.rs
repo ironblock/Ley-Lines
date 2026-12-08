@@ -1,9 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use ley_lines::ledger::{self, Ledger, LoadError};
+use ley_lines::ledger::{self, Ledger, LoadError, Missing, Stop};
 use ley_lines::since::{Change, Found, Stopped};
 use ley_lines::text::{count, shown};
 use ley_lines::{check, rules, run, shape, show, since};
@@ -48,7 +48,12 @@ A row has `is`, or `run`, or both. `ley rules` prints the rules a ledger follows
 #[command(name = "ley", version, max_term_width = 100, after_long_help = THE_FILE)]
 struct Cli {
     /// The ledger to read. Without this, `ley` looks for ley.toml in the current
-    /// directory, then in each directory above it.
+    /// directory, then in each directory above it up to the root of the git
+    /// repository: the nearest directory with an entry named `.git`, of any kind. It
+    /// never looks above the root. Where no directory at or above the current one
+    /// holds `.git`, it looks in the current directory only. The nearest ley.toml
+    /// stops the search. If it is neither a file nor a link to a file, `ley` says what
+    /// it is and reads no ledger.
     #[arg(long, global = true, value_name = "FILE")]
     ledger: Option<PathBuf>,
 
@@ -176,9 +181,15 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         _ => {}
     }
 
+    // When a ledger that the search found cannot be read, no ledger above it is read in
+    // its place. The message says so.
+    let found = cli.ledger.is_none();
     let path = locate(cli.ledger)?;
     let ledger = match ledger::load(&path) {
         Ok(ledger) => ledger,
+        Err(LoadError::Unreadable(why)) if found => {
+            return Err(format!("{why}. {}", nearest(ledger::FILE_NAME)));
+        }
         Err(LoadError::Unreadable(why)) => return Err(why),
         Err(LoadError::Problems(problems)) => {
             for problem in &problems {
@@ -218,18 +229,98 @@ fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
         return Ok(path);
     }
     let here = std::env::current_dir().map_err(|e| format!("no current directory: {e}"))?;
-    let found = ledger::find(&here).ok_or_else(|| {
+    let found = ledger::find(&here).map_err(|missing| not_found(&here, missing))?;
+    Ok(as_seen(&here, &found).to_path_buf())
+}
+
+/// A path named the way the reader would name it: relative to where they are, when it is
+/// at or below there.
+fn as_seen<'a>(here: &Path, path: &'a Path) -> &'a Path {
+    path.strip_prefix(here).unwrap_or(path)
+}
+
+/// Where `ley` looked for a ledger and found none, and why it looked no higher.
+fn not_found(here: &Path, missing: Missing) -> String {
+    let file = ledger::FILE_NAME;
+    let shown_here = here.display();
+    // The file system could not say whether `dir` holds `entry`.
+    let unsure = |dir: &Path, entry: &str, e: std::io::Error| {
         format!(
-            "no {} in {} or any directory above it",
-            ledger::FILE_NAME,
-            here.display()
+            "could not say whether {} holds {entry}, so no directory above it was searched. The file system said: {e}",
+            dir.display()
         )
-    })?;
-    // Name the file the way the reader would: relative to where they are.
-    Ok(match found.strip_prefix(&here) {
-        Ok(relative) => relative.to_path_buf(),
-        Err(_) => found,
-    })
+    };
+    match missing {
+        Missing::Nowhere(Stop::Root(root)) if root == here => {
+            format!("no {file} in {shown_here}, the repository root")
+        }
+        Missing::Nowhere(Stop::Root(root)) => format!(
+            "no {file} in {shown_here}, in the repository root {}, or in any directory between them",
+            root.display()
+        ),
+        Missing::Nowhere(Stop::Unsure(dir, e)) if dir == here => format!(
+            "no {file} in {shown_here}. The file system {}",
+            unsure(dir, ".git", e)
+        ),
+        Missing::Nowhere(Stop::Unsure(dir, e)) => format!(
+            "no {file} in {shown_here}, in {}, or in any directory between them. The file system {}",
+            dir.display(),
+            unsure(dir, ".git", e)
+        ),
+        Missing::Nowhere(Stop::Outside) => format!(
+            "no {file} in {shown_here}, and no directory at or above it holds .git, so no other directory was searched"
+        ),
+        Missing::Unsure(dir, e) if dir == here => {
+            format!("the file system {}", unsure(dir, file, e))
+        }
+        Missing::Unsure(dir, e) => format!(
+            "no {file} in {shown_here}, or in any directory between it and {}. The file system {}",
+            dir.display(),
+            unsure(dir, file, e)
+        ),
+        Missing::NotAFile { path, link, kind } => {
+            let not_a_file = match kind {
+                Some(kind) => format!("{kind}, not a file"),
+                None => "not a file".to_string(),
+            };
+            let what = match link {
+                None => format!("{} is {not_a_file}", as_seen(here, &path).display()),
+                Some(link) => format!(
+                    "{} is a link to {}, which is {not_a_file}",
+                    as_seen(here, &path).display(),
+                    link_text(&link)
+                ),
+            };
+            format!("{what}. {}", nearest(file))
+        }
+        Missing::Broken { path, link, error } => {
+            let link = format!(
+                "{} is a link to {}",
+                as_seen(here, &path).display(),
+                link_text(&link)
+            );
+            if error.kind() == std::io::ErrorKind::NotFound {
+                // The link may lead to another link, which is there and leads nowhere.
+                format!("{link}, and the link leads nowhere. {}", nearest(file))
+            } else {
+                format!(
+                    "{link}, and the file system could not say what that is. {} The file system said: {error}",
+                    nearest(file)
+                )
+            }
+        }
+    }
+}
+
+/// Why an entry named ley.toml that `ley` does not read still stops the search.
+fn nearest(file: &str) -> String {
+    format!("It is the nearest {file}, so ley reads no ledger above it.")
+}
+
+/// Where a link leads, as one line. The repository holds that text, so a line break in it
+/// is written out, and cannot start a line of `ley`'s own.
+fn link_text(link: &Path) -> String {
+    shown(&link.display().to_string())
 }
 
 fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {
@@ -372,4 +463,43 @@ fn write(ledger: &Ledger, updates: &[(usize, Option<ledger::Since>)]) -> Result<
         ));
     }
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn when_the_file_system_cannot_say_the_message_says_why() {
+        let here = Path::new("/far/down/here");
+        let far = Path::new("/far");
+        let error = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let said = format!("The file system said: {}", error());
+        // Unsure whether a directory holds `.git`: it was searched, and has no ley.toml.
+        assert_eq!(
+            not_found(here, Missing::Nowhere(Stop::Unsure(here, error()))),
+            format!(
+                "no ley.toml in /far/down/here. The file system could not say whether /far/down/here holds .git, so no directory above it was searched. {said}"
+            )
+        );
+        assert_eq!(
+            not_found(here, Missing::Nowhere(Stop::Unsure(far, error()))),
+            format!(
+                "no ley.toml in /far/down/here, in /far, or in any directory between them. The file system could not say whether /far holds .git, so no directory above it was searched. {said}"
+            )
+        );
+        // Unsure whether a directory holds ley.toml: the message does not say it has none.
+        assert_eq!(
+            not_found(here, Missing::Unsure(here, error())),
+            format!(
+                "the file system could not say whether /far/down/here holds ley.toml, so no directory above it was searched. {said}"
+            )
+        );
+        assert_eq!(
+            not_found(here, Missing::Unsure(far, error())),
+            format!(
+                "no ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so no directory above it was searched. {said}"
+            )
+        );
+    }
 }

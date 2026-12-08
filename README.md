@@ -138,6 +138,18 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 
 A row with `count = 0` holds whenever its command runs and shows no result. That is so when the thing is truly not there. It is also so when the command searched no file: a glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches. And it is so when the pattern or the rule is written wrong. `ley` does not tell these apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
 
+### Where `ley` looks for the ledger
+
+`ley` looks for `ley.toml` in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds an entry named `.git`. That entry is usually a directory. A linked worktree and a submodule have a `.git` file. Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--ledger FILE` names the ledger, and then no search is made.
+
+The first `ley.toml` that `ley` finds stops the search, whatever kind of entry it is. It is the ledger when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, such as a directory or a link that leads nowhere, `ley` says what it is and reads no ledger above it. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end, as some files under `/proc` on Linux do, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)). What `--ledger` names is read whatever kind of entry it is, so a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
+
+`ley show` prints a ledger's text to whoever runs it, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
+
+- Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `ley.toml` there when it finds none nearer.
+- A `ley.toml` in the repository may be a link that leads out of it.
+- You may reach the current directory through a link that leads out of the repository. The current directory is then where the link leads, and the search starts there.
+
 ## The commands
 
 | command | what it does |
@@ -251,7 +263,7 @@ A row's glob may only leave files out, as in `-g '!*.md'`. A glob that includes 
 
 A type or a language names a kind of file, as `-t toml` and `-l js` do. Each also reads hidden files of that kind. Neither enters a hidden directory, `.git` among them, and neither reads what git ignores.
 
-Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. It does not trust it more.
+Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. It does not trust it more. Without `--ledger`, `ley` looks for a ledger only from the current directory up to the repository root. A link can still lead the search out of the repository: [Where `ley` looks for the ledger](#where-ley-looks-for-the-ledger) says how.
 
 ## A command its program rejects
 

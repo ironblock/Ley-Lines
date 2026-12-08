@@ -4,13 +4,13 @@
 //! Set LEY_TEST_REQUIRE_TOOLS=1 to make a missing program a failure instead.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ley_lines::ledger;
 
 mod common;
-use common::{History, example, have, ley, ley_command, repository, stdout};
+use common::{History, example, have, ley, ley_command, repository, stderr, stdout};
 
 #[test]
 fn this_repositorys_own_ledger_holds() {
@@ -213,9 +213,363 @@ fn a_refused_ledger_runs_nothing() {
 #[test]
 fn with_no_ledger_ley_says_so() {
     let holder = tempfile::tempdir().unwrap();
+    // A `.git` of its own keeps the search in this directory, wherever TMPDIR is.
+    fs::create_dir(holder.path().join(".git")).unwrap();
     let output = ley(holder.path(), &["show"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("no ley.toml in"));
+}
+
+/// The fields of a row that `ley show` lists as "Quillon  what it is".
+const A_DEFINITION: &str = "\
+name = \"Quillon\"
+is = \"the codename for the nightly billing run\"
+said = [{ by = \"maintainer\", on = 2026-11-10 }]";
+
+#[test]
+fn a_ledger_above_the_current_directory_in_the_repository_is_found() {
+    let holder = tempfile::tempdir().unwrap();
+    let repo = holder.path().join("repo");
+    let deep = repo.join("services").join("quillon");
+    fs::create_dir_all(&deep).unwrap();
+    fs::create_dir(repo.join(".git")).unwrap();
+    one_row(&repo, A_DEFINITION);
+
+    let output = ley(&deep, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+#[test]
+fn a_ledger_above_the_repository_root_is_not_found() {
+    let holder = tempfile::tempdir().unwrap();
+    // `ley` names a directory as the system does, with no link in the way.
+    let above = holder.path().canonicalize().unwrap();
+    one_row(&above, A_DEFINITION);
+    let repo = above.join("repo");
+    let src = repo.join("src");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir(repo.join(".git")).unwrap();
+
+    let output = ley(&src, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}, in the repository root {}, or in any directory between them\n",
+            src.display(),
+            repo.display()
+        )
+    );
+
+    // At the root, the current directory and the root are one, and named once.
+    let output = ley(&repo, &["check"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}, the repository root\n",
+            repo.display()
+        )
+    );
+
+    // `--ledger` names the file, and no search is made.
+    let output = ley(&src, &["--ledger", "../../ley.toml", "show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+#[test]
+fn a_git_file_marks_the_root_as_a_git_directory_does() {
+    // A linked worktree or a submodule has a `.git` file in place of the directory.
+    let holder = tempfile::tempdir().unwrap();
+    let above = holder.path().canonicalize().unwrap();
+    one_row(&above, A_DEFINITION);
+    let worktree = above.join("worktree");
+    let src = worktree.join("src");
+    fs::create_dir_all(&src).unwrap();
+    fs::write(
+        worktree.join(".git"),
+        "gitdir: ../main/.git/worktrees/worktree\n",
+    )
+    .unwrap();
+
+    let output = ley(&src, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}, in the repository root {}, or in any directory between them\n",
+            src.display(),
+            worktree.display()
+        )
+    );
+
+    // A ledger at the root is found from below it.
+    one_row(&worktree, A_DEFINITION);
+    let output = ley(&src, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+/// A new directory with no `.git` entry at or above it, with the path `ley` will see
+/// for it. A place is judged by `ley`'s own `stop`, so this helper and `ley` cannot
+/// disagree. A temporary directory usually has no `.git` above it, but it does when
+/// TMPDIR is inside a checkout. So the usual places for temporary files are tried too.
+/// None when no place here will do.
+fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
+    let places = [
+        std::env::temp_dir(),
+        PathBuf::from("/tmp"),
+        PathBuf::from("/var/tmp"),
+    ];
+    for place in places {
+        let Ok(holder) = tempfile::tempdir_in(&place) else {
+            continue;
+        };
+        let dir = holder.path().canonicalize().unwrap();
+        if matches!(ledger::stop(&dir), ledger::Stop::Outside) {
+            return Some((holder, dir));
+        }
+    }
+    None
+}
+
+#[test]
+fn with_no_git_above_ley_looks_in_the_current_directory_only() {
+    let Some((_holder, place)) = outside_any_repository() else {
+        eprintln!("skipped: could not make a temporary directory with no .git at or above it");
+        return;
+    };
+    one_row(&place, A_DEFINITION);
+    let sub = place.join("sub");
+    fs::create_dir(&sub).unwrap();
+
+    // The ledger is found from its own directory.
+    let output = ley(&place, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+
+    // From the directory below it, it is not.
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: no ley.toml in {}, and no directory at or above it holds .git, so no other directory was searched\n",
+            sub.display()
+        )
+    );
+}
+
+/// A repository with a ledger at its root, and the path of its empty directory `sub`.
+fn a_repository_with_a_ledger(holder: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+    // `ley` names a directory as the system does, with no link in the way.
+    let repo = holder.path().canonicalize().unwrap().join("repo");
+    let sub = repo.join("sub");
+    fs::create_dir_all(&sub).unwrap();
+    fs::create_dir(repo.join(".git")).unwrap();
+    one_row(&repo, A_DEFINITION);
+    (repo, sub)
+}
+
+/// What `ley` says when the nearest ley.toml is `what`, and is not read.
+fn not_read(what: &str) -> String {
+    format!("ley: {what}. It is the nearest ley.toml, so ley reads no ledger above it.\n")
+}
+
+/// Run `ley` in `dir`, and stop it if it has not finished within a minute. A test of
+/// something that could make `ley` wait must not wait for ever itself.
+fn ley_or_stop(dir: &Path, args: &[&str]) -> std::process::Output {
+    let mut child = ley_command(dir)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let started = std::time::Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if started.elapsed().as_secs() > 60 {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("`ley {}` took over a minute", args.join(" "));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn a_ley_toml_that_is_a_directory_stops_the_search() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    fs::create_dir(sub.join("ley.toml")).unwrap();
+
+    for command in ["show", "check", "since"] {
+        let output = ley(&sub, &[command]);
+        assert_eq!(output.status.code(), Some(2), "{command}");
+        assert_eq!(stdout(&output), "", "{command}");
+        assert_eq!(
+            stderr(&output),
+            not_read("ley.toml is a directory, not a file")
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_ley_toml_that_is_a_named_pipe_is_not_read() {
+    // Reading a named pipe waits until something writes to it. Nothing does here.
+    if !have(&["mkfifo"]) {
+        return;
+    }
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let made = Command::new("mkfifo")
+        .arg(sub.join("ley.toml"))
+        .status()
+        .unwrap();
+    assert!(made.success());
+
+    for command in ["show", "check", "since"] {
+        let output = ley_or_stop(&sub, &[command]);
+        assert_eq!(output.status.code(), Some(2), "{command}");
+        assert_eq!(stdout(&output), "", "{command}");
+        assert_eq!(stderr(&output), not_read("ley.toml is a pipe, not a file"));
+    }
+}
+
+#[test]
+fn a_ley_toml_that_cannot_be_read_stops_the_search() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    fs::write(sub.join("ley.toml"), b"\xff").unwrap();
+
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml: stream did not contain valid UTF-8")
+    );
+
+    // Named with --ledger, it was not found by a search, and nothing is said of one.
+    let output = ley(&sub, &["--ledger", "ley.toml", "show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        stderr(&output),
+        "ley: ley.toml: stream did not contain valid UTF-8\n"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
+    use std::os::unix::fs::symlink;
+    let holder = tempfile::tempdir().unwrap();
+    let (repo, sub) = a_repository_with_a_ledger(&holder);
+    let entry = sub.join("ley.toml");
+
+    // Read as a ledger, /dev/null would have no rows, and `check --strict` would pass
+    // with nothing checked. /dev/zero would never end.
+    symlink("/dev/null", &entry).unwrap();
+    let output = ley(&sub, &["check", "--strict"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml is a link to /dev/null, which is a device, not a file")
+    );
+    fs::remove_file(&entry).unwrap();
+
+    // A link that leads to itself cannot be followed. The file system's words differ
+    // from one system to another.
+    symlink("ley.toml", &entry).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).starts_with(
+            "ley: ley.toml is a link to ley.toml, and the file system could not say what that \
+             is. It is the nearest ley.toml, so ley reads no ledger above it. The file system \
+             said: "
+        ),
+        "{}",
+        stderr(&output)
+    );
+    fs::remove_file(&entry).unwrap();
+
+    // A link at the root that leads nowhere: the ledger it named is gone, and no other
+    // is read.
+    fs::rename(repo.join("ley.toml"), repo.join("old.toml")).unwrap();
+    symlink("gone.toml", repo.join("ley.toml")).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read(&format!(
+            "{} is a link to gone.toml, and the link leads nowhere",
+            repo.join("ley.toml").display()
+        ))
+    );
+
+    // A link to another link, which is there and leads nowhere.
+    symlink("gone.toml", sub.join("first")).unwrap();
+    symlink("first", &entry).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml is a link to first, and the link leads nowhere")
+    );
+    fs::remove_file(&entry).unwrap();
+
+    // A link to a file is read.
+    symlink("../old.toml", &entry).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Quillon  what it is\n");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_ledger() {
+    // The path of this current directory is longer than the system allows, so `ley`
+    // cannot look in it by that path. It holds a ledger. `ley` does not say it has none,
+    // and reads no ledger above it.
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    one_row(holder.path(), A_DEFINITION);
+    // `cd -P` takes one short step at a time, so the shell reaches a directory that no
+    // one path can name.
+    let script = "\
+        name=$(printf '%0200d' 0)
+        i=0
+        while [ $i -lt 25 ]; do mkdir $name && cd -P $name || exit 9; i=$((i+1)); done
+        printf '%s' \"$1\" > ley.toml || exit 9
+        exec \"$0\" show";
+    let output = Command::new("sh")
+        .args(["-c", script, common::LEY])
+        .arg(format!("[[row]]\n{A_DEFINITION}\n"))
+        .current_dir(holder.path())
+        .output()
+        .unwrap();
+    let said = stderr(&output);
+    assert_eq!(output.status.code(), Some(2), "{said}");
+    assert_eq!(stdout(&output), "");
+    assert!(
+        said.starts_with("ley: the file system could not say whether /"),
+        "{said}"
+    );
+    assert!(
+        said.contains(
+            " holds ley.toml, so no directory above it was searched. The file system said: "
+        ),
+        "{said}"
+    );
 }
 
 const HISTORY_LEDGER: &str = "\
