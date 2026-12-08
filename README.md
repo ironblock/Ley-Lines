@@ -148,7 +148,7 @@ The nearest directory that holds either name stops the search. So a `ley.toml` i
 
 The entry that stops the search may be of any kind. It is the ledger when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, such as a directory or a link that leads nowhere, `ley` says what it is and reads no ledger above it. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end, as some files under `/proc` on Linux do, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)). What `--ledger` names is read whatever kind of entry it is, so a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
 
-`ley show` prints a ledger's text to whoever runs it, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
+`ley show` and `ley terms` print a ledger's text to whoever runs them, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
 
 - Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `GLOSSARY.toml` or `ley.toml` there when it finds none nearer.
 - A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it.
@@ -160,6 +160,7 @@ The entry that stops the search may be of any kind. It is the ledger when it is 
 |---|---|
 | `ley show` | Lists every name in the ledger. |
 | `ley show <name>` | Prints the rows with that name. If no row has exactly that name, prints each row whose name contains it; when those rows carry more than one name, each name's rows come under `Rows named "<name>":`, in the order the names first appear. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
+| `ley terms <path>` | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. It is for a hook. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
 | `ley since` | Walks back through git history and records the earliest commit at which each row held. |
 | `ley shapes` | Lists the commands `ley check` will run. |
@@ -185,6 +186,51 @@ If you run
     rg -n -F QUILLON-409 services
 it will show you the line that raises error QUILLON-409: 1 result.
 ```
+
+`ley terms` is for a hook: a command that a program runs at a set step. A harness, the program that runs an agent's session, can run a hook on each file the agent reads, and pass what `ley terms` prints to the agent. Then a definition reaches the agent when its name appears in what the agent reads. `ley` comes with no hook. The harness's owner writes one.
+
+For each row with `is` whose name appears in the text, in the order of the ledger, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions:
+
+```console
+$ cd examples/pipeline
+$ ley terms docs/glossary.md
+Quillon is the codename for the nightly billing run.
+  Said by maintainer on 2026-11-10.
+
+Brimstone is the batch platform, where long jobs run.
+  Said by maintainer on 2026-11-10.
+  Said by the platform team on 2026-11-10.
+```
+
+The page names Larkspur too, which has no row.
+
+A name is found as a whole word: with no character of a word just before it or just after it. A character of a word is one of these:
+
+- a letter, also most Latin letters drawn in a circle or a square, such as "Ⓐ";
+- a digit or other number, such as "²";
+- a mark: a character drawn on the one before it, as an accent can be;
+- `_` or another connector, such as "‿";
+- the zero-width joiner or non-joiner, which some scripts need inside a word.
+
+No other character is. So "task" is not found in `task_id`, "cafe" is not found in "café" when the accent is a mark of its own, and "stage" is found in `stage.ts`. A middle dot is not part of a word: Greek writes "·" as its semicolon, and Japanese writes "・" between words. So in Catalan, which writes "·" inside a word, "lecció" is found in "col·lecció". In a script that does not put spaces between words, such as Chinese, Japanese or Thai, a run of letters is one word. So there a name is found only with no character of a word on either side, as between punctuation or white space: "コーヒー" is found in "「コーヒー」を飲む", and not in "コーヒーを飲む". Each run of white space counts as one space, so a name of two words is found across a line break. A byte that is not UTF-8 is read as U+FFFD, a character that is not part of a word. So are the bytes of a character cut short: they are read as one U+FFFD.
+
+A character with no shape of its own, such as a soft hyphen, a word joiner, a direction mark or a byte order mark, is passed over, as if the text did not hold it. Text copied from a web page or a word processor may hold one inside a word, and a reader sees the word whole. So "Quillon" is found where a soft hyphen splits it in two. These are the characters that Unicode lists as Default_Ignorable_Code_Point. They are passed over before anything else is asked of them, so a variation selector or a Hangul filler is passed over too, though Unicode counts it as a mark or a letter. A row of a ledger may not hold them, as a reader cannot see them. Three of them are not passed over. The zero-width space ends a word, as Thai writes it between words. It is not white space, so a name of two words is not found where a zero-width space stands between its words, in place of a space or beside one. The zero-width joiner and non-joiner are part of a word, as above: they change how the letters beside them are drawn.
+
+A name with a capital letter is found only as written: "Quillon" is not found in "QUILLON", and "API" is not found in "api". A name in lower case is found in any case, one letter for one letter: "stage" is found in "Stage", and "λόγος" in "ΛΌΓΟΣ". So a letter whose capital is two letters is not found in capitals: "straße" is not found in "STRASSE". Turkish has a dotted "i" and a dotless "ı", and writes the capital of "ı" as "I". `ley` counts "i" and "ı" as one letter. So "ıstanbul" is found in "ISTANBUL", and "kil" is found in "kıl", another word. `ley` compares characters, so a name is found only where the text writes its letters the same way. A "café" written with "é" as one character is not found where the text writes "e" and then an accent mark, which looks the same, and the other way round.
+
+`ley terms` is not a check. It does not say whether a text uses a name in the ledger's sense. A name in lower case is found in its plain sense too, and in code: this repository's ledger defines "result", and `ley terms` finds it in each Rust file that names `Result`. A name with a capital letter that is also a word, such as "Bridge", is found wherever a sentence or a heading starts with that word. There is no rule for plurals or other forms, so "stage" is not found in "stages", and "API" is not found in "APIs". A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found either.
+
+A row with only a command is left out, and so is the command of a row that has both. `ley show <name>` prints them. `ley terms` runs nothing, and never prints a word of the file it reads. It prints only the ledger's own text, in sentences that `ley` writes, and `ley` has checked that text for characters a reader cannot see. No program checks that an `is` states a fact and gives no instruction ([rule 5](#the-rules)). A hook puts each definition in front of the agent unasked.
+
+`ley terms` reads the whole of `<path>`, even when the agent read only part of it. It reads a piece at a time and holds little of it, so a large file costs time, not memory. Each run also reads and checks the whole ledger, however small the file, so a run takes about as long as `ley show <name>` takes on that ledger. A pipe or a device as `<path>` can make it wait, or read without end. What it prints has no limit: a text that names many names gets each of their definitions, and the ledger file itself names them all. So a hook may want to pass over the ledger, or cap what it passes on. `ley terms` does not say which file is the ledger. A hook can pass over a file named `GLOSSARY.toml` or `ley.toml`, or the file it names with `--ledger`. The definitions come in the order of the ledger, so a cap keeps the ones that come first in the ledger. A hook should write `--` before the path, as in `ley terms -- <path>`. Without it, a path that starts with `-` is read as an option, and a file named `--help` would print the help. A path of `-` means standard input even after `--`, and a hook's standard input may hold what the harness sends it. So to read a file named `-`, pass `./-` or its full path.
+
+The ledger is found as for every command, from the current directory, not from `<path>`. So a hook should name the ledger, as in `ley --ledger <ledger> terms -- <path>`, with the full path of each. Without `--ledger`, what `ley` reads depends on where the hook runs it. Run in the directory of the file the agent read, it reads the nearest ledger at or above that directory, up to the root of the repository that holds the file. So a file in someone else's repository brings that repository's words. Run outside any repository, it looks for a ledger in that directory only. With `--ledger`, one ledger can serve several repositories.
+
+`ley terms` exits with 0, also when no name appears in the text and it prints nothing. It exits with 0 too when whatever reads its output stops reading, as `head` does once it has what it wants. When `ley` refuses the ledger, `ley terms` lists each problem on standard error, prints nothing on standard output, and exits with 1. So a hook that passes on standard output passes nothing from a refused ledger. `ley terms` exits with 2 when it reads no ledger: it finds none, finds both `GLOSSARY.toml` and `ley.toml` in one directory, or cannot read the one it finds. It exits with 2 too when it cannot read `<path>`: when `<path>` is not there, is a directory, or may not be read. And it exits with 2 when it cannot write what it prints, as to a full disk, or when the command line is wrong, as with two paths. It reads the ledger first, so with no ledger, `ley terms -` does not wait for standard input.
+
+On any code but 0, a hook should pass on nothing, and say in one line of its own that it passed nothing, so that silence does not read as "no names here". It should not pass on standard error, which is written for a person: it names files, and lists the problems of a refused ledger. With `--ledger`, 2 means that `ley` could not read the ledger or `<path>`, could not write, or was given a wrong command line. Without it, 2 can also mean that the search found no ledger, as it most often does outside a repository, or found both names in one directory. `ley` gives all of these the same code, and only the words on standard error tell them apart.
+
+Two definitions may have the same "Said by" line. So a hook that passes only what it has not passed before should compare whole definitions, not lines. Each definition ends with a line break, and a blank line comes between two. So to split the output into definitions, drop its last line break, then split it at each blank line. Split without dropping it, the last definition keeps its line break, so it differs from the same definition printed anywhere else.
 
 `ley check` leaves each row with a command in one of five states:
 
@@ -322,9 +368,9 @@ How to use a tool is a different kind of fact. It is true wherever the tool is i
 
 ## Status
 
-This is a first version. It has the file format, the rules, and five commands.
+This is a first version. It has the file format, the rules, and six commands.
 
-It does not yet deliver rows into an agent's session, choose which rows a reader needs, or follow one fact across several repositories. What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each says what would bring it back.
+`ley` itself delivers no row into an agent's session. `ley terms` prints the definitions whose names appear in a text, and a hook that a harness runs must pass them on. `ley` does not choose which rows a reader needs, beyond the names that appear in a text, and does not follow one fact across several repositories. What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each says what would bring it back.
 
 [`design`](design) holds proposals that are not built yet. The first is [rows for a working tree](design/working-tree.md), which waits on the maintainer's read. Its numbers measure how large such rows would be, not whether they help. The second is [layers](design/layers.md): how to write facts about several versions of another project, without writing each fact again at every version. The maintainer replied to its three choices on 2026-12-06: yes to the first, with questions, and the other two are open. The note holds an account of the replies. The maintainer expects Kung Fu to build it first, and it adds nothing to `ley`.
 

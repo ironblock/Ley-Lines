@@ -217,7 +217,9 @@ pub fn check(ledger: &Ledger, verbose: bool, limit: Duration) -> (Vec<String>, T
         rows: ledger.rows.len(),
         ..Tally::default()
     };
-    let file = ledger.path.display();
+    // The path may come from the command line. A line break in it is written out, so it
+    // cannot start a line of `ley`'s own.
+    let file = text::shown(&ledger.path.display().to_string());
     let dir = ledger.dir();
     for row in &ledger.rows {
         let Some(pointer) = row.pointer() else {

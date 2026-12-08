@@ -1,12 +1,13 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use ley_lines::ledger::{self, Ledger, LoadError, Missing, Stop};
+use ley_lines::ledger::{self, Ledger, LoadError, Missing, Row, Stop};
 use ley_lines::since::{Change, Found, Stopped};
 use ley_lines::text::{count, shown};
-use ley_lines::{check, rules, run, shape, show, since};
+use ley_lines::{check, rules, run, shape, show, since, terms};
 
 const THE_FILE: &str = "\
 A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
@@ -78,6 +79,70 @@ enum Cmd {
     Show {
         /// The name to look up
         name: Vec<String>,
+    },
+    /// Print the definitions whose names appear in a text
+    ///
+    /// Reads the file at PATH, or standard input when PATH is `-`. For each row with
+    /// `is` whose name appears in the text, in the order of the ledger, prints what
+    /// `ley show` prints for it: "<name> is <is>.", then one line for each source. A
+    /// blank line comes between two definitions. A row with only a command is left out,
+    /// and so is the command of a row that has both. Nothing is run, and no word of the
+    /// text is printed.
+    ///
+    /// A name is found as a whole word: with no character of a word just before it or
+    /// just after it. A character of a word is a letter, also most Latin letters drawn
+    /// in a circle or a square, such as "Ⓐ"; a digit or other number, such as "²"; a
+    /// mark, such as an accent written as a character of its own; `_` or another
+    /// connector, such as "‿"; or the zero-width joiner or non-joiner. No other
+    /// character is: the middle dots "·" and "・" are not. So "task" is not found in
+    /// `task_id`, and "stage" is found in `stage.ts`. In a script that does not put
+    /// spaces between words, such as Chinese, Japanese or Thai, a run of letters is one
+    /// word. So there a name is found only with no character of a word on either side,
+    /// as between punctuation or white space.
+    ///
+    /// A character with no shape of its own, such as a soft hyphen, a word joiner or a
+    /// byte order mark, is passed over, as if the text did not hold it. So "Quillon" is
+    /// found where a soft hyphen splits it in two. The joiners above are not passed
+    /// over, and nor is the zero-width space: it ends a word, as Thai writes it between
+    /// words, and it is not white space.
+    ///
+    /// A name with a capital letter is found only as written: "API" is not found in
+    /// "api". A name in lower case is found in any case, one letter for one letter:
+    /// "λόγος" is found in "ΛΌΓΟΣ", and "straße" is not found in "STRASSE". The letters
+    /// "i" and the dotless "ı" count as one, so "kil" is found in "kıl". A name that
+    /// writes a letter and its accent as one character is not found where the text
+    /// writes them as two, and the other way round. Each run of white space counts as
+    /// one space, so a name of two words is found across a line break. There is no rule
+    /// for plurals: "stage" is not found in "stages", and "API" is not found in "APIs".
+    /// A byte that is not UTF-8 is read as U+FFFD, which is not part of a word, and the
+    /// bytes of a character cut short are read as one U+FFFD.
+    ///
+    /// It is meant for a hook: a command that an agent's harness runs at a set step,
+    /// such as each read of a file, and whose output it passes to the agent. It is not
+    /// a check: a name is found in its plain sense too, and in code. A hook should run
+    /// `ley --ledger FILE terms -- PATH`, with the full path of each. Without `--ledger`,
+    /// the ledger is found as for every command, from the current directory, not from
+    /// PATH. Without `--`, a PATH that starts with `-` is read as an option. A PATH of
+    /// `-` means standard input even after `--`, so to read a file named `-`, give `./-`
+    /// or its full path. `ley terms` reads all of PATH, so a pipe or a device can make it
+    /// wait or read without end. What it prints has no limit, and the ledger itself
+    /// names every definition.
+    ///
+    /// `ley terms` exits with 0, also when no name appears in the text, and when
+    /// whatever reads its output stops reading. When `ley` refuses the ledger, it lists
+    /// each problem on standard error, prints nothing on standard output, and exits
+    /// with 1. It exits with 2 when it finds no ledger or cannot read it, or finds both
+    /// GLOSSARY.toml and ley.toml in one directory. It exits with 2 too when it cannot
+    /// read PATH: when PATH is not there, is a directory, or may not be read. And it
+    /// exits with 2 when it cannot write what it prints, as to a full disk, or when the
+    /// command line is wrong. The ledger is read first, so with no ledger, `ley terms -`
+    /// does not wait for standard input.
+    /// On any code but 0, a hook should pass on nothing, and say so in one line of its
+    /// own. It should not pass on standard error, which is written for a person.
+    Terms {
+        /// The file to read, or `-` for standard input
+        #[arg(value_name = "PATH")]
+        path: PathBuf,
     },
     /// Run each row's command and compare what it shows with what the row says
     ///
@@ -195,14 +260,26 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         }
         Err(LoadError::Unreadable(why)) => return Err(why),
         Err(LoadError::Problems(problems)) => {
-            for problem in &problems {
-                println!("{}:{}: {}", path.display(), problem.line, problem.message);
-            }
-            let n = problems.len();
-            println!(
+            // The path may come from the command line. A line break in it is written out, so
+            // it cannot start a line of `ley`'s own.
+            let file = shown(&path.display().to_string());
+            let mut lines: Vec<String> = problems
+                .iter()
+                .map(|problem| format!("{file}:{}: {}", problem.line, problem.message))
+                .collect();
+            lines.push(format!(
                 "{} in the ledger. Nothing was run.",
-                count(n as u64, "problem", "problems")
-            );
+                count(problems.len() as u64, "problem", "problems")
+            ));
+            // A hook passes on what `ley terms` prints on standard output. From a ledger
+            // that `ley` refuses, it must pass nothing. So the problems go to standard error.
+            let to_stderr = matches!(cli.command, Cmd::Terms { .. });
+            for line in lines {
+                match to_stderr {
+                    true => eprintln!("{line}"),
+                    false => println!("{line}"),
+                }
+            }
             return Ok(ExitCode::FAILURE);
         }
     };
@@ -210,6 +287,20 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     match cli.command {
         Cmd::Shapes | Cmd::Rules => unreachable!("handled above"),
         Cmd::Show { name } => Ok(show_rows(&ledger, &name)),
+        Cmd::Terms { path } => {
+            let rows = named_in(&ledger, &path)?;
+            let mut out = std::io::stdout().lock();
+            match out
+                .write_all(terms::render(&rows).as_bytes())
+                .and_then(|()| out.flush())
+            {
+                Ok(()) => Ok(ExitCode::SUCCESS),
+                // Whatever reads the output stopped reading, as `head` does. It has all it
+                // wanted.
+                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(ExitCode::SUCCESS),
+                Err(e) => Err(format!("standard output: {e}")),
+            }
+        }
         Cmd::Check { strict, verbose } => {
             let (lines, tally) = check::check(&ledger, verbose, run::LIMIT);
             for line in lines {
@@ -364,6 +455,21 @@ fn link_text(link: &Path) -> String {
     shown(&link.display().to_string())
 }
 
+/// The definitions whose names appear in the file at `path`, or in standard input when
+/// `path` is `-`. The ledger is read first, so with no ledger `ley` does not wait on
+/// standard input.
+fn named_in<'a>(ledger: &'a Ledger, path: &Path) -> Result<Vec<&'a Row>, String> {
+    if path.as_os_str() == "-" {
+        return terms::read(ledger, std::io::stdin().lock())
+            .map_err(|e| format!("standard input: {e}"));
+    }
+    // A hook passes whatever path it is given. A line break in it is written out, so it
+    // cannot start a line of `ley`'s own.
+    let name = shown(&path.display().to_string());
+    let file = std::fs::File::open(path).map_err(|e| format!("{name}: {e}"))?;
+    terms::read(ledger, file).map_err(|e| format!("{name}: {e}"))
+}
+
 fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {
     if words.is_empty() {
         print!("{}", show::index(ledger));
@@ -383,7 +489,9 @@ fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {
 
 fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
     let walk = since::since(ledger, run::LIMIT)?;
-    let file = ledger.path.display();
+    // The path may come from the command line. A line break in it is written out, so it
+    // cannot start a line of `ley`'s own.
+    let file = shown(&ledger.path.display().to_string());
     let mut updates = Vec::new();
     let mut could_not_run = 0;
     for entry in &walk.entries {

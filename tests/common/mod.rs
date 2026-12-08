@@ -1,7 +1,8 @@
 //! What the tests that run the built `ley` share.
 //!
 //! A test that needs a program skips itself when the program is missing, and says so.
-//! Set LEY_TEST_REQUIRE_TOOLS=1 to make a missing program a failure instead.
+//! So does a test that needs the shell to limit memory, when it cannot. Set
+//! LEY_TEST_REQUIRE_TOOLS=1 to make each of these a failure instead.
 
 // Each test file uses some of these, and none uses all.
 #![allow(dead_code)]
@@ -22,14 +23,20 @@ pub fn have(programs: &[&str]) -> bool {
     for program in programs {
         let found = Command::new(program).arg("--version").output().is_ok();
         if !found {
-            if std::env::var_os("LEY_TEST_REQUIRE_TOOLS").is_some() {
-                panic!("`{program}` is not installed, and LEY_TEST_REQUIRE_TOOLS is set");
-            }
-            eprintln!("skipped: `{program}` is not installed");
+            skip(&format!("`{program}` is not installed"));
             return false;
         }
     }
     true
+}
+
+/// Say why a test skips itself. The test should return at once. With
+/// LEY_TEST_REQUIRE_TOOLS set, the test fails instead.
+pub fn skip(why: &str) {
+    if std::env::var_os("LEY_TEST_REQUIRE_TOOLS").is_some() {
+        panic!("{why}, and LEY_TEST_REQUIRE_TOOLS is set");
+    }
+    eprintln!("skipped: {why}");
 }
 
 /// Take away what this machine and its owner have set for git, so that a test

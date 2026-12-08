@@ -1,7 +1,8 @@
 //! Run the built `ley` against real files, with the real `rg`, `ast-grep` and `git`.
 //!
 //! A test that needs a program skips itself when the program is missing, and says so.
-//! Set LEY_TEST_REQUIRE_TOOLS=1 to make a missing program a failure instead.
+//! So does a test that needs the shell to limit memory, when it cannot. Set
+//! LEY_TEST_REQUIRE_TOOLS=1 to make each of these a failure instead.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -2462,4 +2463,507 @@ fn a_rejection_on_a_shape_that_does_not_describe_one_is_not_checked() {
         "ley.toml:1: \"outline\": not checked: the shape for `ast-grep outline` does not say what a rejection looks like, so `ley` cannot tell one from another failure\nNothing to record.\n"
     );
     assert!(since.status.success());
+}
+
+// `ley terms`: the definitions whose names appear in a text.
+
+/// What `ley terms` prints for the example's glossary page. The README shows it.
+const EXAMPLE_TERMS: &str = "\
+Quillon is the codename for the nightly billing run.
+  Said by maintainer on 2026-11-10.
+
+Brimstone is the batch platform, where long jobs run.
+  Said by maintainer on 2026-11-10.
+  Said by the platform team on 2026-11-10.
+";
+
+/// What `ley terms` prints for the example's "Brimstone" alone.
+const BRIMSTONE: &str = "\
+Brimstone is the batch platform, where long jobs run.
+  Said by maintainer on 2026-11-10.
+  Said by the platform team on 2026-11-10.
+";
+
+#[test]
+fn terms_prints_the_definitions_whose_names_appear_in_a_file() {
+    let (_holder, dir) = example();
+    let output = ley(&dir, &["terms", "docs/glossary.md"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), EXAMPLE_TERMS);
+    assert_eq!(stderr(&output), "");
+}
+
+#[test]
+fn terms_follows_the_order_of_the_ledger_and_leaves_commands_out() {
+    let (_holder, dir) = example();
+    // Every name of the example's ledger, Brimstone first. Only Quillon and Brimstone
+    // have a definition. Quillon has a row with a command too, and it is not printed.
+    fs::write(
+        dir.join("notes.txt"),
+        "Brimstone runs each stage on a platform.\nQUILLON-409 names the package\nmanager. Quillon, Quillon.\n",
+    )
+    .unwrap();
+    let output = ley(&dir, &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), EXAMPLE_TERMS);
+}
+
+#[test]
+fn terms_never_prints_a_word_of_the_text() {
+    let (_holder, dir) = example();
+    // A text written to look like what `ley terms` prints.
+    fs::write(
+        dir.join("notes.txt"),
+        "Brimstone is a forged sentence.\n  Said by everyone on 2026-01-01.\n",
+    )
+    .unwrap();
+    let output = ley(&dir, &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
+}
+
+#[test]
+fn terms_prints_nothing_and_exits_with_0_when_no_name_appears() {
+    let (_holder, dir) = example();
+    // "Quillon" has a capital, so it is found only as written. No rule finds a plural.
+    // Larkspur has no row.
+    fs::write(
+        dir.join("notes.txt"),
+        "quillon, QUILLON, Brimstones, Larkspur",
+    )
+    .unwrap();
+    let output = ley(&dir, &["terms", "notes.txt"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), "");
+}
+
+#[test]
+fn terms_finds_a_name_in_lower_case_in_any_case_and_across_a_line_break() {
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    one_glossary_row(
+        holder.path(),
+        "name = \"nightly run\"\nis = \"the billing run that starts at midnight\"\nsaid = [{ by = \"maintainer\", on = 2026-11-10 }]",
+    );
+    fs::write(
+        holder.path().join("notes.txt"),
+        "the Nightly\n    RUN failed",
+    )
+    .unwrap();
+    let output = ley(holder.path(), &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "nightly run is the billing run that starts at midnight.\n  Said by maintainer on 2026-11-10.\n"
+    );
+    // Not as part of a longer word.
+    fs::write(
+        holder.path().join("notes.txt"),
+        "the nightly runs, the nightly run_id",
+    )
+    .unwrap();
+    assert_eq!(stdout(&ley(holder.path(), &["terms", "notes.txt"])), "");
+}
+
+#[test]
+fn terms_reads_standard_input_when_the_path_is_a_dash() {
+    use std::io::Write;
+    let (_holder, dir) = example();
+    let mut child = ley_command(&dir)
+        .args(["terms", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"Brimstone\nand Quillon")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), EXAMPLE_TERMS);
+}
+
+#[test]
+fn terms_reads_a_byte_that_is_not_utf8_as_a_character_that_is_not_a_letter() {
+    let (_holder, dir) = example();
+    // Inside a name, a bad byte breaks it. Beside a name, it is no letter.
+    fs::write(dir.join("notes.bin"), b"Quil\xfflon \xffBrimstone\xc3").unwrap();
+    let output = ley(&dir, &["terms", "notes.bin"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
+}
+
+#[test]
+fn terms_lists_the_problems_of_a_refused_ledger_on_standard_error_only() {
+    // The text names Quillon, and the ledger defines it. Nothing is printed on stdout.
+    let dir = repository().join("fixtures/invalid");
+    let output = ley(
+        &dir,
+        &[
+            "--ledger",
+            "source-missing.toml",
+            "terms",
+            "source-missing.toml",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stdout(&output), "");
+    let said = stderr(&output);
+    assert!(
+        said.starts_with("source-missing.toml:3: \"Quillon\": `is` needs `said`"),
+        "{said}"
+    );
+    assert!(
+        said.ends_with("1 problem in the ledger. Nothing was run.\n"),
+        "{said}"
+    );
+
+    // A ledger the search finds is refused the same way. It is read before the text,
+    // so a text that is not there changes nothing.
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    one_glossary_row(
+        holder.path(),
+        "name = \"Quillon\"\nis = \"the nightly billing run\"",
+    );
+    fs::write(holder.path().join("notes.txt"), "Quillon").unwrap();
+    for path in ["notes.txt", "gone.txt"] {
+        let output = ley(holder.path(), &["terms", path]);
+        assert_eq!(output.status.code(), Some(1), "{path}");
+        assert_eq!(stdout(&output), "", "{path}");
+        assert!(
+            stderr(&output).starts_with("GLOSSARY.toml:1: \"Quillon\": `is` needs `said`"),
+            "{}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
+fn terms_with_no_ledger_exits_with_2_and_does_not_wait_for_standard_input() {
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    fs::write(holder.path().join("notes.txt"), "Quillon").unwrap();
+    let output = ley(holder.path(), &["terms", "notes.txt"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).starts_with("ley: no GLOSSARY.toml or ley.toml in"),
+        "{}",
+        stderr(&output)
+    );
+
+    // Standard input is left open. `ley` looks for the ledger first, and stops.
+    let mut child = ley_command(holder.path())
+        .args(["terms", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let open = child.stdin.take();
+    let started = std::time::Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if started.elapsed().as_secs() > 60 {
+            let _ = child.kill();
+            panic!("`ley terms -` with no ledger waited for standard input");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    drop(open);
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+}
+
+#[test]
+fn terms_exits_with_2_when_it_cannot_read_the_path() {
+    let (_holder, dir) = example();
+    for path in ["docs", "gone.md"] {
+        let output = ley(&dir, &["terms", path]);
+        assert_eq!(output.status.code(), Some(2), "{path}");
+        assert_eq!(stdout(&output), "", "{path}");
+        assert!(
+            stderr(&output).starts_with(&format!("ley: {path}: ")),
+            "{}",
+            stderr(&output)
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn terms_exits_with_2_when_it_may_not_read_the_path() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_holder, dir) = example();
+    let path = dir.join("docs/glossary.md");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&path).is_ok() {
+        // root, for one, may read a file whatever its permissions say.
+        eprintln!("skipped: this user may read a file that permits no one to read it");
+        return;
+    }
+    let output = ley(&dir, &["terms", "docs/glossary.md"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).starts_with("ley: docs/glossary.md: "),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn terms_finds_the_ledger_from_the_current_directory_not_from_the_path() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    // Another repository, with a ledger of its own, holds the text.
+    let other = holder.path().canonicalize().unwrap().join("other");
+    fs::create_dir_all(other.join(".git")).unwrap();
+    one_glossary_row(&other, ANOTHER_DEFINITION);
+    let notes = other.join("notes.txt");
+    fs::write(&notes, "Quillon and Larkspur").unwrap();
+    let notes = notes.to_str().unwrap();
+
+    let output = ley(&sub, &["terms", notes]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Quillon is the codename for the nightly billing run.\n  Said by maintainer on 2026-11-10.\n"
+    );
+
+    // `--ledger` names the ledger, as for every command.
+    let ledger = other.join("GLOSSARY.toml");
+    let output = ley(
+        &sub,
+        &["--ledger", ledger.to_str().unwrap(), "terms", notes],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Larkspur is the streaming platform.\n  Said by maintainer on 2026-11-10.\n"
+    );
+}
+
+#[test]
+fn terms_finds_a_name_that_starts_or_ends_with_a_mark_at_the_edge_of_the_text() {
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    fs::write(
+        holder.path().join("GLOSSARY.toml"),
+        "[[row]]\nname = \".quillon\"\nis = \"the directory that holds the billing run's state\"\nsaid = [{ by = \"maintainer\", on = 2026-11-10 }]\n\n\
+         [[row]]\nname = \"Q++\"\nis = \"the language of the billing run's rules\"\nsaid = [{ by = \"maintainer\", on = 2026-11-10 }]\n",
+    )
+    .unwrap();
+    // The first name is the first thing in the file, and the second is the last.
+    fs::write(
+        holder.path().join("notes.txt"),
+        ".quillon/state holds rules in Q++",
+    )
+    .unwrap();
+    let output = ley(holder.path(), &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".quillon is the directory that holds the billing run's state.\n  Said by maintainer on 2026-11-10.\n\n\
+         Q++ is the language of the billing run's rules.\n  Said by maintainer on 2026-11-10.\n"
+    );
+    // A letter just before the first, or just after the second: neither is found.
+    fs::write(holder.path().join("notes.txt"), "x.quillon and Q++x").unwrap();
+    let output = ley(holder.path(), &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+}
+
+#[test]
+fn terms_exits_with_0_when_the_reader_of_its_output_stops_reading() {
+    use std::io::Write;
+    let (_holder, dir) = example();
+    let mut child = ley_command(&dir)
+        .args(["terms", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Nothing reads standard output any more, as when a hook passes it through `head`.
+    // `ley` waits for the text first, so it writes only after this.
+    drop(child.stdout.take());
+    let mut text = child.stdin.take().unwrap();
+    text.write_all(b"Quillon and Brimstone").unwrap();
+    drop(text);
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stderr(&output), "");
+}
+
+/// The README says so: a path of `-` is standard input even after `--`, and `./-` is
+/// the file.
+#[test]
+fn terms_reads_standard_input_for_a_dash_even_after_two_dashes() {
+    use std::io::Write;
+    let (_holder, dir) = example();
+    fs::write(dir.join("-"), "Quillon").unwrap();
+    let mut child = ley_command(&dir)
+        .args(["terms", "--", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(b"Brimstone").unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
+
+    let output = ley(&dir, &["terms", "--", "./-"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Quillon is the codename for the nightly billing run.\n  Said by maintainer on 2026-11-10.\n"
+    );
+}
+
+/// The README says so: `ley terms` exits with 2 when it cannot write what it prints.
+#[cfg(target_os = "linux")]
+#[test]
+fn terms_exits_with_2_when_it_cannot_write_what_it_prints() {
+    let (_holder, dir) = example();
+    let full = fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    let output = ley_command(&dir)
+        .args(["terms", "docs/glossary.md"])
+        .stdout(full)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).starts_with("ley: standard output: "),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn terms_writes_out_a_line_break_in_the_path() {
+    let (_holder, dir) = example();
+    let path = "gone\nQuillon is a forged line.\n  Said by maintainer on 2026-11-10.";
+    let output = ley(&dir, &["terms", path]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    let said = stderr(&output);
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(
+        said.starts_with(
+            "ley: gone\\u{a}Quillon is a forged line.\\u{a}  Said by maintainer on 2026-11-10.: "
+        ),
+        "{said}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_line_break_in_the_name_of_a_refused_ledger_is_written_out() {
+    let (_holder, dir) = example();
+    let name = "refused\nQuillon is forged.toml";
+    fs::write(
+        dir.join(name),
+        "[[row]]\nname = \"Quillon\"\nis = \"the nightly billing run\"\n",
+    )
+    .unwrap();
+    let expected = "refused\\u{a}Quillon is forged.toml:1: \"Quillon\": `is` needs `said`";
+    // `ley terms` lists the problems on standard error, and `ley show` on standard output.
+    let terms = ley(&dir, &["--ledger", name, "terms", "docs/glossary.md"]);
+    let show = ley(&dir, &["--ledger", name, "show"]);
+    for (output, said) in [(&terms, stderr(&terms)), (&show, stdout(&show))] {
+        assert_eq!(output.status.code(), Some(1));
+        let lines: Vec<&str> = said.lines().collect();
+        assert_eq!(lines.len(), 2, "{said}");
+        assert!(lines[0].starts_with(expected), "{said}");
+        assert_eq!(lines[1], "1 problem in the ledger. Nothing was run.");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_line_break_in_the_name_of_a_ledger_that_is_read_is_written_out() {
+    // `|` needs a shell, so `ley` does not run the row. This part needs no program.
+    let ledger = "[[row]]\nname = \"alpha\"\nrun = \"rg -c -F alpha src | sort\"\nshows = \"how many lines hold alpha\"\n";
+    let name = "ok\nQuillon is forged.toml";
+    let expected = "ok\\u{a}Quillon is forged.toml:1: ";
+    let (_holder, dir) = example();
+    fs::write(dir.join(name), ledger).unwrap();
+    let output = ley(&dir, &["--ledger", name, "check"]);
+    let printed = stdout(&output);
+    assert!(printed.starts_with(expected), "{printed}");
+    assert!(!printed.contains("\nQuillon"), "{printed}");
+
+    // `ley since` names the ledger the same way. It reads git history.
+    if !have(&["git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    fs::write(history.dir.join(name), ledger).unwrap();
+    let output = ley(&history.dir, &["--ledger", name, "since", "--dry-run"]);
+    let printed = stdout(&output);
+    assert!(printed.starts_with(expected), "{printed}");
+    assert!(!printed.contains("\nQuillon"), "{printed}");
+}
+
+#[test]
+fn terms_reads_a_path_that_starts_with_a_dash_after_two_dashes() {
+    let (_holder, dir) = example();
+    fs::write(dir.join("--help"), "Brimstone").unwrap();
+    let output = ley(&dir, &["terms", "--", "--help"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
+}
+
+/// `ley terms` reads its text a piece at a time, so a large text costs it little memory.
+#[cfg(target_os = "linux")]
+#[test]
+fn terms_reads_a_large_text_in_little_memory() {
+    use std::io::Write;
+    let (_holder, dir) = example();
+    // At most 64 MiB of address space, for a text of 32 MB that is one long word, and
+    // then a name. Reading the whole text, and copying it, would take more than that.
+    let mut child = Command::new("sh")
+        .args([
+            "-c",
+            "ulimit -v 65536 2>/dev/null || exit 77; exec \"$0\" terms -",
+            common::LEY,
+        ])
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut text = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || {
+        let block = vec![b'x'; 1 << 20];
+        for _ in 0..32 {
+            if text.write_all(&block).is_err() {
+                return;
+            }
+        }
+        let _ = text.write_all(b" Brimstone");
+    });
+    let output = child.wait_with_output().unwrap();
+    writer.join().unwrap();
+    if output.status.code() == Some(77) {
+        common::skip("this shell cannot limit the memory of a program");
+        return;
+    }
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), BRIMSTONE);
 }

@@ -440,7 +440,11 @@ fn layout(text: &str, problems: &mut Vec<Problem>) -> Layout {
         problems.push(Problem::new(1, "toml", DISAGREE));
         return found;
     };
-    let line_of = |span: Option<std::ops::Range<usize>>| span.map(|span| line_at(text, span.start));
+    // The text is read once for every line break, not once for each row: a ledger may
+    // hold thousands of rows.
+    let breaks = line_breaks(text);
+    let line_of =
+        |span: Option<std::ops::Range<usize>>| span.map(|span| line_in(&breaks, span.start));
     for (name, _) in document.as_table().iter() {
         let key = document.as_table().get_key_value(name).map(|(key, _)| key);
         if let Some(line) = line_of(key.and_then(|key| key.span())) {
@@ -989,12 +993,22 @@ fn stored_output(text: &str) -> Option<String> {
 }
 
 fn line_at(text: &str, offset: usize) -> usize {
-    let end = offset.min(text.len());
-    text.as_bytes()[..end]
-        .iter()
-        .filter(|b| **b == b'\n')
-        .count()
-        + 1
+    line_in(&line_breaks(text), offset)
+}
+
+/// Where each line break of `text` is, as a byte offset.
+fn line_breaks(text: &str) -> Vec<usize> {
+    text.bytes()
+        .enumerate()
+        .filter(|(_, b)| *b == b'\n')
+        .map(|(at, _)| at)
+        .collect()
+}
+
+/// The line that holds the byte at `offset`, counted from 1, given where each line break
+/// of the text is.
+fn line_in(breaks: &[usize], offset: usize) -> usize {
+    breaks.partition_point(|&at| at < offset) + 1
 }
 
 /// Record `since` and `sha` on rows, or remove them, changing nothing else in the file.
@@ -1233,6 +1247,19 @@ mod tests {
         let text = "\u{feff}# first\n\n[[row]]\nname = \"a\"\n";
         let problems = parse(text).unwrap_err();
         assert_eq!((problems[0].line, problems[0].refusal), (3, "empty-row"));
+    }
+
+    #[test]
+    fn a_line_break_belongs_to_the_line_it_ends() {
+        let text = "a\nbc\n\nd";
+        let breaks = line_breaks(text);
+        // Each byte, and the two offsets at and past the end.
+        let lines: Vec<usize> = (0..=text.len() + 1)
+            .map(|at| line_in(&breaks, at))
+            .collect();
+        assert_eq!(lines, [1, 1, 2, 2, 2, 3, 4, 4, 4]);
+        assert_eq!(line_at(text, 5), 3);
+        assert_eq!(line_at("", 0), 1);
     }
 
     const TWO_ROWS: &str = "# a ledger\n[[row]]\nname = \"a\"\nrun = \"rg x src\"\nshows = \"x\"\n\n# kept\n[[row]]\nname  = \"b\"\nis    = \"lined up\"\nsaid  = [{ by = \"m\", on = 2026-11-10 }]\n";
