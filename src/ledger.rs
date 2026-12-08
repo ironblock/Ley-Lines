@@ -169,29 +169,46 @@ pub enum LoadError {
     Problems(Vec<Problem>),
 }
 
-/// The root of the git repository that holds `dir`: the nearest directory, at `dir` or
-/// above it, that has a `.git` entry. The entry is a directory, or a file, as in a
-/// worktree or a submodule. Git is not run: only the file system is read.
-pub fn repository_root(dir: &Path) -> Option<&Path> {
-    dir.ancestors()
-        .find(|d| match d.join(".git").symlink_metadata() {
-            Ok(_) => true,
-            // When the file system cannot say, there may be one: stop rather than pass it.
-            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
-        })
+/// Where the search for a ledger stops, going up from where it starts.
+#[derive(Debug)]
+pub enum Stop<'a> {
+    /// The root of the git repository: the nearest directory that has a `.git` entry.
+    /// The entry is a directory, or a file, as in a worktree or a submodule.
+    Root(&'a Path),
+    /// The nearest directory where the file system could not say whether it has a
+    /// `.git` entry, with the error it gave. There may be one, so the search stops
+    /// there rather than pass it.
+    Unsure(&'a Path, std::io::Error),
+    /// No directory at the start or above it has a `.git` entry: the start is in no
+    /// git repository.
+    Outside,
+}
+
+/// Where a search from `start` stops. Git is not run: only the file system is read.
+pub fn stop(start: &Path) -> Stop<'_> {
+    for dir in start.ancestors() {
+        match dir.join(".git").symlink_metadata() {
+            Ok(_) => return Stop::Root(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Stop::Unsure(dir, e),
+        }
+    }
+    Stop::Outside
 }
 
 /// The directories `find` looks in, nearest first: `start`, then each directory above
-/// it, up to and including the repository root. Never a directory above the root.
-/// Outside any repository, `start` alone. `start` is an absolute path.
+/// it, up to and including the one where `stop` says the search stops. Never a
+/// directory above it. Outside any repository, `start` alone. `start` is an absolute
+/// path.
 pub fn search(start: &Path) -> Vec<&Path> {
-    let Some(root) = repository_root(start) else {
-        return vec![start];
+    let last = match stop(start) {
+        Stop::Root(dir) | Stop::Unsure(dir, _) => dir,
+        Stop::Outside => start,
     };
     let mut dirs = Vec::new();
     for dir in start.ancestors() {
         dirs.push(dir);
-        if dir == root {
+        if dir == last {
             break;
         }
     }
@@ -1320,7 +1337,7 @@ mod tests {
         std::fs::create_dir(repo.join(".git")).unwrap();
         std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
 
-        assert_eq!(repository_root(&deep), Some(repo.as_path()));
+        assert!(matches!(stop(&deep), Stop::Root(root) if root == repo.as_path()));
         let a = repo.join("a");
         assert_eq!(search(&deep), [deep.as_path(), a.as_path(), repo.as_path()]);
         assert_eq!(search(&repo), [repo.as_path()]);
@@ -1344,8 +1361,26 @@ mod tests {
         std::fs::write(worktree.join(".git"), "gitdir: ../elsewhere\n").unwrap();
         std::fs::write(holder.path().join(FILE_NAME), "").unwrap();
 
-        assert_eq!(repository_root(&src), Some(worktree.as_path()));
+        assert!(matches!(stop(&src), Stop::Root(root) if root == worktree.as_path()));
         assert_eq!(search(&src), [src.as_path(), worktree.as_path()]);
         assert_eq!(find(&src), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_search_stops_where_the_file_system_cannot_say_whether_there_is_a_git() {
+        // A path longer than the system allows cannot be looked at. It may hold a `.git`,
+        // so the search goes no higher, and says why.
+        let holder = tempfile::tempdir().unwrap();
+        let mut long = holder.path().to_path_buf();
+        while long.as_os_str().len() < 5000 {
+            long.push("d".repeat(200));
+        }
+        assert!(matches!(
+            stop(&long),
+            Stop::Unsure(dir, e) if dir == long.as_path() && e.kind() != std::io::ErrorKind::NotFound
+        ));
+        assert_eq!(search(&long), [long.as_path()]);
+        assert_eq!(find(&long), None);
     }
 }

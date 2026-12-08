@@ -313,10 +313,11 @@ fn a_git_file_marks_the_root_as_a_git_directory_does() {
 }
 
 /// A new directory that no git repository holds, with the path `ley` will see for it.
-/// It is looked for as `ley` looks: a `.git` entry in the directory or in any directory
-/// above it. A temporary directory is usually such a place, but not when TMPDIR is
-/// inside a checkout. So the usual places for temporary files are tried too. None
-/// when every place here is inside a repository.
+/// A place is judged as `ley` judges it. It is passed over when the directory, or a
+/// directory above it, has a `.git` entry, or when the file system cannot say whether
+/// one of them has. A temporary directory is usually outside any repository, but not
+/// when TMPDIR is inside a checkout. So the usual places for temporary files are tried
+/// too. None when no place here will do.
 fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
     let places = [
         std::env::temp_dir(),
@@ -328,10 +329,13 @@ fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
             continue;
         };
         let dir = holder.path().canonicalize().unwrap();
-        let in_a_repository = dir
-            .ancestors()
-            .any(|above| above.join(".git").symlink_metadata().is_ok());
-        if !in_a_repository {
+        let passed_over = dir.ancestors().any(|above| {
+            !matches!(
+                above.join(".git").symlink_metadata(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound
+            )
+        });
+        if !passed_over {
             return Some((holder, dir));
         }
     }

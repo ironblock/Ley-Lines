@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use ley_lines::ledger::{self, Ledger, LoadError};
+use ley_lines::ledger::{self, Ledger, LoadError, Stop};
 use ley_lines::since::{Change, Found, Stopped};
 use ley_lines::text::{count, shown};
 use ley_lines::{check, rules, run, shape, show, since};
@@ -221,7 +221,7 @@ fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
         return Ok(path);
     }
     let here = std::env::current_dir().map_err(|e| format!("no current directory: {e}"))?;
-    let found = ledger::find(&here).ok_or_else(|| not_found(&here))?;
+    let found = ledger::find(&here).ok_or_else(|| not_found(&here, ledger::stop(&here)))?;
     // Name the file the way the reader would: relative to where they are.
     Ok(match found.strip_prefix(&here) {
         Ok(relative) => relative.to_path_buf(),
@@ -229,17 +229,28 @@ fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
     })
 }
 
-/// Where `ley` looked for a ledger, and found none.
-fn not_found(here: &Path) -> String {
+/// Where `ley` looked for a ledger, and found none. `stop` is where the search stopped.
+fn not_found(here: &Path, stop: Stop) -> String {
     let file = ledger::FILE_NAME;
     let shown_here = here.display();
-    match ledger::repository_root(here) {
-        Some(root) if root == here => format!("no {file} in {shown_here}, the repository root"),
-        Some(root) => format!(
+    match stop {
+        Stop::Root(root) if root == here => {
+            format!("no {file} in {shown_here}, the repository root")
+        }
+        Stop::Root(root) => format!(
             "no {file} in {shown_here}, in the repository root {}, or in any directory between them",
             root.display()
         ),
-        None => format!(
+        Stop::Unsure(dir, e) if dir == here => format!(
+            "no {file} in {shown_here}. ley could not tell whether it holds .git ({e}), so no directory above it was searched"
+        ),
+        Stop::Unsure(dir, e) => {
+            let dir = dir.display();
+            format!(
+                "no {file} in {shown_here}, in {dir}, or in any directory between them. ley could not tell whether {dir} holds .git ({e}), so no directory above it was searched"
+            )
+        }
+        Stop::Outside => format!(
             "no {file} in {shown_here}. It is not in a git repository, so no other directory was searched"
         ),
     }
@@ -385,4 +396,29 @@ fn write(ledger: &Ledger, updates: &[(usize, Option<ledger::Since>)]) -> Result<
         ));
     }
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn when_the_file_system_cannot_say_the_message_says_why() {
+        let here = Path::new("/far/down/here");
+        let error = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert_eq!(
+            not_found(here, Stop::Unsure(here, error())),
+            format!(
+                "no ley.toml in /far/down/here. ley could not tell whether it holds .git ({}), so no directory above it was searched",
+                error()
+            )
+        );
+        assert_eq!(
+            not_found(here, Stop::Unsure(Path::new("/far"), error())),
+            format!(
+                "no ley.toml in /far/down/here, in /far, or in any directory between them. ley could not tell whether /far holds .git ({}), so no directory above it was searched",
+                error()
+            )
+        );
+    }
 }
