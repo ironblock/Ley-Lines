@@ -5,11 +5,8 @@
 
 [[row]]
 name = "ledger"
-is = "a file named ley.toml that holds facts about the place it sits in"
-said = [
-  { by = "Claude Fable 5.2", on = 2026-11-10 },
-  { by = "Corey Vixie", on = 2026-11-11 },
-]
+is = "a file named GLOSSARY.toml, or ley.toml, that holds facts about the place it sits in"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-08 }]
 
 [[row]]
 name = "ledger"

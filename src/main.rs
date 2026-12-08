@@ -9,7 +9,7 @@ use ley_lines::text::{count, shown};
 use ley_lines::{check, rules, run, shape, show, since};
 
 const THE_FILE: &str = "\
-A row is a block of ley.toml, with one field on each line:
+A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
 
   [[row]]
   name = \"…\"
@@ -39,7 +39,7 @@ A row has `is`, or `run`, or both. `ley rules` prints the rules a ledger follows
 
 /// A ledger of facts about one place, each with a command that shows it.
 ///
-/// The ledger is a file named ley.toml, made of rows. A row says
+/// The ledger is a file named GLOSSARY.toml, or ley.toml, made of rows. A row says
 /// what a thing is and who said so, or it gives a command: "If you run X, it
 /// will show you Y." The row stores the command and never its output, so a
 /// reader sees the place as it is now. `ley check` runs the commands and
@@ -47,13 +47,14 @@ A row has `is`, or `run`, or both. `ley rules` prints the rules a ledger follows
 #[derive(Parser)]
 #[command(name = "ley", version, max_term_width = 100, after_long_help = THE_FILE)]
 struct Cli {
-    /// The ledger to read. Without this, `ley` looks for ley.toml in the current
-    /// directory, then in each directory above it up to the root of the git
-    /// repository: the nearest directory with an entry named `.git`, of any kind. It
-    /// never looks above the root. Where no directory at or above the current one
-    /// holds `.git`, it looks in the current directory only. The nearest ley.toml
-    /// stops the search. If it is neither a file nor a link to a file, `ley` says what
-    /// it is and reads no ledger.
+    /// The ledger to read. Without this, `ley` looks for GLOSSARY.toml, and for its
+    /// older name ley.toml, in the current directory, then in each directory above it
+    /// up to the root of the git repository: the nearest directory with an entry named
+    /// `.git`, of any kind. It never looks above the root. Where no directory at or above
+    /// the current one holds `.git`, it looks in the current directory only. The nearest
+    /// directory that holds either name stops the search. If it holds both, `ley` does
+    /// not choose between them, and reads no ledger. If the one it holds is neither
+    /// a file nor a link to a file, `ley` says what it is and reads no ledger.
     #[arg(long, global = true, value_name = "FILE")]
     ledger: Option<PathBuf>,
 
@@ -113,7 +114,9 @@ enum Cmd {
     /// with 0 when every command that ran holds. It exits with 1 when a row
     /// differs, restates or could not run, so a path that is not there gives 1.
     /// It exits with 1 too when `ley` refuses the ledger, and then runs
-    /// nothing. It exits with 2 when it finds no ledger, or cannot read it.
+    /// nothing. It exits with 2 when it finds no ledger, or cannot read it. It
+    /// exits with 2 too when it finds both GLOSSARY.toml and ley.toml in one
+    /// directory.
     Check {
         /// Also fail when a row is not checked
         #[arg(long)]
@@ -188,7 +191,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     let ledger = match ledger::load(&path) {
         Ok(ledger) => ledger,
         Err(LoadError::Unreadable(why)) if found => {
-            return Err(format!("{why}. {}", nearest(ledger::FILE_NAME)));
+            return Err(format!("{why}. {}", nearest()));
         }
         Err(LoadError::Unreadable(why)) => return Err(why),
         Err(LoadError::Problems(problems)) => {
@@ -223,7 +226,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     }
 }
 
-/// The ledger named on the command line, or the nearest ley.toml.
+/// The ledger named on the command line, or the nearest GLOSSARY.toml or ley.toml.
 fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(path) = named {
         return Ok(path);
@@ -234,50 +237,80 @@ fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
 }
 
 /// A path named the way the reader would name it: relative to where they are, when it is
-/// at or below there.
+/// below there. When it is where they are, it is named in full, since a relative name for
+/// it would be empty.
 fn as_seen<'a>(here: &Path, path: &'a Path) -> &'a Path {
-    path.strip_prefix(here).unwrap_or(path)
+    match path.strip_prefix(here) {
+        Ok(below) if !below.as_os_str().is_empty() => below,
+        _ => path,
+    }
 }
 
 /// Where `ley` looked for a ledger and found none, and why it looked no higher.
 fn not_found(here: &Path, missing: Missing) -> String {
-    let file = ledger::FILE_NAME;
+    let names = either();
     let shown_here = here.display();
-    // The file system could not say whether `dir` holds `entry`.
-    let unsure = |dir: &Path, entry: &str, e: std::io::Error| {
+    // The file system could not say whether `dir` holds `entry`. `so` says what `ley` did.
+    let unsure = |dir: &Path, entry: &str, so: &str, e: std::io::Error| {
         format!(
-            "could not say whether {} holds {entry}, so no directory above it was searched. The file system said: {e}",
+            "could not say whether {} holds {entry}, so {so}. The file system said: {e}",
             dir.display()
         )
     };
+    // `dir` was searched, and holds no ledger.
+    let above = "no directory above it was searched";
+    // `dir` may hold a ledger under the other name, and that one is not read either.
+    let there = "ley reads no ledger in that directory or above it";
     match missing {
         Missing::Nowhere(Stop::Root(root)) if root == here => {
-            format!("no {file} in {shown_here}, the repository root")
+            format!("no {names} in {shown_here}, the repository root")
         }
         Missing::Nowhere(Stop::Root(root)) => format!(
-            "no {file} in {shown_here}, in the repository root {}, or in any directory between them",
+            "no {names} in {shown_here}, in the repository root {}, or in any directory between them",
             root.display()
         ),
         Missing::Nowhere(Stop::Unsure(dir, e)) if dir == here => format!(
-            "no {file} in {shown_here}. The file system {}",
-            unsure(dir, ".git", e)
+            "no {names} in {shown_here}. The file system {}",
+            unsure(dir, ".git", above, e)
         ),
         Missing::Nowhere(Stop::Unsure(dir, e)) => format!(
-            "no {file} in {shown_here}, in {}, or in any directory between them. The file system {}",
+            "no {names} in {shown_here}, in {}, or in any directory between them. The file system {}",
             dir.display(),
-            unsure(dir, ".git", e)
+            unsure(dir, ".git", above, e)
         ),
         Missing::Nowhere(Stop::Outside) => format!(
-            "no {file} in {shown_here}, and no directory at or above it holds .git, so no other directory was searched"
+            "no {names} in {shown_here}, and no directory at or above it holds .git, so no other directory was searched"
         ),
-        Missing::Unsure(dir, e) if dir == here => {
-            format!("the file system {}", unsure(dir, file, e))
+        Missing::Unsure(dir, name, e) if dir == here => {
+            format!("the file system {}", unsure(dir, name, there, e))
         }
-        Missing::Unsure(dir, e) => format!(
-            "no {file} in {shown_here}, or in any directory between it and {}. The file system {}",
+        Missing::Unsure(dir, name, e) => format!(
+            "no {names} in {shown_here}, or in any directory between it and {}. The file system {}",
             dir.display(),
-            unsure(dir, file, e)
+            unsure(dir, name, there, e)
         ),
+        Missing::Both(dir, links) => {
+            let both = format!(
+                "{} holds both {} and {}",
+                dir.display(),
+                ledger::NAME,
+                ledger::OLDER_NAME
+            );
+            let links = match links.as_slice() {
+                [] => None,
+                [link] => Some(format!("{link} is a link")),
+                _ => Some("each is a link".to_string()),
+            };
+            match links {
+                None => format!(
+                    "{both}. ley does not choose between them, so it reads no ledger. Keep one of them."
+                ),
+                // A link may lead to the other entry. Neither is read all the same.
+                Some(links) => format!(
+                    "{both}, and {links}. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
+                ),
+            }
+        }
         Missing::NotAFile { path, link, kind } => {
             let not_a_file = match kind {
                 Some(kind) => format!("{kind}, not a file"),
@@ -291,7 +324,7 @@ fn not_found(here: &Path, missing: Missing) -> String {
                     link_text(&link)
                 ),
             };
-            format!("{what}. {}", nearest(file))
+            format!("{what}. {}", nearest())
         }
         Missing::Broken { path, link, error } => {
             let link = format!(
@@ -301,20 +334,28 @@ fn not_found(here: &Path, missing: Missing) -> String {
             );
             if error.kind() == std::io::ErrorKind::NotFound {
                 // The link may lead to another link, which is there and leads nowhere.
-                format!("{link}, and the link leads nowhere. {}", nearest(file))
+                format!("{link}, and the link leads nowhere. {}", nearest())
             } else {
                 format!(
                     "{link}, and the file system could not say what that is. {} The file system said: {error}",
-                    nearest(file)
+                    nearest()
                 )
             }
         }
     }
 }
 
-/// Why an entry named ley.toml that `ley` does not read still stops the search.
-fn nearest(file: &str) -> String {
-    format!("It is the nearest {file}, so ley reads no ledger above it.")
+/// The two names `ley` looks for, as a message names them.
+fn either() -> String {
+    format!("{} or {}", ledger::NAME, ledger::OLDER_NAME)
+}
+
+/// Why an entry that the search found and `ley` does not read still stops the search.
+fn nearest() -> String {
+    format!(
+        "It is the nearest {}, so ley reads no ledger above it.",
+        either()
+    )
 }
 
 /// Where a link leads, as one line. The repository holds that text, so a line break in it
@@ -475,31 +516,56 @@ mod tests {
         let far = Path::new("/far");
         let error = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         let said = format!("The file system said: {}", error());
-        // Unsure whether a directory holds `.git`: it was searched, and has no ley.toml.
+        // Unsure whether a directory holds `.git`: it was searched, and has no ledger.
         assert_eq!(
             not_found(here, Missing::Nowhere(Stop::Unsure(here, error()))),
             format!(
-                "no ley.toml in /far/down/here. The file system could not say whether /far/down/here holds .git, so no directory above it was searched. {said}"
+                "no GLOSSARY.toml or ley.toml in /far/down/here. The file system could not say whether /far/down/here holds .git, so no directory above it was searched. {said}"
             )
         );
         assert_eq!(
             not_found(here, Missing::Nowhere(Stop::Unsure(far, error()))),
             format!(
-                "no ley.toml in /far/down/here, in /far, or in any directory between them. The file system could not say whether /far holds .git, so no directory above it was searched. {said}"
+                "no GLOSSARY.toml or ley.toml in /far/down/here, in /far, or in any directory between them. The file system could not say whether /far holds .git, so no directory above it was searched. {said}"
             )
         );
-        // Unsure whether a directory holds ley.toml: the message does not say it has none.
+        // Unsure whether a directory holds a ledger: the message names the one it could
+        // not look for, and does not say there is none. It says that no ledger in that
+        // directory is read, as one may be there under the other name.
         assert_eq!(
-            not_found(here, Missing::Unsure(here, error())),
+            not_found(here, Missing::Unsure(here, ledger::NAME, error())),
             format!(
-                "the file system could not say whether /far/down/here holds ley.toml, so no directory above it was searched. {said}"
+                "the file system could not say whether /far/down/here holds GLOSSARY.toml, so ley reads no ledger in that directory or above it. {said}"
             )
         );
         assert_eq!(
-            not_found(here, Missing::Unsure(far, error())),
+            not_found(here, Missing::Unsure(far, ledger::OLDER_NAME, error())),
             format!(
-                "no ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so no directory above it was searched. {said}"
+                "no GLOSSARY.toml or ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so ley reads no ledger in that directory or above it. {said}"
             )
+        );
+    }
+
+    #[test]
+    fn a_directory_that_holds_both_names_is_named_with_both() {
+        let both = |links| {
+            not_found(
+                Path::new("/far/down/here"),
+                Missing::Both(Path::new("/far"), links),
+            )
+        };
+        assert_eq!(
+            both(vec![]),
+            "/far holds both GLOSSARY.toml and ley.toml. ley does not choose between them, so it reads no ledger. Keep one of them."
+        );
+        // A link may lead to the other entry. The message then says which names are links.
+        assert_eq!(
+            both(vec![ledger::OLDER_NAME]),
+            "/far holds both GLOSSARY.toml and ley.toml, and ley.toml is a link. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
+        );
+        assert_eq!(
+            both(vec![ledger::NAME, ledger::OLDER_NAME]),
+            "/far holds both GLOSSARY.toml and ley.toml, and each is a link. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
         );
     }
 }

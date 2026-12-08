@@ -26,7 +26,7 @@ A glossary of a target's words would work the same way. Suppose an entry says "t
 
 Most ledgers do not need this.
 
-- **A ledger in the repository it describes needs nothing beyond git.** The ledger at a commit describes the code at that commit, and git keeps every version of the ledger. `git log -p ley.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit to find how long the row has held (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file, and needs no layers.
+- **A ledger in the repository it describes needs nothing beyond git.** The ledger at a commit describes the code at that commit, and git keeps every version of the ledger. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit to find how long the row has held (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file, and needs no layers.
 - **Something more is needed when one commit of facts must serve several versions of a target at once.** Git then keeps the history of what was written, and not the history of the target. Three cases:
   - Kung Fu's discs. A disc holds what Kung Fu keeps about one target, and notes about it are a part of that. Today each area of a disc is written for one version of its target, and the design plans for more.
   - A plugin that supports two major versions of its host.

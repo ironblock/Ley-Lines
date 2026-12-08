@@ -2,7 +2,7 @@
 
 ## Read in first
 
-This repository keeps a ledger of its own words, rules and places, in `ley.toml`.
+This repository keeps a ledger of its own words, rules and places, in `GLOSSARY.toml`.
 
 ```sh
 cargo build
@@ -27,11 +27,11 @@ The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program 
 ## When you change something
 
 - **A refusal**, a reason `ley` refuses a ledger. Add its name to `REFUSALS`. Add a file to `fixtures/invalid` that earns only that refusal. Its first line is `# refused: <refusal>`. Its second line says why, in plain words.
-- **A rule**, one of the rules a ledger follows. Add it to `ley.toml` and to the list in `README.md`. A test compares the two lists. `ley rules` prints the rows of `ley.toml` whose `is` starts with "the rule that". If a program can keep the rule, say in the README how: a refusal, when a ledger that breaks it cannot be read as its author meant, or a state of `ley check`, when it is about what a row's command does.
+- **A rule**, one of the rules a ledger follows. Add it to `GLOSSARY.toml` and to the list in `README.md`. A test compares the two lists. `ley rules` prints the rows of `GLOSSARY.toml` whose `is` starts with "the rule that". If a program can keep the rule, say in the README how: a refusal, when a ledger that breaks it cannot be read as its author meant, or a state of `ley check`, when it is about what a row's command does.
 - **A flag or a shape.** Add it to `src/shapes.toml` and add a case to `fixtures/commands.toml`. Leave out any flag that writes files, runs another program, or changes what one result means.
 - **A shape's `rejection`.** Add one only after running the version of the program that CI installs, on a command it rejects and on one it fails for another reason. Add a test that runs each.
 - **What `ley` prints.** `README.md` quotes real output, and a test compares it. Change the README in the same commit.
-- **Where something lives.** If you move or rename a thing that a row in `ley.toml` points at, `ley check` will say so. Change the row. After that commit, run `target/debug/ley since` and commit what it records.
+- **Where something lives.** If you move or rename a thing that a row in `GLOSSARY.toml` points at, `ley check` will say so. Change the row. After that commit, run `target/debug/ley since` and commit what it records.
 
 ## How to write here
 
