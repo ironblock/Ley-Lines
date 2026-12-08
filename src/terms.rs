@@ -9,10 +9,11 @@
 //! A name is found as a whole word: with no character of a word just before it or just
 //! after it. A character of a word is a letter, a digit or other number, a mark, `_` or
 //! another connector, or a joiner (see `in_word`). So in a script that puts no spaces
-//! between words, a run of letters is one word. A name with a capital letter is found
-//! only as written. A name with none is found in any case, one letter for one letter
-//! (see `fold`). Each run of white space counts as one space, in the text and in the
-//! name. There is no rule for plurals.
+//! between words, a run of letters is one word. A character with no shape of its own,
+//! such as a soft hyphen, is passed over (see `passed_over`). A name with a capital
+//! letter is found only as written. A name with none is found in any case, one letter
+//! for one letter (see `fold`). Each run of white space counts as one space, in the text
+//! and in the name. There is no rule for plurals.
 //!
 //! The ledger may hold thousands of names, and the text may be megabytes long. So both
 //! are read as tokens: a run of characters of a word, or one other character, with a run
@@ -33,6 +34,7 @@ use std::io::{self, Read};
 
 use crate::ledger::{Ledger, Row};
 use crate::show;
+use crate::text;
 
 /// The definition rows whose names appear in `text`, in the order of the ledger. A row
 /// with only a command is left out.
@@ -140,6 +142,19 @@ fn in_word(c: char) -> bool {
         )
 }
 
+/// True for a character with no shape of its own that is neither a break nor part of a
+/// word, such as a soft hyphen, a word joiner, a direction mark or a byte order mark.
+/// `ley terms` passes over it, as if the text did not hold it. Text copied from a web
+/// page or a word processor may hold one inside a word, and a reader sees the word whole.
+///
+/// These are the characters of Unicode's Default_Ignorable_Code_Point, which a ledger may
+/// not hold, but for three. The zero-width space ends a word, as Thai writes it between
+/// words. The zero-width joiner and non-joiner are part of a word (see `in_word`): they
+/// change how the letters beside them are drawn.
+fn passed_over(c: char) -> bool {
+    !matches!(c, '\u{200B}' | '\u{200C}' | '\u{200D}') && text::not_shown(c)
+}
+
 /// `c` in lower case, as one character. Only "İ" has a lower case of two characters, "i"
 /// and a dot above. It becomes "i".
 fn lower(c: char) -> char {
@@ -182,7 +197,8 @@ fn fold(c: char) -> char {
 }
 
 /// Splits a text into tokens, one character at a time. A token is a run of characters of
-/// a word, or one other character. A run of white space is one token, a single space.
+/// a word, or one other character. A run of white space is one token, a single space. A
+/// character that `passed_over` names is in no token.
 struct Tokenizer {
     /// The token so far.
     token: String,
@@ -215,6 +231,9 @@ impl Tokenizer {
     /// Take the next character. `each` is called with each token that it ends: the
     /// token's text, or None for a word longer than `longest`, and whether it is a word.
     fn push(&mut self, c: char, each: &mut impl FnMut(Option<&str>, bool)) {
+        if !c.is_ascii() && passed_over(c) {
+            return;
+        }
         if c.is_whitespace() {
             if self.kind != Kind::Space {
                 self.end(each);
@@ -636,6 +655,29 @@ mod tests {
     }
 
     #[test]
+    fn a_character_with_no_shape_of_its_own_is_passed_over() {
+        // A soft hyphen, a word joiner, a byte order mark, a direction mark, a variation
+        // selector. Text copied from a web page or a word processor may hold them inside
+        // a word, and a reader sees the word whole.
+        for c in ['\u{ad}', '\u{2060}', '\u{feff}', '\u{200e}', '\u{fe0f}'] {
+            let text = format!("the Quil{c}lon run");
+            assert_eq!(found(&["Quil", "Quillon"], &text), ["Quillon"], "{text:?}");
+        }
+        assert!(finds("Quillon", "Qu\u{ad}il\u{ad}\u{2060}lon"));
+        // A byte order mark at the start of a file is passed over too.
+        assert!(finds("Quillon", "\u{feff}Quillon run"));
+        // So such a character does not end a word either.
+        assert!(!finds("task", "task\u{ad}id"));
+        // The zero-width space ends a word, as Thai writes it between words.
+        assert_eq!(
+            found(&["Quil", "Quillon"], "the Quil\u{200b}lon run"),
+            ["Quil"]
+        );
+        // The joiners are part of a word, as above.
+        assert!(found(&["Quil", "Quillon"], "the Quil\u{200d}lon run").is_empty());
+    }
+
+    #[test]
     fn a_run_of_letters_in_a_script_with_no_spaces_is_one_word() {
         // Japanese puts no space between words. The README says so.
         assert!(!finds("コーヒー", "コーヒーを飲む"));
@@ -767,8 +809,10 @@ mod tests {
             definition("package manager"),
             definition("C++"),
         ]);
-        let texts: [&[u8]; 7] = [
+        let texts: [&[u8]; 8] = [
             b"Quillon and Brimstone",
+            // A soft hyphen is two bytes, which a read may cut in two.
+            "Quil\u{ad}lon".as_bytes(),
             "the ΛΌΓΟΣ, the package\n manager".as_bytes(),
             b"Quil\xfflon \xffBrimstone\xc3",
             // A character that the last bytes cut off counts as one that is not a letter.

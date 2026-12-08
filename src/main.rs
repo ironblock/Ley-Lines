@@ -91,34 +91,42 @@ enum Cmd {
     ///
     /// A name is found as a whole word: with no character of a word just before it or
     /// just after it. A character of a word is a letter, also one drawn in a circle or
-    /// a square, such as "Ⓐ"; a digit or other number, such as "²"; a mark, such as an accent written as a character of its own; `_` or
-    /// another connector, such as "‿"; or the zero-width joiner or non-joiner. No other
-    /// character is: the middle dots "·" and "・" are not. So "task" is not found in
-    /// `task_id`, and "stage" is found in `stage.ts`. In a script that does not put
-    /// spaces between words, such as Chinese, Japanese or Thai, a run of letters is one
-    /// word. So there a name is found only with no character of a word on either side,
-    /// as between punctuation or white space.
+    /// a square, such as "Ⓐ"; a digit or other number, such as "²"; a mark, such as an
+    /// accent written as a character of its own; `_` or another connector, such as "‿";
+    /// or the zero-width joiner or non-joiner. No other character is: the middle dots
+    /// "·" and "・" are not. So "task" is not found in `task_id`, and "stage" is found in
+    /// `stage.ts`. In a script that does not put spaces between words, such as Chinese,
+    /// Japanese or Thai, a run of letters is one word. So there a name is found only with
+    /// no character of a word on either side, as between punctuation or white space.
     ///
-    /// A name with a capital letter is found only as written. A name in lower case is
-    /// found in any case, one letter for one letter: "λόγος" is found in "ΛΌΓΟΣ", and
-    /// "straße" is not found in "STRASSE". The letters "i" and the dotless "ı" count as
-    /// one, so "kil" is found in "kıl". A name that writes a letter and its accent as one
-    /// character is not found where the text writes them as two, and the other way
-    /// round. Each run of white space counts as one space, so a name of two words is
-    /// found across a line break. There is no rule for plurals: "stage" is not found in
-    /// "stages". A byte that is not UTF-8 is read as U+FFFD, which is not part of a word.
+    /// A character with no shape of its own, such as a soft hyphen, a word joiner or a
+    /// byte order mark, is passed over, as if the text did not hold it. So "Quillon" is
+    /// found where a soft hyphen splits it in two. The joiners above are not passed
+    /// over, and nor is the zero-width space: it ends a word, as Thai writes it between
+    /// words.
+    ///
+    /// A name with a capital letter is found only as written: "API" is not found in
+    /// "api". A name in lower case is found in any case, one letter for one letter:
+    /// "λόγος" is found in "ΛΌΓΟΣ", and "straße" is not found in "STRASSE". The letters
+    /// "i" and the dotless "ı" count as one, so "kil" is found in "kıl". A name that
+    /// writes a letter and its accent as one character is not found where the text
+    /// writes them as two, and the other way round. Each run of white space counts as
+    /// one space, so a name of two words is found across a line break. There is no rule
+    /// for plurals: "stage" is not found in "stages", and "API" is not found in "APIs".
+    /// A byte that is not UTF-8 is read as U+FFFD, which is not part of a word.
     ///
     /// It is meant for a hook: a command that an agent's harness runs at a set step,
     /// such as each read of a file, and whose output it passes to the agent. It is not
     /// a check: a name is found in its plain sense too, and in code. A hook should run
-    /// `ley terms -- PATH`: without `--`, a PATH that starts with `-` is read as an
-    /// option. A PATH of `-` means standard input even after `--`, so to read a file
-    /// named `-`, give `./-` or its full path. `ley terms` reads all of PATH, so a pipe
-    /// or a device can make it wait or read without end. What it prints has no limit,
-    /// and the ledger itself names every definition.
+    /// `ley --ledger FILE terms -- PATH`, with the full path of each. Without `--ledger`,
+    /// the ledger is found as for every command, from the current directory, not from
+    /// PATH. Without `--`, a PATH that starts with `-` is read as an option. A PATH of
+    /// `-` means standard input even after `--`, so to read a file named `-`, give `./-`
+    /// or its full path. `ley terms` reads all of PATH, so a pipe or a device can make it
+    /// wait or read without end. What it prints has no limit, and the ledger itself
+    /// names every definition.
     ///
-    /// The ledger is found as for every command, from the current directory, not from
-    /// PATH. `ley terms` exits with 0, also when no name appears in the text, and when
+    /// `ley terms` exits with 0, also when no name appears in the text, and when
     /// whatever reads its output stops reading. When `ley` refuses the ledger, it lists
     /// each problem on standard error, prints nothing on standard output, and exits
     /// with 1. It exits with 2 when it finds no ledger or cannot read it, or finds both
@@ -126,6 +134,8 @@ enum Cmd {
     /// read PATH: when PATH is not there, is a directory, or may not be read. And it
     /// exits with 2 when it cannot write what it prints, as to a full disk. The ledger
     /// is read first, so with no ledger, `ley terms -` does not wait for standard input.
+    /// On any code but 0, a hook should pass on nothing, and say so in one line of its
+    /// own. It should not pass on standard error, which is written for a person.
     Terms {
         /// The file to read, or `-` for standard input
         #[arg(value_name = "PATH")]
@@ -476,7 +486,9 @@ fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {
 
 fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
     let walk = since::since(ledger, run::LIMIT)?;
-    let file = ledger.path.display();
+    // The path may come from the command line. A line break in it is written out, so it
+    // cannot start a line of `ley`'s own.
+    let file = shown(&ledger.path.display().to_string());
     let mut updates = Vec::new();
     let mut could_not_run = 0;
     for entry in &walk.entries {

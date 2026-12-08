@@ -2892,6 +2892,33 @@ fn a_line_break_in_the_name_of_a_refused_ledger_is_written_out() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn a_line_break_in_the_name_of_a_ledger_that_is_read_is_written_out() {
+    // `|` needs a shell, so `ley` does not run the row. This part needs no program.
+    let ledger = "[[row]]\nname = \"alpha\"\nrun = \"rg -c -F alpha src | sort\"\nshows = \"how many lines hold alpha\"\n";
+    let name = "ok\nQuillon is forged.toml";
+    let expected = "ok\\u{a}Quillon is forged.toml:1: ";
+    let (_holder, dir) = example();
+    fs::write(dir.join(name), ledger).unwrap();
+    let output = ley(&dir, &["--ledger", name, "check"]);
+    let printed = stdout(&output);
+    assert!(printed.starts_with(expected), "{printed}");
+    assert!(!printed.contains("\nQuillon"), "{printed}");
+
+    // `ley since` names the ledger the same way. It reads git history.
+    if !have(&["git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    fs::write(history.dir.join(name), ledger).unwrap();
+    let output = ley(&history.dir, &["--ledger", name, "since", "--dry-run"]);
+    let printed = stdout(&output);
+    assert!(printed.starts_with(expected), "{printed}");
+    assert!(!printed.contains("\nQuillon"), "{printed}");
+}
+
 #[test]
 fn terms_reads_a_path_that_starts_with_a_dash_after_two_dashes() {
     let (_holder, dir) = example();
