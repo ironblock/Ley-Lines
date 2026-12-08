@@ -42,7 +42,8 @@ jobs:
       - name: Test
         run: cargo test --locked
         env:
-          # A test that cannot find rg, ast-grep or git fails instead of skipping.
+          # A test that cannot find rg, ast-grep or git, or cannot limit a program's
+          # memory, fails instead of skipping.
           LEY_TEST_REQUIRE_TOOLS: "1"
 
       - name: Check this repository's own ledger

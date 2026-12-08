@@ -206,7 +206,7 @@ The page names Larkspur too, which has no row.
 
 A name is found as a whole word: with no character of a word just before it or just after it. A character of a word is one of these:
 
-- a letter;
+- a letter, also one drawn in a circle or a square, such as "Ⓐ";
 - a digit or other number, such as "²";
 - a mark: a character drawn on the one before it, as an accent can be;
 - `_` or another connector, such as "‿";

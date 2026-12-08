@@ -90,8 +90,8 @@ enum Cmd {
     /// text is printed.
     ///
     /// A name is found as a whole word: with no character of a word just before it or
-    /// just after it. A character of a word is a letter; a digit or other number, such
-    /// as "²"; a mark, such as an accent written as a character of its own; `_` or
+    /// just after it. A character of a word is a letter, also one drawn in a circle or
+    /// a square, such as "Ⓐ"; a digit or other number, such as "²"; a mark, such as an accent written as a character of its own; `_` or
     /// another connector, such as "‿"; or the zero-width joiner or non-joiner. No other
     /// character is: the middle dots "·" and "・" are not. So "task" is not found in
     /// `task_id`, and "stage" is found in `stage.ts`. In a script that does not put

@@ -22,7 +22,7 @@ cargo test
 target/debug/ley check --strict
 ```
 
-The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program skips itself and says so. Set `LEY_TEST_REQUIRE_TOOLS=1` to make that a failure.
+The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program skips itself and says so, and so does a test that needs the shell to limit a program's memory when the shell cannot. Set `LEY_TEST_REQUIRE_TOOLS=1` to make either a failure.
 
 ## When you change something
 
