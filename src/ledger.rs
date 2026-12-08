@@ -231,8 +231,8 @@ pub enum Missing<'a> {
     Unsure(&'a Path, &'static str, std::io::Error),
     /// The nearest directory with an entry of either name has both, of any kind. `ley`
     /// does not choose between them, so it reads neither, and no ledger above them.
-    /// With the names of the entries that are symbolic links. Both names may then lead to one
-    /// file, and neither is read all the same.
+    /// With the names of the entries that are symbolic links. Both names may then lead
+    /// to one file, and neither is read all the same.
     Both(&'a Path, Vec<&'static str>),
     /// The nearest entry is not a file, or it is a link that leads to something that is
     /// not a file. `kind` says what it is, in words such as "a directory", when `ley`
