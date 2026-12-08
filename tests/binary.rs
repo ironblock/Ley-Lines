@@ -244,41 +244,46 @@ fn a_ledger_above_the_current_directory_in_the_repository_is_found() {
 
 #[test]
 fn a_ledger_above_the_repository_root_is_not_found() {
-    let holder = tempfile::tempdir().unwrap();
-    // `ley` names a directory as the system does, with no link in the way.
-    let above = holder.path().canonicalize().unwrap();
-    one_row(&above, A_DEFINITION);
-    let repo = above.join("repo");
-    let src = repo.join("src");
-    fs::create_dir_all(&src).unwrap();
-    fs::create_dir(repo.join(".git")).unwrap();
+    // Under either name.
+    for name in ["GLOSSARY.toml", "ley.toml"] {
+        let holder = tempfile::tempdir().unwrap();
+        // `ley` names a directory as the system does, with no link in the way.
+        let above = holder.path().canonicalize().unwrap();
+        fs::write(above.join(name), format!("[[row]]\n{A_DEFINITION}\n")).unwrap();
+        let repo = above.join("repo");
+        let src = repo.join("src");
+        fs::create_dir_all(&src).unwrap();
+        fs::create_dir(repo.join(".git")).unwrap();
 
-    let output = ley(&src, &["show"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(
-        stderr(&output),
-        format!(
-            "ley: no GLOSSARY.toml or ley.toml in {}, in the repository root {}, or in any directory between them\n",
-            src.display(),
-            repo.display()
-        )
-    );
+        let output = ley(&src, &["show"]);
+        assert_eq!(output.status.code(), Some(2), "{name}");
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "ley: no GLOSSARY.toml or ley.toml in {}, in the repository root {}, or in any directory between them\n",
+                src.display(),
+                repo.display()
+            ),
+            "{name}"
+        );
 
-    // At the root, the current directory and the root are one, and named once.
-    let output = ley(&repo, &["check"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(
-        stderr(&output),
-        format!(
-            "ley: no GLOSSARY.toml or ley.toml in {}, the repository root\n",
-            repo.display()
-        )
-    );
+        // At the root, the current directory and the root are one, and named once.
+        let output = ley(&repo, &["check"]);
+        assert_eq!(output.status.code(), Some(2), "{name}");
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "ley: no GLOSSARY.toml or ley.toml in {}, the repository root\n",
+                repo.display()
+            ),
+            "{name}"
+        );
 
-    // `--ledger` names the file, and no search is made.
-    let output = ley(&src, &["--ledger", "../../ley.toml", "show"]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "Quillon  what it is\n");
+        // `--ledger` names the file, and no search is made.
+        let output = ley(&src, &["--ledger", &format!("../../{name}"), "show"]);
+        assert!(output.status.success(), "{name}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "Quillon  what it is\n", "{name}");
+    }
 }
 
 #[test]
@@ -343,25 +348,32 @@ fn with_no_git_above_ley_looks_in_the_current_directory_only() {
         eprintln!("skipped: could not make a temporary directory with no .git at or above it");
         return;
     };
-    one_row(&place, A_DEFINITION);
     let sub = place.join("sub");
     fs::create_dir(&sub).unwrap();
 
-    // The ledger is found from its own directory.
-    let output = ley(&place, &["show"]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "Quillon  what it is\n");
+    // Under either name.
+    for name in ["GLOSSARY.toml", "ley.toml"] {
+        let path = place.join(name);
+        fs::write(&path, format!("[[row]]\n{A_DEFINITION}\n")).unwrap();
 
-    // From the directory below it, it is not.
-    let output = ley(&sub, &["show"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(
-        stderr(&output),
-        format!(
-            "ley: no GLOSSARY.toml or ley.toml in {}, and no directory at or above it holds .git, so no other directory was searched\n",
-            sub.display()
-        )
-    );
+        // The ledger is found from its own directory.
+        let output = ley(&place, &["show"]);
+        assert!(output.status.success(), "{name}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "Quillon  what it is\n", "{name}");
+
+        // From the directory below it, it is not.
+        let output = ley(&sub, &["show"]);
+        assert_eq!(output.status.code(), Some(2), "{name}");
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "ley: no GLOSSARY.toml or ley.toml in {}, and no directory at or above it holds .git, so no other directory was searched\n",
+                sub.display()
+            ),
+            "{name}"
+        );
+        fs::remove_file(&path).unwrap();
+    }
 }
 
 /// A repository with a ledger at its root, and the path of its empty directory `sub`.
@@ -558,6 +570,15 @@ fn both(dir: &Path) -> String {
     )
 }
 
+/// What `ley` says when `dir` holds both names, and `links` says which are links, as
+/// "GLOSSARY.toml is a link".
+fn both_with_links(dir: &Path, links: &str) -> String {
+    format!(
+        "ley: {} holds both GLOSSARY.toml and ley.toml, and {links}. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them.\n",
+        dir.display()
+    )
+}
+
 #[test]
 fn a_glossary_toml_is_found_and_a_ley_toml_where_there_is_none() {
     let holder = tempfile::tempdir().unwrap();
@@ -672,7 +693,50 @@ fn a_glossary_toml_that_leads_nowhere_beside_a_ley_toml_counts_as_both() {
     let output = ley(&sub, &["show"]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(stdout(&output), "");
-    assert_eq!(stderr(&output), both(&sub));
+    assert_eq!(
+        stderr(&output),
+        both_with_links(&sub, "GLOSSARY.toml is a link")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn two_names_that_lead_to_one_file_count_as_both() {
+    // There is one file, and nothing to guess. `ley` says which names are links, and
+    // reads neither all the same.
+    use std::os::unix::fs::symlink;
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    one_row(&sub, ANOTHER_DEFINITION);
+
+    // GLOSSARY.toml is a link to the ley.toml beside it.
+    symlink("ley.toml", sub.join("GLOSSARY.toml")).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        both_with_links(&sub, "GLOSSARY.toml is a link")
+    );
+    fs::remove_file(sub.join("GLOSSARY.toml")).unwrap();
+
+    // And the other way round.
+    fs::rename(sub.join("ley.toml"), sub.join("GLOSSARY.toml")).unwrap();
+    symlink("GLOSSARY.toml", sub.join("ley.toml")).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), both_with_links(&sub, "ley.toml is a link"));
+    fs::remove_file(sub.join("GLOSSARY.toml")).unwrap();
+    fs::remove_file(sub.join("ley.toml")).unwrap();
+
+    // Each is a link to the ledger at the root.
+    symlink("../ley.toml", sub.join("GLOSSARY.toml")).unwrap();
+    symlink("../ley.toml", sub.join("ley.toml")).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), both_with_links(&sub, "each is a link"));
 }
 
 #[cfg(unix)]

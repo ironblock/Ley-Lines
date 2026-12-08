@@ -289,12 +289,28 @@ fn not_found(here: &Path, missing: Missing) -> String {
             dir.display(),
             unsure(dir, name, there, e)
         ),
-        Missing::Both(dir) => format!(
-            "{} holds both {} and {}. ley will not guess which one is meant, so it reads no ledger. Keep one of them.",
-            dir.display(),
-            ledger::FILE_NAME,
-            ledger::FALLBACK
-        ),
+        Missing::Both(dir, links) => {
+            let both = format!(
+                "{} holds both {} and {}",
+                dir.display(),
+                ledger::NAME,
+                ledger::OLDER_NAME
+            );
+            let links = match links.as_slice() {
+                [] => None,
+                [link] => Some(format!("{link} is a link")),
+                _ => Some("each is a link".to_string()),
+            };
+            match links {
+                None => format!(
+                    "{both}. ley will not guess which one is meant, so it reads no ledger. Keep one of them."
+                ),
+                // A link may lead to the other entry, and then there is nothing to guess.
+                Some(links) => format!(
+                    "{both}, and {links}. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."
+                ),
+            }
+        }
         Missing::NotAFile { path, link, kind } => {
             let not_a_file = match kind {
                 Some(kind) => format!("{kind}, not a file"),
@@ -331,7 +347,7 @@ fn not_found(here: &Path, missing: Missing) -> String {
 
 /// The two names `ley` looks for, as a message names them.
 fn either() -> String {
-    format!("{} or {}", ledger::FILE_NAME, ledger::FALLBACK)
+    format!("{} or {}", ledger::NAME, ledger::OLDER_NAME)
 }
 
 /// Why an entry that the search found and `ley` does not read still stops the search.
@@ -517,13 +533,13 @@ mod tests {
         // not look for, and does not say there is none. It says that no ledger in that
         // directory is read, as one may be there under the other name.
         assert_eq!(
-            not_found(here, Missing::Unsure(here, ledger::FILE_NAME, error())),
+            not_found(here, Missing::Unsure(here, ledger::NAME, error())),
             format!(
                 "the file system could not say whether /far/down/here holds GLOSSARY.toml, so ley reads no ledger in that directory or above it. {said}"
             )
         );
         assert_eq!(
-            not_found(here, Missing::Unsure(far, ledger::FALLBACK, error())),
+            not_found(here, Missing::Unsure(far, ledger::OLDER_NAME, error())),
             format!(
                 "no GLOSSARY.toml or ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so ley reads no ledger in that directory or above it. {said}"
             )
@@ -532,12 +548,24 @@ mod tests {
 
     #[test]
     fn a_directory_that_holds_both_names_is_named_with_both() {
-        assert_eq!(
+        let both = |links| {
             not_found(
                 Path::new("/far/down/here"),
-                Missing::Both(Path::new("/far"))
-            ),
+                Missing::Both(Path::new("/far"), links),
+            )
+        };
+        assert_eq!(
+            both(vec![]),
             "/far holds both GLOSSARY.toml and ley.toml. ley will not guess which one is meant, so it reads no ledger. Keep one of them."
+        );
+        // A link may lead to the other entry. The message does not speak of a guess then.
+        assert_eq!(
+            both(vec![ledger::OLDER_NAME]),
+            "/far holds both GLOSSARY.toml and ley.toml, and ley.toml is a link. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."
+        );
+        assert_eq!(
+            both(vec![ledger::NAME, ledger::OLDER_NAME]),
+            "/far holds both GLOSSARY.toml and ley.toml, and each is a link. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."
         );
     }
 }
