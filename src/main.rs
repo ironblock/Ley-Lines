@@ -237,9 +237,13 @@ fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
 }
 
 /// A path named the way the reader would name it: relative to where they are, when it is
-/// at or below there.
+/// below there. When it is where they are, it is named in full, since a relative name for
+/// it would be empty.
 fn as_seen<'a>(here: &Path, path: &'a Path) -> &'a Path {
-    path.strip_prefix(here).unwrap_or(path)
+    match path.strip_prefix(here) {
+        Ok(below) if !below.as_os_str().is_empty() => below,
+        _ => path,
+    }
 }
 
 /// Where `ley` looked for a ledger and found none, and why it looked no higher.

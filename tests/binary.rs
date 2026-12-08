@@ -645,6 +645,22 @@ fn a_glossary_toml_that_is_a_directory_stops_the_search() {
     }
 }
 
+#[test]
+fn run_from_inside_a_glossary_toml_directory_ley_names_it_in_full() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let inside = sub.join("GLOSSARY.toml");
+    fs::create_dir(&inside).unwrap();
+
+    let output = ley(&inside, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read(&format!("{} is a directory, not a file", inside.display()))
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_glossary_toml_that_leads_nowhere_beside_a_ley_toml_counts_as_both() {
