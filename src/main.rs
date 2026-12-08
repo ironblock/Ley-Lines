@@ -52,8 +52,8 @@ struct Cli {
     /// up to the root of the git repository: the nearest directory with an entry named
     /// `.git`, of any kind. It never looks above the root. Where no directory at or above
     /// the current one holds `.git`, it looks in the current directory only. The nearest
-    /// directory that holds either name stops the search. If it holds both, `ley` will
-    /// not guess which one is meant, and reads no ledger. If the one it holds is neither
+    /// directory that holds either name stops the search. If it holds both, `ley` does
+    /// not choose between them, and reads no ledger. If the one it holds is neither
     /// a file nor a link to a file, `ley` says what it is and reads no ledger.
     #[arg(long, global = true, value_name = "FILE")]
     ledger: Option<PathBuf>,
@@ -303,9 +303,9 @@ fn not_found(here: &Path, missing: Missing) -> String {
             };
             match links {
                 None => format!(
-                    "{both}. ley will not guess which one is meant, so it reads no ledger. Keep one of them."
+                    "{both}. ley does not choose between them, so it reads no ledger. Keep one of them."
                 ),
-                // A link may lead to the other entry, and then there is nothing to guess.
+                // A link may lead to the other entry. Neither is read all the same.
                 Some(links) => format!(
                     "{both}, and {links}. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."
                 ),
@@ -556,9 +556,9 @@ mod tests {
         };
         assert_eq!(
             both(vec![]),
-            "/far holds both GLOSSARY.toml and ley.toml. ley will not guess which one is meant, so it reads no ledger. Keep one of them."
+            "/far holds both GLOSSARY.toml and ley.toml. ley does not choose between them, so it reads no ledger. Keep one of them."
         );
-        // A link may lead to the other entry. The message does not speak of a guess then.
+        // A link may lead to the other entry. The message then says which names are links.
         assert_eq!(
             both(vec![ledger::OLDER_NAME]),
             "/far holds both GLOSSARY.toml and ley.toml, and ley.toml is a link. ley reads no ledger from a directory that holds both names, even when both lead to one file. Keep one of them."

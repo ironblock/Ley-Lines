@@ -565,7 +565,7 @@ fn one_glossary_row(dir: &Path, fields: &str) {
 /// What `ley` says when `dir` holds both names.
 fn both(dir: &Path) -> String {
     format!(
-        "ley: {} holds both GLOSSARY.toml and ley.toml. ley will not guess which one is meant, so it reads no ledger. Keep one of them.\n",
+        "ley: {} holds both GLOSSARY.toml and ley.toml. ley does not choose between them, so it reads no ledger. Keep one of them.\n",
         dir.display()
     )
 }
@@ -702,8 +702,8 @@ fn a_glossary_toml_that_leads_nowhere_beside_a_ley_toml_counts_as_both() {
 #[cfg(unix)]
 #[test]
 fn two_names_that_lead_to_one_file_count_as_both() {
-    // There is one file, and nothing to guess. `ley` says which names are links, and
-    // reads neither all the same.
+    // There is one file. `ley` says which names are links, and reads neither all the
+    // same.
     use std::os::unix::fs::symlink;
     let holder = tempfile::tempdir().unwrap();
     let (_repo, sub) = a_repository_with_a_ledger(&holder);
