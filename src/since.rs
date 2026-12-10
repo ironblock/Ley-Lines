@@ -1,5 +1,4 @@
-//! `ley since`: find the earliest commit from which each row is known to have held,
-//! with no known break since.
+//! `ley since`: find, for each row, a commit and a date at which it held.
 //!
 //! "Held" means the row's command, as written now, showed the number of results
 //! the row says, or, for a row with `rejects`, that its program rejected it.
@@ -111,8 +110,8 @@ pub enum Change {
     Earlier(Since),
     /// The row did not hold at a commit after the recorded one. Record the later start.
     Later { since: Since, broke: Commit },
-    /// The recorded commit cannot be placed in this history. Keep the date, and
-    /// record the earliest commit here from which the row is known to hold.
+    /// The recorded commit cannot be placed in this history, or the row's date is
+    /// earlier than the commit the walk found. Keep the date, and record that commit.
     Commit(Since),
     /// Nothing shows the recorded date to be wrong, and nothing better was found.
     /// Keep what is recorded.

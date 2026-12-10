@@ -100,7 +100,13 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 7. **the same for every reader.** A command has no shell syntax and only relative paths, so it shows every reader the same thing. `rg Stage` breaks this rule: with no path, `rg` searches standard input when that is a pipe.
 8. **exact name, wide search.** A command names the thing exactly and searches as much of the place as it can. Then it still finds the thing after a file moves.
 9. **fail loud.** A row that could not be run is reported as such. It is never counted as holding, and never passed over.
-10. **earliest known.** A row may carry the earliest date, and commit, from which it is known to have held, with no known break since. `ley since` finds them by walking back through history from the current commit. For each row, the walk stops at the newest commit at which the row did not hold. So a row that held, broke and held again is dated from after the break. With more history, the date can move earlier. It moves later in one case only: the history has the recorded commit, and shows a commit after it at which the row did not hold. A shallow clone or a squashed history does not move it later. Neither does a program that could not start, did not run to its end, or printed what `ley` cannot count at an older commit: the walk stops there, and nothing is known of the row at that commit. A program that said it failed there counts as a commit at which the row did not hold. So does a path that was not there yet, or that led out of the ledger's directory or into `.git`.
+10. **earliest known.** A row may carry a date, and a commit, at which it held. `ley since` walks back through history from the current commit. For each row, the walk stops at the newest commit at which the row did not hold. The oldest commit it reached at which the row held is the one it found.
+
+    A row with no date gets the found commit and its day. So a row that held, broke and held again gets a commit from after the break. A recorded date moves earlier, to the found commit, when that commit's day is earlier. It moves later, to the found commit, only when the history has the recorded commit and a later one where the row did not hold.
+
+    Otherwise the recorded date is kept. The history may be unable to place the recorded commit, as after a squash or in a shallow clone. Then, or for a row with no `sha`, the found commit can be written beside the kept date. Such a date can be older than a break that the history shows ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
+
+    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. Nothing is then known of the row at that commit, so the date does not move later. A program that said it failed there counts as a commit at which the row did not hold. So does a path that was not there yet, or that led out of the ledger's directory or into `.git`.
 
 ## The file
 
@@ -127,7 +133,7 @@ shows = "…"
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
 | `count` | How many results the command shows. It goes with `shows`. It is 1 when left out. It may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
-| `since`, `sha` | The earliest known date and commit from which the row has held, with no known break since. `ley since` writes them. The date is the day of the commit's committer date, in UTC, not of its author date. After a squash, `ley since` can keep the date, and write beside it a commit of the same day or later. In a shallow clone it keeps both, unless the walk stops before the clone's oldest commit. |
+| `since`, `sha` | A date, and a commit, at which the row held, kept as rule 10 says. `ley since` writes them. A date it finds is the day of the commit's committer date, in UTC, not of its author date. A date that rule 10 keeps can be older than the commit beside it. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
 
@@ -165,7 +171,7 @@ The entry that stops the search may be of any kind. It is the ledger when it is 
 | `ley show <name>` | Prints the rows with that name. If no row has exactly that name, see below the table. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
 | `ley terms <path>` | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. It is for a hook. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
-| `ley since` | Walks back through git history and records, for each row, the earliest commit from which it is known to have held, with no known break since. |
+| `ley since` | Walks back through git history and records, for each row, a commit and a date at which it held, as rule 10 says. |
 | `ley shapes` | Lists the commands `ley check` will run. |
 | `ley rules` | Prints the rules a ledger follows. |
 
@@ -242,7 +248,7 @@ Two definitions may have the same "Said by" line. So a hook that passes only wha
 | holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
 | differs | The command showed a different number. For `rejects`, the command ran. |
 | restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
-| could not run | The program is missing, or too old, or said it failed, or did not finish within 60 seconds, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the ledger's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
+| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the ledger's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
 | not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
@@ -255,9 +261,9 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 `ley since` judges commits, and `ley check` judges the files in front of you. A row about a file that is in no commit, such as a file a build writes or a file inside a submodule, can hold for `ley check` and still cannot be dated. `ley since` says that such a row does not hold at the current commit.
 
-`ley since` walks back along first parents only. It does not enter a branch that a merge commit brought in. So a row that first held on such a branch is dated by the merge commit, not by the commit on the branch where it first held.
+`ley since` walks back along first parents only. It does not enter a branch that a merge commit brought in. So a row that first held on such a branch is dated by the merge commit, not by the commit on the branch where it first held. A row that already records a commit on that branch keeps it.
 
-When the program could not start, did not run to its end, or printed what `ley` cannot count at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it does not move the date later. A program that said it failed is different. So is a path that was not there yet, or that led out of the ledger's directory or into `.git`: `ley` then does not start the program. `ley check` reports each of these as "could not run". At an older commit, `ley since` counts each as a commit at which the row did not hold.
+When the program could not start, did not run to its end, or printed what `ley` cannot count at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it does not move the date later. A program that said it failed is different. So is a path that was not there yet, or that led out of the ledger's directory or into `.git`: `ley` then does not start the program. `ley check` reports each of these as "could not run". At an older commit, `ley since` counts each as a commit at which the row did not hold. At the current commit, a path like that means the row does not hold now, and its date is removed. Any other of these leaves the row's date as it is.
 
 ## What `ley check` will run
 
