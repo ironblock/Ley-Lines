@@ -220,13 +220,13 @@ enum Cmd {
     /// A row that `ley` does not check keeps what it records. A row that does
     /// not hold at the current commit loses its date and its commit. So does
     /// every checked row when the ledger's directory is not in that commit.
-    /// So does a row that names a path that is not in that commit, or that
-    /// leads, through a link, out of the ledger's directory or into `.git`. A
-    /// program that fails there in any other way leaves the row as it is. For a
-    /// row that already records a date, what is written turns on where its
-    /// commit sits next to the found one, on their days, and on whether the
-    /// clone is shallow. Rule 10 in the README gives each case. A date kept
-    /// from before can be older than a break that the history shows.
+    /// So does a row that names a path that is not in that commit, or a path
+    /// that leads, through a link, out of the ledger's directory or into
+    /// `.git`. A program that fails there in any other way leaves the row as it
+    /// is. For a row that already records a date, what is written turns on
+    /// where its commit sits next to the found one, on their days, and on
+    /// whether the clone is shallow. Rule 10 in the README gives each case. A
+    /// date kept from before can be older than a break that the history shows.
     Since {
         /// Print what would be recorded, and write nothing
         #[arg(long)]
