@@ -1,4 +1,4 @@
-// The keys the billing run reads from its config file.
+// Keys of the billing run's config file.
 export const CUTOFF_HOUR = "cutoff_hour";
 export const BATCH_SIZE = "batch_size";
 

@@ -100,11 +100,11 @@ enum Cmd {
     /// word. So there a name is found only with no character of a word on either side,
     /// as between punctuation or white space.
     ///
-    /// A character that a reader cannot see, such as a soft hyphen, a word joiner or a
-    /// byte order mark, is passed over, as if the text did not hold it. So "Quillon" is
-    /// found where a soft hyphen splits it in two. The joiners above are not passed
-    /// over, and nor is the zero-width space: it ends a word, as Thai writes it between
-    /// words, and it is not white space.
+    /// A character that Unicode lists as default-ignorable, such as a soft hyphen, a
+    /// word joiner or a byte order mark, is passed over, as if the text did not hold it.
+    /// So "Quillon" is found where a soft hyphen splits it in two. The joiners above are
+    /// not passed over, and nor is the zero-width space: it ends a word, as Thai writes
+    /// it between words, and it is not white space.
     ///
     /// A name with a capital letter is found only as written: "API" is not found in
     /// "api". A name in lower case is found in any case, one letter for one letter:
@@ -190,7 +190,7 @@ enum Cmd {
         #[arg(short, long)]
         verbose: bool,
     },
-    /// Record the earliest commit from which each row has held without a break
+    /// Record the earliest commit at which each row is known to have held
     ///
     /// Walks back through git history from the current commit, along first
     /// parents only, running each row's command as it is written now, until

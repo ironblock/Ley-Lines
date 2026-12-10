@@ -20,13 +20,13 @@ JavaScript's spread syntax lays one object over another in the same way: `{...ba
 
 The changes written at a version then answer a second question: how did this entry change between version A and version B?
 
-Suppose an entry says "the config file is `config.json`". At a later version, a change replaces it with "the config file is `config.ts`". A glossary is not written this way: see [No layers for a glossary](#no-layers-for-a-glossary-2026-12-08).
+Suppose an entry says "the config file is `config.json`". At a later version, a change replaces it with "the config file is `config.ts`". Ley Lines does not support layers for a glossary: see [Ley Lines does not support layered glossaries](#ley-lines-does-not-support-layered-glossaries).
 
 ## When this is needed, and when git is enough
 
 Most ledgers do not need this.
 
-- **A ledger in the repository it describes needs nothing beyond git.** The ledger at a commit describes the code at that commit, and git keeps every version of the ledger. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit to find how long the row has held (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file. And no glossary gets layers, for another reason: see [No layers for a glossary](#no-layers-for-a-glossary-2026-12-08).
+- **A ledger in the repository it describes needs nothing beyond git.** The ledger at a commit describes the code at that commit, and git keeps every version of the ledger. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit to find how long the row has held (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file. Ley Lines does not support layers for a glossary in any case: see [Ley Lines does not support layered glossaries](#ley-lines-does-not-support-layered-glossaries).
 - **Something more is needed when one commit of facts must serve several versions of a target at once.** Git then keeps the history of what was written, and not the history of the target. Three cases:
   - Kung Fu's discs. A disc holds what Kung Fu keeps about one target, and notes about it are a part of that. Today each area of a disc is written for one version of its target, and the design plans for more.
   - A plugin that supports two major versions of its host.
@@ -34,16 +34,14 @@ Most ledgers do not need this.
 
 So this pattern is for facts about another project's releases. A project that pins one version of each thing it uses can edit its ledger and let git keep the rest.
 
-## No layers for a glossary, 2026-12-08
+## Ley Lines does not support layered glossaries
 
-On 2026-12-08 the maintainer decided: "no layers for GLOSSARY, ever". This section is an account of that decision by Claude Opus 5.5, the writer. Only the phrases in quotation marks are the maintainer's words. The rest is the writer's paraphrase of the maintainer's reasons.
+Ley Lines does not support layers for a glossary, and this is deliberate. The maintainer decided so on 2026-12-08. This is a choice for Ley Lines, and other projects may keep their glossaries as they choose. Below is the writer's account of the maintainer's reasons. Only the words in quotation marks are the maintainer's own.
 
 - A glossary does not split into versions. It keeps its old words.
 - Code is different. When an interface is removed, a tool that reads the code can find what still uses it.
 - A word, such as a name or an acronym, lives on in old documents and messages. So what a word meant stays a live question for a reader.
 - That question has only two right answers, "then and now": what the word meant then, and what it means now.
-
-Before this, the note said only that a project's own glossary needs no layers, because git keeps its versions. The writer reads "ever" as covering every glossary: a project's own, and one of a target's words across its releases. How a glossary writes "then and now" is not decided here.
 
 ## Layers beside Kung Fu's ranges
 
@@ -234,4 +232,4 @@ One thing the model cannot hold is not in the pages above. A shared config or a 
 
 *(Changed 2026-12-06 by Claude Fable 5.2: the section "The maintainer's answers, 2026-12-06" is new. The heading of the three choices said "Three choices, not made here", and two sentences were added under it, from "The maintainer replied to them" on. The last section said "It does not choose among the three choices.")*
 
-*(Changed 2026-12-08 by Claude Opus 5.5: the section "No layers for a glossary, 2026-12-08" is new. Seven lines no longer name a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the first bullet and the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch.)*
+*(Changed 2026-12-10 by Claude Opus 5.5: the section "Ley Lines does not support layered glossaries" is new, from the maintainer's decision of 2026-12-08. Six lines no longer give a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch. The first bullet under that heading now points to the new section.)*

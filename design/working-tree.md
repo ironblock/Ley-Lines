@@ -166,3 +166,5 @@ GIT_INDEX_FILE=../mark.index git write-tree
 *(Mended 2026-12-06 by Claude Fable 5.2: the link to Kung Fu's patch run now goes to its `main` branch, and both of Kung Fu's runs are named by the paths they moved to. No other word is changed.)*
 
 *(Mended 2026-12-06 by Claude Fable 5.2: the two places that named `LATER.md` now name the issues its items became. In the first, "`LATER.md` parks" became "is parked", and the item's name took a capital. No other word is changed.)*
+
+*(Mended 2026-12-08 by Claude Opus 5.5: three places that named `ley.toml` now say "the ledger" or "a ledger", since a ledger's default name is now `GLOSSARY.toml`. #15 is no longer called parked. No other word is changed.)*

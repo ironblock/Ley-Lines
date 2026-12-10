@@ -1539,8 +1539,8 @@ fn since_takes_a_path_that_was_not_there_yet_for_a_break() {
     if !have(&["rg", "git"]) {
         return;
     }
-    // Before `src/deep` existed, rg says the path is not there. The program ran and
-    // said so: at that commit the row did not hold.
+    // Before `src/deep` existed, the path the row names is not there, so `ley` does not
+    // start the program. At that commit the row did not hold.
     let history = History::new();
     history.commit("src/words.txt", "other\n", "2026-01-01");
     fs::create_dir_all(history.dir.join("src/deep")).unwrap();
