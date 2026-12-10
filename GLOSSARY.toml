@@ -115,10 +115,11 @@ sha = "e605d06fb4f4"
 
 [[row]]
 name = "since"
-is = "the earliest date at which a row's command is known to have shown what the row says"
+is = "the earliest date from which a row's command is known to have shown what the row says, with no known break since"
 said = [
   { by = "Claude Fable 5.2", on = 2026-11-10 },
   { by = "Corey Vixie", on = 2026-11-11 },
+  { by = "Claude Opus 5.5", on = 2026-12-10 },
 ]
 
 [[row]]
@@ -304,8 +305,9 @@ said = [
 
 [[row]]
 name = "earliest known"
-is = "the rule that a recorded date is the earliest at which the row is known to have held, and moves earlier as more history is read"
+is = "the rule that a recorded date is the earliest from which the row is known to have held with no known break since, and moves earlier as more history is read"
 said = [
   { by = "Claude Fable 5.2", on = 2026-11-10 },
   { by = "Corey Vixie", on = 2026-11-11 },
+  { by = "Claude Opus 5.5", on = 2026-12-10 },
 ]

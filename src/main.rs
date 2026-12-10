@@ -157,9 +157,9 @@ enum Cmd {
     /// command shows. It does not say the thing.
     ///
     /// "could not run": the program is missing, too old, or said it failed, or
-    /// did not finish within 60 seconds and was stopped. Or a path the row
-    /// names is not there, or a link leads it out of the ledger's directory or
-    /// into `.git`. Then no program is started.
+    /// did not finish within 60 seconds and was stopped, or printed what `ley`
+    /// cannot count. Or a path the row names is not there, or a link leads it
+    /// out of the ledger's directory or into `.git`. Then no program is started.
     ///
     /// "not checked": the command fits no shape, so `ley` did not run it. See
     /// `ley shapes`.
@@ -190,13 +190,18 @@ enum Cmd {
         #[arg(short, long)]
         verbose: bool,
     },
-    /// Record the earliest commit at which each row is known to have held
+    /// Record, for each row, the earliest commit from which it has held with no known break
     ///
     /// Walks back through git history from the current commit, along first
-    /// parents only, running each row's command as it is written now, until
-    /// the row stops holding. Writes the date and commit of the oldest commit
-    /// at which it held into the ledger, as `since` and `sha`. The date is the
-    /// day of the commit's committer date, in UTC, not of its author date.
+    /// parents only, running each row's command as it is written now. For each
+    /// row, the walk stops at the newest commit at which the row did not hold,
+    /// or at which its program could not start, did not run to its end, or
+    /// printed what `ley` cannot count. A program that said it failed counts as
+    /// a commit at which the row did not hold. So does a path that is not there,
+    /// or that leads out of the ledger's directory or into `.git`. Writes the
+    /// date and commit of the oldest commit at which the row held into the
+    /// ledger, as `since` and `sha`. The date is the day of the commit's
+    /// committer date, in UTC, not of its author date.
     ///
     /// The walk does not enter a branch that a merge commit brought in. So a
     /// row that first held on such a branch is dated by the merge commit.
@@ -210,7 +215,8 @@ enum Cmd {
     /// A recorded date moves earlier when more history is read. It moves later
     /// only when the history has the recorded commit and shows a commit after
     /// it at which the row did not hold. A shallow clone or a squashed history
-    /// does not move it. A row that does not hold at the current commit loses
+    /// does not move it later. After a squash, the date can be kept beside a
+    /// later commit. A row that does not hold at the current commit loses
     /// its date.
     Since {
         /// Print what would be recorded, and write nothing
@@ -545,7 +551,7 @@ fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
                         recorded.map_or(since.date, |recorded| recorded.date)
                     ),
                     Change::Commit(kept) => println!(
-                        "{at}: true since at least {}: the date is kept, and the commit is now {sha}, the earliest one here at which the row is known to hold",
+                        "{at}: true since at least {}: the date is kept, and the commit is now {sha}, the earliest one here from which the row is known to hold",
                         kept.date
                     ),
                     Change::Kept => println!(

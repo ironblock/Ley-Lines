@@ -1108,7 +1108,7 @@ fn since_keeps_the_date_when_the_recorded_commit_is_gone() {
     assert_eq!(
         printed,
         format!(
-            "ley.toml:1: \"alpha\": true since at least 2026-01-15: the date is kept, and the commit is now {}, the earliest one here at which the row is known to hold\nRecorded 1 row in ley.toml.\n",
+            "ley.toml:1: \"alpha\": true since at least 2026-01-15: the date is kept, and the commit is now {}, the earliest one here from which the row is known to hold\nRecorded 1 row in ley.toml.\n",
             &squashed[..12]
         )
     );
@@ -1439,7 +1439,7 @@ fn since_gives_one_answer_whether_or_not_the_old_commit_is_still_there() {
     // A fresh clone does not have it. Both must say the same thing: the commit
     // before the squash is no sign that the row broke after it was recorded.
     let expected = format!(
-        "ley.toml:1: \"alpha\": true since at least 2026-01-02: the date is kept, and the commit is now {}, the earliest one here at which the row is known to hold\n1 row would change.\n",
+        "ley.toml:1: \"alpha\": true since at least 2026-01-02: the date is kept, and the commit is now {}, the earliest one here from which the row is known to hold\n1 row would change.\n",
         &squashed[..12]
     );
     assert_eq!(

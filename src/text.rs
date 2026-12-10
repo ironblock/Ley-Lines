@@ -144,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mark_with_no_shape_is_hidden_wherever_it_is() {
+    fn a_mark_that_cannot_be_seen_is_hidden_wherever_it_is() {
         // A joiner in a word of Persian, a mark that asks for the coloured form of a
         // sign, a mark that picks one form of an ideograph. Each is honest text, and
         // each is refused for now: nobody can see it.

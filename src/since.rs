@@ -1,9 +1,10 @@
-//! `ley since`: find the earliest commit at which each row is known to have held.
+//! `ley since`: find the earliest commit from which each row is known to have held,
+//! with no known break since.
 //!
 //! "Held" means the row's command, as written now, showed the number of results
 //! the row says, or, for a row with `rejects`, that its program rejected it.
 //! `ley` walks back from the current commit, one commit at a time, and stops at
-//! the first commit where the row does not hold. It does not bisect:
+//! the newest commit where the row does not hold. It does not bisect:
 //! a fact can hold, break and hold again, and a bisect would then give the wrong
 //! start.
 //!
@@ -111,7 +112,7 @@ pub enum Change {
     /// The row did not hold at a commit after the recorded one. Record the later start.
     Later { since: Since, broke: Commit },
     /// The recorded commit cannot be placed in this history. Keep the date, and
-    /// record the earliest commit here at which the row is known to hold.
+    /// record the earliest commit here from which the row is known to hold.
     Commit(Since),
     /// Nothing shows the recorded date to be wrong, and nothing better was found.
     /// Keep what is recorded.

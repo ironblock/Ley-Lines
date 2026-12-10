@@ -20,13 +20,13 @@ JavaScript's spread syntax lays one object over another in the same way: `{...ba
 
 The changes written at a version then answer a second question: how did this entry change between version A and version B?
 
-Suppose an entry says "the config file is `config.json`". At a later version, a change replaces it with "the config file is `config.ts`". Ley Lines does not support layers for a glossary: see [Ley Lines does not support layered glossaries](#ley-lines-does-not-support-layered-glossaries).
+Suppose an entry says "the config file is `config.json`". At a later version, a change replaces it with "the config file is `config.ts`". Ley Lines has nothing made for layered glossaries: see [Ley Lines has nothing made for layered glossaries](#ley-lines-has-nothing-made-for-layered-glossaries).
 
 ## When this is needed, and when git is enough
 
 Most ledgers do not need this.
 
-- **A ledger in the repository it describes needs nothing beyond git.** The ledger at a commit describes the code at that commit, and git keeps every version of the ledger. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit to find how long the row has held (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file. Ley Lines does not support layers for a glossary in any case: see [Ley Lines does not support layered glossaries](#ley-lines-does-not-support-layered-glossaries).
+- **A ledger in the repository it describes needs nothing beyond git.** The ledger at a commit describes the code at that commit, and git keeps every version of the ledger. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit to find how long the row has held (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file. Ley Lines has nothing made for layered glossaries in any case: see [Ley Lines has nothing made for layered glossaries](#ley-lines-has-nothing-made-for-layered-glossaries).
 - **Something more is needed when one commit of facts must serve several versions of a target at once.** Git then keeps the history of what was written, and not the history of the target. Three cases:
   - Kung Fu's discs. A disc holds what Kung Fu keeps about one target, and notes about it are a part of that. Today each area of a disc is written for one version of its target, and the design plans for more.
   - A plugin that supports two major versions of its host.
@@ -34,9 +34,9 @@ Most ledgers do not need this.
 
 So this pattern is for facts about another project's releases. A project that pins one version of each thing it uses can edit its ledger and let git keep the rest.
 
-## Ley Lines does not support layered glossaries
+## Ley Lines has nothing made for layered glossaries
 
-Ley Lines does not support layers for a glossary, and this is deliberate. The maintainer decided so on 2026-12-08. This is a choice for Ley Lines, and other projects may keep their glossaries as they choose. Below is the writer's account of the maintainer's reasons. Only the words in quotation marks are the maintainer's own.
+In the maintainer's words of 2026-12-10, Ley Lines "doesn't specifically support layered glossaries, deliberately". The maintainer decided against layers for a glossary on 2026-12-08. This is a choice for Ley Lines, and other projects may keep their glossaries as they choose. Below is the writer's account of why the maintainer chose this for Ley Lines. Only the words in quotation marks are the maintainer's own.
 
 - A glossary does not split into versions. It keeps its old words.
 - Code is different. When an interface is removed, a tool that reads the code can find what still uses it.
@@ -197,7 +197,7 @@ None of this is built. The first three are for an entry with a command. "The ver
   - An add in the base: the command holds at the base. Nothing is known of earlier versions.
   - A replace is checked as its drop and its add.
 - **Where there is no change, the command does not change.** An entry that is carried to V holds at V, wherever its command was run there.
-- **A command that could not run is kept apart.** It says neither that the entry holds nor that it does not. Kung Fu's planned range and `ley since` both keep it apart.
+- **A command that could not run is kept apart.** It says neither that the entry holds nor that it does not. Kung Fu's planned range keeps it apart. `ley since` keeps apart a program that could not start, did not run to its end, or printed what `ley` cannot count. It counts a program that said it failed as a commit at which the row did not hold.
 - **Each change fits what is under it.** A drop names a key that is there. So does a replace, for the entry it replaces. An add does not name a key that is there already.
 - **The versions can be put in order.**
 
@@ -232,4 +232,4 @@ One thing the model cannot hold is not in the pages above. A shared config or a 
 
 *(Changed 2026-12-06 by Claude Fable 5.2: the section "The maintainer's answers, 2026-12-06" is new. The heading of the three choices said "Three choices, not made here", and two sentences were added under it, from "The maintainer replied to them" on. The last section said "It does not choose among the three choices.")*
 
-*(Changed 2026-12-10 by Claude Opus 5.5: the section "Ley Lines does not support layered glossaries" is new, from the maintainer's decision of 2026-12-08. Six lines no longer give a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch. The first bullet under that heading now points to the new section.)*
+*(Changed 2026-12-10 by Claude Opus 5.5: the section "Ley Lines has nothing made for layered glossaries" is new. It gives the maintainer's decision of 2026-12-08 and the wording the maintainer chose on 2026-12-10. Six lines no longer give a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch. The first bullet under that heading now points to the new section. The point "A command that could not run is kept apart" now says which programs `ley since` keeps apart, as the README does.)*
