@@ -7,11 +7,12 @@
 //! a fact can hold, break and hold again, and a bisect would then give the wrong
 //! start.
 //!
-//! A recorded date moves earlier when the commit the walk found is of an earlier day.
-//! It moves later in one case only: the recorded commit is in this
-//! history, and the row did not hold at a commit that comes after it. A history
-//! that is cut short, or squashed, or that does not have the recorded commit shows
-//! no such thing, so the date stays.
+//! A recorded date moves earlier when the walk reached past the recorded commit, or
+//! cannot place it, and the commit it found is of an earlier day. It moves later in
+//! one case only: the walk stopped, because the row did not hold, at a commit that
+//! comes after the recorded one. A history that does not have the recorded commit,
+//! as a squashed one or a shallow clone cut before it, shows no such thing, so the
+//! date stays.
 //!
 //! The walk registers nothing in the repository and runs none of its hooks. See `Tree`.
 
@@ -42,7 +43,9 @@ pub enum Found {
         /// Where the commit the row records sits, next to the commit the walk found.
         recorded: Recorded,
     },
-    /// The row's command ran at the current commit and did not show what the row says.
+    /// The row does not hold at the current commit: its command showed something else,
+    /// or a path it names is not there, or leads out of the ledger's directory or into
+    /// `.git`.
     NotNow(String),
     /// The row's command could not run at the current commit.
     CouldNotRun(String),
@@ -55,8 +58,9 @@ pub enum Found {
 pub enum Stopped {
     /// The row did not hold at this commit, the one before.
     Broke(Commit),
-    /// The row's command could not run at this commit. Nothing is known about this
-    /// commit or any before it: this is not a commit where the row did not hold.
+    /// The row's program did not start, did not run to its end, or printed what `ley`
+    /// cannot count at this commit. Nothing is known about this commit or any before
+    /// it: this is not a commit where the row did not hold.
     CouldNotRun { at: Commit, why: String },
     /// This history has no commit before the one the walk found.
     NoOlderCommit,
@@ -111,7 +115,8 @@ pub enum Change {
     /// The row did not hold at a commit after the recorded one. Record the later start.
     Later { since: Since, broke: Commit },
     /// The recorded commit cannot be placed in this history, or the walk reached past
-    /// it to a commit of a later day. Keep the date, and record the commit the walk found.
+    /// it to a commit whose day is later than the recorded date. Keep the date, and
+    /// record the commit the walk found.
     Commit(Since),
     /// Nothing shows the recorded date to be wrong, and nothing better was found.
     /// Keep what is recorded.

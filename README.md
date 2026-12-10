@@ -102,11 +102,15 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 9. **fail loud.** A row that could not be run is reported as such. It is never counted as holding, and never passed over.
 10. **earliest known.** A row may carry a date, and a commit, at which it held. `ley since` walks back through history from the current commit. For each row, the walk stops at the newest commit at which the row did not hold. The oldest commit it reached at which the row held is the one it found.
 
-    A row that does not hold at the current commit has no found commit, and loses its date. A row with no date gets the found commit and its day. So a row that held, broke and held again gets a commit from after the break.
+    A row that does not hold at the current commit has no found commit, and loses its date. So does a row whose path is not there at the current commit, or leads out of the ledger's directory or into `.git`. Any other failure there leaves the date as it is.
 
-    A recorded date moves earlier, to the found commit, when that commit's day is earlier. It moves later, to the found commit, only when the history has the recorded commit and a later one where the row did not hold. Otherwise the recorded date is kept.
+    A row with no date gets the found commit and its day. So a row that held, broke and held again gets a commit from after the break.
 
-    Beside a kept date, the found commit can take the place of the recorded one. That happens when the found commit is older, but not of an earlier day. It also happens when the history cannot place the recorded commit, as after a squash or in a shallow clone, and for a row with no `sha`. Such a date can be older than a break that the history shows ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
+    A recorded date can move earlier only if the walk reached past the recorded commit, or cannot place it. It then moves to the found commit, when that commit's day is earlier. It moves later, to the found commit, only if the walk stopped where the row did not hold, after the recorded commit. Otherwise the recorded date is kept.
+
+    Beside a kept date, the found commit can take the place of the recorded one. That happens when the found commit is older, but not of an earlier day. It also happens when the history cannot place the recorded commit, as after a squash. A row with no `sha` gets the found commit written beside its date in the same way.
+
+    A shallow clone that lacks the recorded commit cannot place it either. There, the found commit takes its place only when the walk stopped before the clone's oldest commit. If the walk reaches that commit, and the date does not move earlier, the row is left as it is. A kept date can be older than a break that the history shows ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
 
     At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. Nothing is then known of the row at that commit, so the date does not move later. A program that said it failed there counts as a commit at which the row did not hold. So does a path that was not there yet, or that led out of the ledger's directory or into `.git`.
 
@@ -365,7 +369,7 @@ So a warning before the rejection makes the row could not run. ast-grep prints o
 
 `ley` does not check the program's reason. ast-grep starts every rule it rejects with the same line, whatever is wrong with it, so a rule with a misspelled language holds as well as one made only of a position. That is why the example has a second row: the nearest command that runs. The two together show the reason. `ley` does not check that the second row is there. For a row that holds, `ley check -v` prints every line the program said that is not blank.
 
-`ley since` dates a row with `rejects` as rule 10 says for any row: the walk goes back, commit by commit, while the program rejects the command. The walk ends at the first commit, going back, where the program does anything else. For example: a path the row names was not there yet; a rule file given with `-r` had another form; or a file in the place or above it in the repository, such as a configuration file or a utility rule it names, made the program run the command or say something else first. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
+`ley since` dates a row with `rejects` as rule 10 says for any row: the walk goes back, commit by commit, while the program rejects the command. The walk ends at the first commit, going back, where that is not so. For example: a path the row names was not there yet, so the program was not started; a rule file given with `-r` had another form; or a file in the place or above it in the repository, such as a configuration file or a utility rule it names, made the program run the command or say something else first. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
 
 A program rejecting a command is not a refusal: a refusal is `ley` turning a ledger away.
 

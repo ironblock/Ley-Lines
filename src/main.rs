@@ -216,13 +216,17 @@ enum Cmd {
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
     ///
-    /// A recorded date moves earlier when the found commit's day is earlier. It
-    /// moves later only when the history has the recorded commit and a later
-    /// one at which the row did not hold. Either way, the row takes the found
-    /// commit. Otherwise the date is kept. The found commit can take the place
-    /// of the recorded one beside it: when the found commit is older but not of
-    /// an earlier day, after a squash, in a shallow clone, or for a row with no
-    /// `sha`. A date kept so can be older than a break that the history shows.
+    /// A recorded date can move earlier only if the walk reached past the
+    /// recorded commit, or cannot place it. It then moves to the found commit,
+    /// when that commit's day is earlier. It moves later only if the walk
+    /// stopped where the row did not hold, after the recorded commit. Either way, the row takes the
+    /// found commit. Otherwise the date is kept. The found commit can take the
+    /// place of the recorded one beside it: when the found commit is older but
+    /// not of an earlier day, or after a squash. A row with no `sha` gets it
+    /// written beside its date. In a shallow clone that lacks the recorded
+    /// commit, this happens only when the walk stopped before the clone's
+    /// oldest commit. A date kept so can be older than a break that the
+    /// history shows.
     ///
     /// A row that does not hold at the current commit loses its date. So does
     /// a row whose path is not there, or leads out of the ledger's directory or
