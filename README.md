@@ -123,7 +123,7 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 
     Days are committer days, in UTC, and they need not grow along the history. The output's "moved earlier" and "moved later" name cases of the table, not what the dates did. With days out of order, or of the same day, the date can move the other way, or stay.
 
-    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. Nothing is then known of the row at that commit, so it is not a commit at which the row did not hold. A program that said it failed there counts as a commit at which the row did not hold. So does a path or a ledger's directory that was not there yet, or a path that led out of the ledger's directory or into `.git`.
+    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. Nothing is then known of the row at that commit, so it is not a commit at which the row did not hold. A program that said it failed there counts as a commit at which the row did not hold. So does a path or a ledger's directory that was not there yet. So does a path that led out of the ledger's directory or into `.git`.
 
 ## The file
 
@@ -280,7 +280,7 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 `ley since` walks back along first parents only. It does not enter a branch that a merge commit brought in. So a row that held on such a branch, and not on the main line just before the merge, is dated by the merge commit, not by the commit on the branch. A row that already records a commit on that branch then keeps it.
 
-When the program could not start, did not run to its end, or printed what `ley` cannot count at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it does not move the date later. A program that said it failed is different. So is a path that was not there yet, or that led out of the ledger's directory or into `.git`. So is a ledger's directory that was not there yet. At an older commit, `ley since` counts each of these as a commit at which the row did not hold. What each does at the current commit is in rule 10's table.
+At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. `ley since` then says so for that row, and does not move its date later. [Rule 10](#the-rules) says which other failures count as a commit at which the row did not hold, and what each does at the current commit.
 
 ## What `ley check` will run
 

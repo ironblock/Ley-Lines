@@ -202,9 +202,9 @@ enum Cmd {
     /// path that is not there, or that leads out of the ledger's directory or
     /// into `.git`, and so does a ledger's directory that is not there. The
     /// oldest commit the walk reached at which the row held is the one it
-    /// found. A row with no date gets that commit and its day, as
-    /// `sha` and `since`. The date is the day of the commit's committer date, in
-    /// UTC, not of its author date.
+    /// found. A row with no date gets that commit and its day, as `sha` and
+    /// `since`. The date is the day of the commit's committer date, in UTC, not
+    /// of its author date.
     ///
     /// The walk does not enter a branch that a merge commit brought in. So a
     /// row that held on such a branch, and not on the main line just before
@@ -220,13 +220,13 @@ enum Cmd {
     /// A row that `ley` does not check keeps what it records. A row that does
     /// not hold at the current commit loses its date and its commit. So does
     /// every checked row when the ledger's directory is not in that commit.
-    /// So does a row whose path is not in that commit, or leads, through a
-    /// link, out of the ledger's directory or into `.git`. A program that
-    /// fails there in any other way leaves the row as it is. For a row that already
-    /// records a date, what is written turns on where its commit sits next to
-    /// the found one, on their days, and on whether the clone is shallow. Rule
-    /// 10 in the README gives each case. A date kept from before can be older
-    /// than a break that the history shows.
+    /// So does a row that names a path that is not in that commit, or that
+    /// leads, through a link, out of the ledger's directory or into `.git`. A
+    /// program that fails there in any other way leaves the row as it is. For a
+    /// row that already records a date, what is written turns on where its
+    /// commit sits next to the found one, on their days, and on whether the
+    /// clone is shallow. Rule 10 in the README gives each case. A date kept
+    /// from before can be older than a break that the history shows.
     Since {
         /// Print what would be recorded, and write nothing
         #[arg(long)]
