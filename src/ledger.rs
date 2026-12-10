@@ -728,13 +728,13 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
     if (has("since") || has("sha")) && !has("run") {
         problem(
             "since",
-            "`since` and `sha` need `run`: they record a date and a commit at which the command showed this".into(),
+            "`since` and `sha` need `run`: they record a commit at which the command showed this, and a date".into(),
         );
     }
     if has("sha") && !has("since") {
         problem(
             "since",
-            "`sha` needs `since`: a date at which the row held".into(),
+            "`sha` needs `since`: the date that goes with the commit".into(),
         );
     }
 

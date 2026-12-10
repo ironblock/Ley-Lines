@@ -1,4 +1,4 @@
-//! `ley since`: find, for each row, a commit and a date at which it held.
+//! `ley since`: find, for each row, a commit at which it held, and choose a date.
 //!
 //! "Held" means the row's command, as written now, showed the number of results
 //! the row says, or, for a row with `rejects`, that its program rejected it.
@@ -7,12 +7,9 @@
 //! a fact can hold, break and hold again, and a bisect would then give the wrong
 //! start.
 //!
-//! A recorded date moves earlier when the walk reached past the recorded commit, or
-//! cannot place it, and the commit it found is of an earlier day. It moves later in
-//! one case only: the walk stopped, because the row did not hold, at a commit that
-//! comes after the recorded one. A history that does not have the recorded commit,
-//! as a squashed one or a shallow clone cut before it, shows no such thing, so the
-//! date stays.
+//! What a row then records turns on where its recorded commit sits next to the one the
+//! walk found, and on their days: see `decide`, and rule 10 in the README. A date kept
+//! from before can be older than a break that the history shows.
 //!
 //! The walk registers nothing in the repository and runs none of its hooks. See `Tree`.
 
@@ -44,8 +41,8 @@ pub enum Found {
         recorded: Recorded,
     },
     /// The row does not hold at the current commit: its command showed something else,
-    /// or a path it names is not there, or leads out of the ledger's directory or into
-    /// `.git`.
+    /// or a path it names, or the ledger's directory, is not there, or the path leads
+    /// out of the ledger's directory or into `.git`.
     NotNow(String),
     /// The row's command could not run at the current commit.
     CouldNotRun(String),
@@ -110,15 +107,20 @@ pub struct Walk {
 pub enum Change {
     /// The row carried no date. Record this one.
     New(Since),
-    /// The walk found an earlier commit. Record it.
+    /// The walk reached past the recorded commit, or cannot place it, and the found
+    /// commit's day is not after the recorded date (before it, if it cannot place it).
+    /// Record the found commit and its day.
     Earlier(Since),
-    /// The row did not hold at a commit after the recorded one. Record the later start.
+    /// The walk stopped at the recorded commit, or at a newer one, because the row did
+    /// not hold there. Record the found commit and its day. With days out of order,
+    /// that day can be earlier than the recorded date.
     Later { since: Since, broke: Commit },
-    /// The recorded commit cannot be placed in this history, or the walk reached past
-    /// it to a commit whose day is later than the recorded date. Keep the date, and
-    /// record the commit the walk found.
+    /// The walk reached past the recorded commit to a commit whose day is after the
+    /// recorded date. Or it cannot place the recorded commit, and nothing else fits.
+    /// Keep the date, and record the commit the walk found.
     Commit(Since),
-    /// Nothing shows the recorded date to be wrong, and nothing better was found.
+    /// The recorded commit is older than the found one and no break after it was seen,
+    /// or a shallow clone cannot place it and the row held down to its oldest commit.
     /// Keep what is recorded.
     Kept,
     /// The row records the commit the walk found.

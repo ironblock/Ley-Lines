@@ -191,7 +191,7 @@ enum Cmd {
         #[arg(short, long)]
         verbose: bool,
     },
-    /// Record, for each row, a commit and a date at which it held
+    /// Record, for each row, a commit at which it held, and a date
     ///
     /// Walks back through git history from the current commit, along first
     /// parents only, running each row's command as it is written now. For each
@@ -216,22 +216,14 @@ enum Cmd {
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
     ///
-    /// A recorded date can move earlier only if the walk reached past the
-    /// recorded commit, or cannot place it. It then moves to the found commit,
-    /// when that commit's day is earlier. It moves later only if the walk
-    /// stopped where the row did not hold, after the recorded commit. Either way, the row takes the
-    /// found commit. Otherwise the date is kept. The found commit can take the
-    /// place of the recorded one beside it: when the found commit is older but
-    /// not of an earlier day, or after a squash. A row with no `sha` gets it
-    /// written beside its date. In a shallow clone that lacks the recorded
-    /// commit, this happens only when the walk stopped before the clone's
-    /// oldest commit. A date kept so can be older than a break that the
-    /// history shows.
-    ///
-    /// A row that does not hold at the current commit loses its date. So does
-    /// a row whose path is not there, or leads out of the ledger's directory or
-    /// into `.git`, at the current commit. A program that fails there in any
-    /// other way leaves the date as it is.
+    /// A row that does not hold at the current commit loses its date and its
+    /// commit. So does a row whose path, or whose ledger's directory, is not in
+    /// the current commit, or leads out of the ledger's directory or into
+    /// `.git`. A program that fails there in any other way leaves the row as it
+    /// is. For a row that already records a commit, what is written turns on
+    /// where that commit sits next to the found one, and on their days. Rule 10
+    /// in the README gives each case. A date kept from before can be older than
+    /// a break that the history shows.
     Since {
         /// Print what would be recorded, and write nothing
         #[arg(long)]

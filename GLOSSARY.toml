@@ -115,7 +115,7 @@ sha = "e605d06fb4f4"
 
 [[row]]
 name = "since"
-is = "a date at which a row's command showed what the row says, kept by the rule named earliest known"
+is = "the date that a row records beside a commit at which its command showed what the row says, chosen by the rule named earliest known"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-10 }]
 
 [[row]]
@@ -301,5 +301,5 @@ said = [
 
 [[row]]
 name = "earliest known"
-is = "the rule that a recorded date moves earlier when the walk back from the current commit finds the row holding on an earlier day, at a commit older than the recorded one or with no recorded commit that it can place, and moves later only when the walk stops, at a commit where the row did not hold, after the recorded commit"
+is = "the rule that a row records the commit and the date that `ley since` chooses for it, case by case, as rule 10 in the README sets out"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-10 }]

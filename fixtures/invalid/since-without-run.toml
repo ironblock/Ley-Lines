@@ -1,5 +1,5 @@
 # refused: since
-# `since` records a date at which a command showed this. There is no command. A definition is dated by its sources.
+# `since` records the date beside a commit at which a command showed this. There is no command. A definition is dated by its sources.
 [[row]]
 name = "Quillon"
 is = "the codename for the nightly billing run"
