@@ -75,8 +75,9 @@ pub enum Recorded {
     /// A commit that comes after the one the walk found.
     After,
     /// A commit that comes before the one the walk found. `broke_since` says whether
-    /// the commit at which the row did not hold comes after it too. After a merge
-    /// it may not: the recorded commit can sit on the line that was merged in.
+    /// the commit at which the row did not hold is that commit or comes after it.
+    /// After a merge it may not: the recorded commit can sit on the line that was
+    /// merged in.
     Before { broke_since: bool },
 }
 
@@ -107,32 +108,36 @@ pub struct Walk {
 pub enum Change {
     /// The row carried no date. Record this one.
     New(Since),
-    /// The walk reached past the recorded commit, or cannot place it, and the found
-    /// commit's day is not after the recorded date (before it, if it cannot place it).
-    /// Record the found commit and its day.
+    /// The recorded commit is newer than the found one, or cannot be placed, and the
+    /// found commit's day is not after the recorded date (before it, if the commit
+    /// cannot be placed). Record the found commit and its day.
     Earlier(Since),
     /// The walk stopped at the recorded commit, or at a newer one, because the row did
     /// not hold there. Record the found commit and its day. With days out of order,
     /// that day can be earlier than the recorded date.
     Later { since: Since, broke: Commit },
-    /// The walk reached past the recorded commit to a commit whose day is after the
-    /// recorded date. Or it cannot place the recorded commit, and nothing else fits.
-    /// Keep the date, and record the commit the walk found.
+    /// The recorded commit is newer than the found one, and the found commit's day is
+    /// after the recorded date. Or the recorded commit cannot be placed, and nothing
+    /// else fits. Keep the date, and record the commit the walk found.
     Commit(Since),
-    /// The recorded commit is older than the found one and no break after it was seen,
-    /// or a shallow clone cannot place it and the row held down to its oldest commit.
-    /// Keep what is recorded.
+    /// The recorded commit is older than the found one, and the walk did not stop at it,
+    /// or at a newer commit, because the row did not hold there. Or a shallow clone
+    /// cannot place it, the found commit's day is not before the recorded date, and the
+    /// row held down to the last commit the clone has on the first-parent line. Keep
+    /// what is recorded.
     Kept,
     /// The row records the commit the walk found.
     Unchanged,
-    /// The row does not hold now. Remove the date it carries.
+    /// The row does not hold now. Remove its date and its commit.
     Removed,
-    /// Nothing is recorded and nothing can be.
+    /// The row records no date, and none can be found. Or it could not run at the
+    /// current commit, or was not checked: keep what it records.
     Nothing,
 }
 
 impl Change {
-    /// What to write into the ledger: `Some(None)` removes the date.
+    /// What to write into the ledger: `None` leaves the row as it is, and `Some(None)`
+    /// removes its date and its commit.
     pub fn update(&self) -> Option<Option<Since>> {
         match self {
             Change::New(since) | Change::Earlier(since) | Change::Commit(since) => {
@@ -170,15 +175,16 @@ pub fn decide(recorded: Option<&Since>, found: &Found, shallow: bool) -> Change 
         sha: since.sha.clone(),
     };
     match (placed, stopped) {
-        // The one way a date moves later: the history has the recorded commit, and
-        // shows a commit after it at which the row did not hold.
+        // The history has the recorded commit, and shows a commit at which the row did
+        // not hold: that commit, or one after it.
         (Recorded::Before { broke_since: true }, Stopped::Broke(broke)) => Change::Later {
             since: since.clone(),
             broke: broke.clone(),
         },
-        // The recorded commit is in this history, and nothing shows a break after it.
+        // The recorded commit is in this history, and nothing shows a break at it or
+        // after it.
         (Recorded::Before { .. }, _) => Change::Kept,
-        // The walk reached further back than the recorded commit.
+        // The recorded commit is newer than the found one.
         (Recorded::After, _) if since.date <= recorded.date => Change::Earlier(since.clone()),
         (Recorded::After, _) => Change::Commit(keep_the_date()),
         // The recorded commit cannot be placed, so only the dates are left to compare.

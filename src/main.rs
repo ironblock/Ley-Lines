@@ -216,14 +216,16 @@ enum Cmd {
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
     ///
-    /// A row that does not hold at the current commit loses its date and its
-    /// commit. So does a row whose path, or whose ledger's directory, is not in
-    /// the current commit, or leads out of the ledger's directory or into
-    /// `.git`. A program that fails there in any other way leaves the row as it
-    /// is. For a row that already records a commit, what is written turns on
-    /// where that commit sits next to the found one, and on their days. Rule 10
-    /// in the README gives each case. A date kept from before can be older than
-    /// a break that the history shows.
+    /// A row that `ley` does not check keeps what it records. A row that does
+    /// not hold at the current commit loses its date and its commit. So does
+    /// every checked row when the ledger's directory is not in that commit. So
+    /// does a row that names a path that is not in that commit, or that leads
+    /// out of the ledger's directory or into `.git`. A program that fails there
+    /// in any other way leaves the row as it is. For a row that already
+    /// records a date, what is written turns on where its commit sits next to
+    /// the found one, on their days, and on whether the clone is shallow. Rule
+    /// 10 in the README gives each case. A date kept from before can be older
+    /// than a break that the history shows.
     Since {
         /// Print what would be recorded, and write nothing
         #[arg(long)]

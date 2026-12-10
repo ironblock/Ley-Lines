@@ -137,7 +137,8 @@ impl Pointer {
     }
 }
 
-/// A date, and a commit, at which the pointer held, kept by the rule "earliest known".
+/// A date, and a commit at which the pointer held, as `ley since` chose them by the rule
+/// "earliest known".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Since {
     pub date: Date,
