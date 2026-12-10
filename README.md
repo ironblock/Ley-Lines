@@ -102,9 +102,11 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 9. **fail loud.** A row that could not be run is reported as such. It is never counted as holding, and never passed over.
 10. **earliest known.** A row may carry a date, and a commit, at which it held. `ley since` walks back through history from the current commit. For each row, the walk stops at the newest commit at which the row did not hold. The oldest commit it reached at which the row held is the one it found.
 
-    A row with no date gets the found commit and its day. So a row that held, broke and held again gets a commit from after the break. A recorded date moves earlier, to the found commit, when that commit's day is earlier. It moves later, to the found commit, only when the history has the recorded commit and a later one where the row did not hold.
+    A row that does not hold at the current commit has no found commit, and loses its date. A row with no date gets the found commit and its day. So a row that held, broke and held again gets a commit from after the break.
 
-    Otherwise the recorded date is kept. The history may be unable to place the recorded commit, as after a squash or in a shallow clone. Then, or for a row with no `sha`, the found commit can be written beside the kept date. Such a date can be older than a break that the history shows ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
+    A recorded date moves earlier, to the found commit, when that commit's day is earlier. It moves later, to the found commit, only when the history has the recorded commit and a later one where the row did not hold. Otherwise the recorded date is kept.
+
+    Beside a kept date, the found commit can take the place of the recorded one. That happens when the found commit is older, but not of an earlier day. It also happens when the history cannot place the recorded commit, as after a squash or in a shallow clone, and for a row with no `sha`. Such a date can be older than a break that the history shows ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
 
     At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. Nothing is then known of the row at that commit, so the date does not move later. A program that said it failed there counts as a commit at which the row did not hold. So does a path that was not there yet, or that led out of the ledger's directory or into `.git`.
 
@@ -171,7 +173,7 @@ The entry that stops the search may be of any kind. It is the ledger when it is 
 | `ley show <name>` | Prints the rows with that name. If no row has exactly that name, see below the table. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
 | `ley terms <path>` | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. It is for a hook. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
-| `ley since` | Walks back through git history and records, for each row, a commit and a date at which it held, as rule 10 says. |
+| `ley since` | Walks back through git history and records, for each row, a commit and a date at which it held, as rule 10 says. It removes the date of a row that does not hold now. |
 | `ley shapes` | Lists the commands `ley check` will run. |
 | `ley rules` | Prints the rules a ledger follows. |
 
@@ -261,9 +263,9 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 `ley since` judges commits, and `ley check` judges the files in front of you. A row about a file that is in no commit, such as a file a build writes or a file inside a submodule, can hold for `ley check` and still cannot be dated. `ley since` says that such a row does not hold at the current commit.
 
-`ley since` walks back along first parents only. It does not enter a branch that a merge commit brought in. So a row that first held on such a branch is dated by the merge commit, not by the commit on the branch where it first held. A row that already records a commit on that branch keeps it.
+`ley since` walks back along first parents only. It does not enter a branch that a merge commit brought in. So a row that held on such a branch, and not on the main line just before the merge, is dated by the merge commit, not by the commit on the branch. A row that already records a commit on that branch then keeps it.
 
-When the program could not start, did not run to its end, or printed what `ley` cannot count at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it does not move the date later. A program that said it failed is different. So is a path that was not there yet, or that led out of the ledger's directory or into `.git`: `ley` then does not start the program. `ley check` reports each of these as "could not run". At an older commit, `ley since` counts each as a commit at which the row did not hold. At the current commit, a path like that means the row does not hold now, and its date is removed. Any other of these leaves the row's date as it is.
+When the program could not start, did not run to its end, or printed what `ley` cannot count at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it does not move the date later. A program that said it failed is different. So is a path that was not there yet, or that led out of the ledger's directory or into `.git`: `ley` then does not start the program. `ley check` reports all of these as "could not run". At an older commit, `ley since` counts a program that said it failed, and such a path, as a commit at which the row did not hold. At the current commit, such a path means the row does not hold now, and its date is removed. Any other failure there leaves the row's date as it is.
 
 ## What `ley check` will run
 
@@ -363,7 +365,7 @@ So a warning before the rejection makes the row could not run. ast-grep prints o
 
 `ley` does not check the program's reason. ast-grep starts every rule it rejects with the same line, whatever is wrong with it, so a rule with a misspelled language holds as well as one made only of a position. That is why the example has a second row: the nearest command that runs. The two together show the reason. `ley` does not check that the second row is there. For a row that holds, `ley check -v` prints every line the program said that is not blank.
 
-`ley since` dates a row with `rejects` as it dates any row: by how far back, commit by commit, the program rejects the command. The walk ends at the first commit, going back, where the program does anything else. For example: a path the row names was not there yet; a rule file given with `-r` had another form; or a file in the place or above it in the repository, such as a configuration file or a utility rule it names, made the program run the command or say something else first. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
+`ley since` dates a row with `rejects` as rule 10 says for any row: the walk goes back, commit by commit, while the program rejects the command. The walk ends at the first commit, going back, where the program does anything else. For example: a path the row names was not there yet; a rule file given with `-r` had another form; or a file in the place or above it in the repository, such as a configuration file or a utility rule it names, made the program run the command or say something else first. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
 
 A program rejecting a command is not a refusal: a refusal is `ley` turning a ledger away.
 

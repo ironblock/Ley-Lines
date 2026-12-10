@@ -10,8 +10,8 @@
 //! after it. A character of a word is a letter, a digit or other number, a mark, `_` or
 //! another connector, or a joiner (see `in_word`). So in a script that puts no spaces
 //! between words, a run of letters is one word. A default-ignorable character,
-//! such as a soft hyphen, is passed over, but for three (see `passed_over`). A name with a capital
-//! letter is found only as written. A name with none is found in any case, one letter
+//! such as a soft hyphen, is passed over, but for three (see `passed_over`). A name
+//! with a capital letter is found only as written. A name with none is found in any case, one letter
 //! for one letter (see `fold`). Each run of white space counts as one space, in the text
 //! and in the name. There is no rule for plurals.
 //!

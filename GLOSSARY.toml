@@ -301,5 +301,5 @@ said = [
 
 [[row]]
 name = "earliest known"
-is = "the rule that a recorded date moves earlier when the history shows the row holding earlier, and moves later only when the history shows a break after the recorded commit"
+is = "the rule that a recorded date moves earlier when the walk back from the current commit finds the row holding, with no break, from an earlier day, and moves later only when the history shows a break after the recorded commit"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-10 }]

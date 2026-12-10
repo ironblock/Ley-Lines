@@ -158,8 +158,9 @@ enum Cmd {
     ///
     /// "could not run": the program is missing or could not start, is too old,
     /// or said it failed. Or it was stopped by a signal, or did not finish
-    /// within 60 seconds and was stopped, or printed what `ley` cannot count. Or a path the row names is not there, or a link leads it
-    /// out of the ledger's directory or into `.git`. Then no program is started.
+    /// within 60 seconds and was stopped, or printed what `ley` cannot count.
+    /// Or a path the row names is not there, or a link leads it out of the
+    /// ledger's directory or into `.git`. Then no program is started.
     ///
     /// "not checked": the command fits no shape, so `ley` did not run it. See
     /// `ley shapes`.
@@ -205,8 +206,9 @@ enum Cmd {
     /// UTC, not of its author date.
     ///
     /// The walk does not enter a branch that a merge commit brought in. So a
-    /// row that first held on such a branch is dated by the merge commit. A row
-    /// that already records a commit on that branch keeps it.
+    /// row that held on such a branch, and not on the main line just before
+    /// the merge, is dated by the merge commit. A row that already records a
+    /// commit on that branch then keeps it.
     ///
     /// Each commit's files are put into a temporary directory. No working tree
     /// is registered, none of the repository's hooks run, and your own files
@@ -217,12 +219,14 @@ enum Cmd {
     /// A recorded date moves earlier when the found commit's day is earlier. It
     /// moves later only when the history has the recorded commit and a later
     /// one at which the row did not hold. Either way, the row takes the found
-    /// commit. Otherwise the date is kept. After a squash, in a shallow clone,
-    /// or for a row with no `sha`, it can be kept beside the found commit. It
-    /// can then be older than a break that the history shows.
+    /// commit. Otherwise the date is kept. The found commit can take the place
+    /// of the recorded one beside it: when the found commit is older but not of
+    /// an earlier day, after a squash, in a shallow clone, or for a row with no
+    /// `sha`. A date kept so can be older than a break that the history shows.
     ///
     /// A row that does not hold at the current commit loses its date. So does
-    /// a row with a path like that there. A program that fails there in any
+    /// a row whose path is not there, or leads out of the ledger's directory or
+    /// into `.git`, at the current commit. A program that fails there in any
     /// other way leaves the date as it is.
     Since {
         /// Print what would be recorded, and write nothing

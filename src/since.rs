@@ -7,8 +7,8 @@
 //! a fact can hold, break and hold again, and a bisect would then give the wrong
 //! start.
 //!
-//! A recorded date is "the earliest known". It moves earlier when the walk finds an
-//! earlier commit. It moves later in one case only: the recorded commit is in this
+//! A recorded date moves earlier when the commit the walk found is of an earlier day.
+//! It moves later in one case only: the recorded commit is in this
 //! history, and the row did not hold at a commit that comes after it. A history
 //! that is cut short, or squashed, or that does not have the recorded commit shows
 //! no such thing, so the date stays.
@@ -110,8 +110,8 @@ pub enum Change {
     Earlier(Since),
     /// The row did not hold at a commit after the recorded one. Record the later start.
     Later { since: Since, broke: Commit },
-    /// The recorded commit cannot be placed in this history, or the row's date is
-    /// earlier than the commit the walk found. Keep the date, and record that commit.
+    /// The recorded commit cannot be placed in this history, or the walk reached past
+    /// it to a commit of a later day. Keep the date, and record the commit the walk found.
     Commit(Since),
     /// Nothing shows the recorded date to be wrong, and nothing better was found.
     /// Keep what is recorded.
