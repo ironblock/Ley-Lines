@@ -301,5 +301,5 @@ said = [
 
 [[row]]
 name = "earliest known"
-is = "the rule that a row records the date and the commit that `ley since` chooses for it, by comparing what the row records with the oldest commit at which the walk found the row held, case by case, as rule 10 in the README sets out"
+is = "the rule that a row's date and commit are what `ley since` chooses for it, case by case, as rule 10 in the README sets out"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-10 }]

@@ -125,8 +125,7 @@ pub enum Change {
     /// or at a newer commit, because the row did not hold there. Or the clone is
     /// shallow, the recorded commit cannot be placed, the found commit's day is not
     /// before the recorded date, and the row held down to the last commit the clone has
-    /// on the first-parent line. Keep
-    /// what is recorded.
+    /// on the first-parent line. Keep what is recorded.
     Kept,
     /// The row records the commit the walk found.
     Unchanged,
