@@ -200,7 +200,8 @@ enum Cmd {
     /// printed what `ley` cannot count. At an older commit, a program that said
     /// it failed counts as a commit at which the row did not hold. So does a
     /// path that is not there, or that leads out of the ledger's directory or
-    /// into `.git`. The oldest commit the walk reached at which the row held is
+    /// into `.git`, and so does a ledger's directory that is not there. The
+    /// oldest commit the walk reached at which the row held is
     /// the one it found. A row with no date gets that commit and its day, as
     /// `sha` and `since`. The date is the day of the commit's committer date, in
     /// UTC, not of its author date.
@@ -219,8 +220,8 @@ enum Cmd {
     /// A row that `ley` does not check keeps what it records. A row that does
     /// not hold at the current commit loses its date and its commit. So does
     /// every checked row when the ledger's directory is not in that commit. So
-    /// does a row that names a path that is not in that commit, or that leads
-    /// out of the ledger's directory or into `.git`. A program that fails there
+    /// does a row that names a path that is not in that commit, or a link there
+    /// that leads out of the ledger's directory or into `.git`. A program that fails there
     /// in any other way leaves the row as it is. For a row that already
     /// records a date, what is written turns on where its commit sits next to
     /// the found one, on their days, and on whether the clone is shallow. Rule
@@ -567,7 +568,7 @@ fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
                         match stopped {
                             Stopped::NoOlderCommit => "this clone holds only part of the history",
                             Stopped::Broke(_) =>
-                                "the row is not seen to break after the commit it records",
+                                "the row is not seen to break at or after the commit it records",
                             Stopped::CouldNotRun { .. } => "the walk could not go further back",
                         }
                     ),

@@ -107,7 +107,7 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
     | Case | The row then records |
     | --- | --- |
     | It is not checked: its command fits no shape, or it has `rejects` and its shape does not say what a rejection looks like. | what it recorded before |
-    | It does not hold at the current commit. Its command shows something else, or a path it names, or the ledger's directory, is not in that commit. Or that path leads out of the ledger's directory or into `.git`. | no date and no commit |
+    | It does not hold at the current commit. Its command shows something else, or a path it names, or the ledger's directory, is not in that commit. Or that path, through a link, leads out of the ledger's directory or into `.git`. | no date and no commit |
     | Its program fails at the current commit in any other way. | what it recorded before |
     | It records no date. | the found commit and its day |
     | It records the found commit. | what it recorded before |
@@ -280,7 +280,7 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 `ley since` walks back along first parents only. It does not enter a branch that a merge commit brought in. So a row that held on such a branch, and not on the main line just before the merge, is dated by the merge commit, not by the commit on the branch. A row that already records a commit on that branch then keeps it.
 
-When the program could not start, did not run to its end, or printed what `ley` cannot count at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it does not move the date later. A program that said it failed is different. So is a path or a ledger's directory that was not there yet, or a path that led out of the ledger's directory or into `.git`: `ley` then does not start the program. `ley check` reports all of these as "could not run". At an older commit, `ley since` counts a program that said it failed, and such a path, as a commit at which the row did not hold. At the current commit, such a path means the row does not hold now, and its date is removed. Any other failure there leaves the row's date as it is.
+When the program could not start, did not run to its end, or printed what `ley` cannot count at an older commit, the walk stops there for that row and says so. That is not a commit at which the row did not hold, so it does not move the date later. A program that said it failed is different. So is a path that was not there yet, or that led out of the ledger's directory or into `.git`: `ley` then does not start the program. `ley check` reports all of these as "could not run". At an older commit, `ley since` counts a program that said it failed, and such a path, as a commit at which the row did not hold. So does a ledger's directory that was not there yet. At the current commit, such a path means the row does not hold now, and its date is removed. Any other failure there leaves the row's date as it is.
 
 ## What `ley check` will run
 

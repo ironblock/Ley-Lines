@@ -23,7 +23,8 @@ pub enum Status {
     Restates(String),
     /// The command fits a shape, and gave nothing that can be counted.
     CouldNotRun { why: String, fault: Fault },
-    /// The command fits no shape, so it was not run.
+    /// The command fits no shape, or the row has `rejects` and its shape does not
+    /// say what a rejection looks like, so it was not run.
     NotChecked(String),
 }
 

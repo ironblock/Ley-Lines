@@ -1483,7 +1483,7 @@ fn since_keeps_a_commit_that_was_merged_in() {
     let output = ley(&history.dir, &["since"]);
     assert_eq!(
         stdout(&output),
-        "ley.toml:1: \"alpha\": the recorded date is kept: the row is not seen to break after the commit it records\nNothing to record.\n"
+        "ley.toml:1: \"alpha\": the recorded date is kept: the row is not seen to break at or after the commit it records\nNothing to record.\n"
     );
     assert!(output.status.success());
     assert_eq!(

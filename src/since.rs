@@ -46,7 +46,8 @@ pub enum Found {
     NotNow(String),
     /// The row's command could not run at the current commit.
     CouldNotRun(String),
-    /// The row's command fits no shape, so it was not run.
+    /// The row's command fits no shape, or the row has `rejects` and its shape does
+    /// not say what a rejection looks like, so it was not run.
     NotChecked(String),
 }
 
@@ -121,9 +122,10 @@ pub enum Change {
     /// else fits. Keep the date, and record the commit the walk found.
     Commit(Since),
     /// The recorded commit is older than the found one, and the walk did not stop at it,
-    /// or at a newer commit, because the row did not hold there. Or a shallow clone
-    /// cannot place it, the found commit's day is not before the recorded date, and the
-    /// row held down to the last commit the clone has on the first-parent line. Keep
+    /// or at a newer commit, because the row did not hold there. Or the clone is
+    /// shallow, the recorded commit cannot be placed, the found commit's day is not
+    /// before the recorded date, and the row held down to the last commit the clone has
+    /// on the first-parent line. Keep
     /// what is recorded.
     Kept,
     /// The row records the commit the walk found.
