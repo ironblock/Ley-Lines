@@ -398,15 +398,16 @@ mod tests {
         let plan = fit("rg -n 'interface Stage' src").unwrap();
         // The row's own words, after the flags `ley` adds.
         assert_eq!(
-            plan.argv[..4],
+            plan.argv[..5],
             [
                 "rg",
                 "--no-config",
                 "--no-ignore-global",
-                "--no-ignore-exclude"
+                "--no-ignore-exclude",
+                "--glob=!.git"
             ]
         );
-        assert_eq!(plan.argv[4..], ["-n", "interface Stage", "src"]);
+        assert_eq!(plan.argv[5..], ["-n", "interface Stage", "src"]);
         assert_eq!(plan.plain, None);
         assert_eq!(plan.counts, Counts::Lines);
         assert_eq!(plan.paths, ["src"]);
@@ -441,20 +442,26 @@ mod tests {
         // A glob that leaves files out cannot reach what git ignores or what is hidden.
         let plan = fit("rg -n Stage -g '!*.md' '--glob=!docs' src").unwrap();
         assert_eq!(
-            plan.argv[4..],
+            plan.argv[5..],
             ["-n", "Stage", "-g", "!*.md", "--glob=!docs", "src"]
         );
         assert!(fit("ast-grep run -p x --globs '!*.test.js' src").is_ok());
-        // `ley` adds no glob of its own: it runs the search the row shows.
+        // `ley` adds one glob of its own, and it leaves out `.git` and nothing else.
+        // An ignore file can name `.git` as a path to search. A glob outranks it.
         for shape in shapes() {
             let globs = ["-g", "--glob", "--globs", "--iglob"].map(String::from);
-            let adds_a_glob = shape.adds.iter().any(|word| {
-                globs
-                    .iter()
-                    .chain(&shape.only_excluding)
-                    .any(|name| word == name || word.starts_with(&format!("{name}=")))
-            });
-            assert!(!adds_a_glob, "{}", shape.title());
+            let added: Vec<&String> = shape
+                .adds
+                .iter()
+                .filter(|word| {
+                    globs
+                        .iter()
+                        .chain(&shape.only_excluding)
+                        .any(|name| *word == name || word.starts_with(&format!("{name}=")))
+                })
+                .collect();
+            let leaves_out_git = format!("{}=!.git", shape.only_excluding.last().unwrap());
+            assert_eq!(added, [&leaves_out_git], "{}", shape.title());
         }
     }
 

@@ -382,7 +382,7 @@ $ ley shapes
 rg
     search text; each line printed is one result
     needs a path
-    `ley` adds: --no-config --no-ignore-global --no-ignore-exclude
+    `ley` adds: --no-config --no-ignore-global --no-ignore-exclude --glob=!.git
     flags: -n --line-number -N --no-line-number -i --ignore-case -s
         --case-sensitive -S --smart-case -w --word-regexp -x --line-regexp -F
         --fixed-strings -o --only-matching -l --files-with-matches --files
@@ -391,7 +391,8 @@ rg
 
 ast-grep run
     match a code pattern; each match is one result
-    `ley` adds: --no-ignore global --no-ignore exclude --json=stream
+    `ley` adds: --no-ignore global --no-ignore exclude --globs=!.git
+        --json=stream
     needs one of: -p --pattern -k --kind
     options, each with a value: -p --pattern -k --kind -l --lang --selector
         --strictness --globs
@@ -399,7 +400,8 @@ ast-grep run
 
 ast-grep scan
     match a rule; each match is one result
-    `ley` adds: --no-ignore global --no-ignore exclude --json=stream
+    `ley` adds: --no-ignore global --no-ignore exclude --globs=!.git
+        --json=stream
     needs one of: --inline-rules -r --rule
     options, each with a value: --inline-rules -r --rule --globs
     a glob may only leave files out, as '!*.md': --globs
@@ -408,7 +410,8 @@ ast-grep scan
 
 ast-grep outline
     list the symbols in files; each top-level symbol is one result
-    `ley` adds: --no-ignore global --no-ignore exclude --json=stream
+    `ley` adds: --no-ignore global --no-ignore exclude --globs=!.git
+        --json=stream
     options, each with a value: -l --lang --items --type --match --view --globs
     a glob may only leave files out, as '!*.md': --globs
 
@@ -422,7 +425,7 @@ A command that fits no shape is still a valid row. `ley show` prints it with no 
 
 [`fixtures/commands.toml`](fixtures/commands.toml) lists commands that run and commands that are not checked, each with its reason. A command that is not checked is not a refusal: the glossary is still read, and the other rows are checked.
 
-`ley` starts each program directly, with no shell, in the glossary's directory, with nothing on standard input. `ley` adds flags to each program so that a count depends on the repository and not on the machine. That means no personal ripgrep configuration file, and no personal list of ignored files. The row itself never carries those flags.
+`ley` starts each program directly, with no shell, in the glossary's directory, with nothing on standard input. `ley` adds flags to each program so that a count depends on the repository and not on the machine. That means no personal ripgrep configuration file, no personal list of ignored files, and no search inside `.git`. The row itself never carries those flags.
 
 One gap is known: a personal `.ignore` file in a directory above the repository still applies. A test compares how `ley` and a real `sh` split each fixture command into words. The two splits must agree.
 
@@ -430,9 +433,13 @@ Before it starts a program, `ley` looks at each path the row names. A path that 
 
 `ley` keeps a row out of `.git` for the same reason. A row may not name a path inside it, and a link may not lead into it. The same holds in any mix of capitals: on many machines `.GIT` is `.git`.
 
+A search does not enter `.git` either, at any depth. An ignore file, such as `.ignore`, can name `.git` as a path to search. `ley` adds a glob that leaves out each entry named `.git`, and that glob outranks every ignore file.
+
+The glob leaves out nothing else. Where an ignore file names `.git`, the row's command, run by hand, may find more than `ley` counts.
+
 A row's glob may only leave files out, as in `-g '!*.md'`. A glob that includes files, even one as plain as `*`, makes both programs search what git ignores and what is hidden, `.git` among it. `ley` does not run such a row.
 
-`ley` does not mend the row with a glob of its own either. `ley` would then be checking another search than the one the row shows.
+`ley` does not mend such a row with a glob of its own. `ley` would then be checking another search than the one the row shows.
 
 A type or a language names a kind of file, as `-t toml` and `-l js` do. Each also reads hidden files of that kind. Neither enters a hidden directory, `.git` among them, and neither reads what git ignores.
 

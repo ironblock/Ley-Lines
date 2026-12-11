@@ -1990,6 +1990,62 @@ fn no_search_reaches_git_a_hidden_directory_or_what_git_ignores() {
 }
 
 #[test]
+fn no_search_reaches_git_whatever_an_ignore_file_says() {
+    if !have(&["rg", "ast-grep", "git"]) {
+        return;
+    }
+    // An ignore file can name `.git` as a path to search, with `!.git`. rg reads
+    // `.ignore`, `.rgignore` and `.gitignore`. ast-grep reads `.ignore` and
+    // `.gitignore`. Whatever they say, no search enters a `.git`: the repository's
+    // own, a nested repository's, or a submodule's `.git` file.
+    let code = "export function needle() { needle(1); }\n";
+    let mut checked = Vec::new();
+    for ignore in [".ignore", ".rgignore", ".gitignore"] {
+        let inner = History::new();
+        inner.commit("src/notes.txt", "notes\n", "2026-01-01");
+        let history = History::new();
+        fs::create_dir_all(history.dir.join("lib")).unwrap();
+        for file in ["src/a.js", "lib/b.js"] {
+            fs::write(history.dir.join(file), code).unwrap();
+        }
+        history.commit(ignore, "!.git\n", "2026-01-01");
+        let url = format!("file://{}", inner.dir.display());
+        history.git(&["submodule", "--quiet", "add", &url, "module"], "");
+        history.git(&["init", "--quiet", "nested"], "");
+        for file in [".git/extra.js", "nested/.git/extra.js"] {
+            fs::write(history.dir.join(file), code).unwrap();
+        }
+        // Two files hold the function and its call. A row's own glob still leaves
+        // files out.
+        let rows: Vec<String> = [
+            ("rg -l -F needle -g '!ley.toml' .", 2),
+            ("rg -l -F needle -g '!ley.toml' -g '!lib' .", 1),
+            ("rg -l -F gitdir: -g '!ley.toml' .", 0),
+            ("rg --files -t js .", 2),
+            ("ast-grep run -p 'needle($A)' .", 2),
+            ("ast-grep run -p 'needle($A)' --globs '!lib' .", 1),
+            ("ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}}' .", 2),
+            ("ast-grep outline --match '^needle$' .", 2),
+        ]
+        .iter()
+        .map(|(run, count)| {
+            format!(
+                "[[row]]\nname = \"needle\"\nrun = \"{run}\"\nshows = \"each use of the function in a file the search reads\"\ncount = {count}\n"
+            )
+        })
+        .collect();
+        fs::write(history.dir.join("ley.toml"), rows.join("\n")).unwrap();
+        checked.push((ignore, stdout(&ley(&history.dir, &["check"]))));
+    }
+    // Each ignore file is compared, so a failure names every one that fails.
+    let all_hold: Vec<(&str, String)> = checked
+        .iter()
+        .map(|(ignore, _)| (*ignore, "8 rows: 8 hold.\n".to_string()))
+        .collect();
+    assert_eq!(checked, all_hold);
+}
+
+#[test]
 fn since_says_plainly_when_the_branch_has_no_commits() {
     if !have(&["git"]) {
         return;
