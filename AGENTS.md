@@ -56,7 +56,7 @@ Do what each "fix" line says, and read each "check" line. Then follow the rest o
 
 - Write for a reader who was never in the room. Use short sentences, one idea in each, and plain words.
 - Use one term for one thing. A program rejects a command. `ley` refuses a glossary.
-- Ley Lines is meant to be useful at your job. Nothing from your job goes into this repository, as an example or as something to test on. Leave out code, codenames, stage names and error strings from it.
+- Ley Lines is meant to be useful at your job. Nothing from your job goes into this repository, as an example or as something to test on. Leave out code, codenames, stage names and error strings from your job.
   - A public project is fine: name it with its version or commit.
   - Other examples use invented names.
 - A row says only what its command can show, or it names who said it. If you are the one saying it, name yourself in `said`.

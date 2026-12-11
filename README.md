@@ -185,7 +185,7 @@ Text is one line. Text holds no control character, no space but the plain one, a
 
 The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that cannot be seen on its own. And many emoji are typed with a mark that asks for their coloured form. A glossary can hold neither yet.
 
-Letters that look alike across scripts are not found.
+The refusal does not find letters that look alike across scripts.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
 
@@ -193,7 +193,7 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 
 A row with `count = 0` holds whenever its command runs and shows no result. The row holds when the thing is truly not there. The row also holds when the command searched no file. A glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches.
 
-The row holds too when the pattern or the rule is written wrong. `ley` does not tell these apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
+The row holds too when the pattern or the rule is written wrong. `ley` does not tell these three cases apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
 
 ### Where `ley` looks for the glossary
 
@@ -295,7 +295,7 @@ Each run of white space counts as one space, so a name of two words is found acr
 
 A character that Unicode lists as Default_Ignorable_Code_Point is passed over, as if the text did not hold it. Examples are a soft hyphen, a word joiner, a direction mark and a byte order mark. Text copied from a web page or a word processor may hold one inside a word, and a reader sees the word whole. So "Quillon" is found where a soft hyphen splits it in two.
 
-Such a character is passed over before anything else is asked of it. So a variation selector or a Hangul filler is passed over too, though Unicode counts it as a mark or a letter. A row of a glossary may not hold one, as a reader cannot see it. Three such characters are not passed over.
+A character that Unicode lists as Default_Ignorable_Code_Point is passed over before anything else is asked of it. So a variation selector or a Hangul filler is passed over too, though Unicode counts it as a mark or a letter. A row of a glossary may not hold one, as a reader cannot see it. Three such characters are not passed over.
 
 The zero-width space ends a word, as Thai writes it between words. The zero-width space is not white space. So a name of two words is not found where a zero-width space stands between its words, in place of a space or beside one. The zero-width joiner and non-joiner are part of a word, as above: they change how the letters beside them are drawn.
 
@@ -325,7 +325,7 @@ The glossary is found as for every command, from the current directory, not from
 
 Without `--glossary`, what `ley` reads depends on where the hook runs it. If the hook runs `ley` in the directory of the file the agent read, `ley` reads the nearest glossary at or above that directory. The search goes up to the root of the repository that holds the file. So a file in someone else's repository brings that repository's words.
 
-If the hook runs `ley` outside any repository, `ley` looks for a glossary in that directory only. With `--glossary`, one glossary can serve several repositories.
+If the hook runs `ley` outside any repository, `ley` looks for a glossary in the directory where it runs, and in no other. With `--glossary`, one glossary can serve several repositories.
 
 `ley terms` exits with 0, also when no name appears in the text and it prints nothing. `ley terms` exits with 0 too when whatever reads its output stops reading, as `head` does once it has what it wants. When `ley` refuses the glossary, `ley terms` lists each problem on standard error, prints nothing on standard output, and exits with 1. So a hook that passes on standard output passes nothing from a refused glossary.
 
@@ -487,7 +487,7 @@ Any other failure could not run. Some examples of such a failure:
 
 Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
 
-So a warning before the rejection makes the row could not run. The program ast-grep prints such a warning for custom languages that the user running ast-grep has not trusted at that path. An `sgconfig.yml` or `sgconfig.yaml` in the place or above it declares those languages.
+So a warning before the rejection makes the row could not run. An `sgconfig.yml` or `sgconfig.yaml` in the place or above it can declare custom languages. The program ast-grep prints such a warning when the user running it has not trusted those languages at the path of that file.
 
 A rule in such a language is rejected for that user, and may run for one who trusts the place. So `ley` does not pass the warning. `ley` does not read the configuration, so it cannot tell which languages it declares. And `ley` does not pass the warning for a rule in any other language either.
 

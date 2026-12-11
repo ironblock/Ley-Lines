@@ -34,8 +34,7 @@ A mark is the earlier state.
 - **What it is.** `git add -A` into an index that belongs to `ley`, then `git write-tree`. The result is a tree: every file git would track, as it is in the working tree, and nothing it ignores.
 - **What it needs.**
   - A git repository. A mark needs no commit.
-  - A mark works in a repository whose history is empty, cut short or squashed.
-  - Empty history was tried: a copy of a 5,714-file tree in a new repository with no commits.
+  - A mark works in a repository whose history is empty, cut short or squashed. That was tried: a copy of a 5,714-file tree in a new repository with no commits.
 - **What it leaves alone.** Your index, your HEAD, your branches and your files. A mark adds objects to the repository's object store, as `git add` would. `ley since` already works this way, through an index of its own.
 - **How it is kept.** By a ref, `refs/ley/marks/<n>`, so that git's garbage collection keeps its objects. Question A below asks whether that is the place.
 - **What it costs.** The first mark hashes every file. Later ones reuse the index and hash only what changed.
@@ -184,10 +183,12 @@ The test rows are the test files that name each changed declaration. They came t
 
 ## What it does not do
 
-- The proposal does not choose what matters. It uses no model and no ranking.
-- The proposal does not see a file that git ignores, or the files of a submodule.
-- The proposal does not follow a change across repositories.
-- What the proposal builds does not deliver itself. Something must call `ley changes` at each clearing of the context. That is the harness's part, as in "delivering rows into an agent's session" ([#15](https://github.com/ironblock/Ley-Lines/issues/15)).
+What the proposal builds does not do these things:
+
+- choose what matters. It uses no model and no ranking.
+- see a file that git ignores, or the files of a submodule.
+- follow a change across repositories.
+- deliver itself. Something must call `ley changes` at each clearing of the context. That is the harness's part, as in "delivering rows into an agent's session" ([#15](https://github.com/ironblock/Ley-Lines/issues/15)).
 
 ## Questions for the maintainer
 
