@@ -1076,9 +1076,56 @@ fn since_keeps_a_recorded_date_in_a_shallow_clone() {
     let output = ley(&shallow, &["since"]);
     assert_eq!(
         stdout(&output),
-        "ley.toml:1: \"alpha\": the recorded date is kept: this clone holds only part of the history\nNothing to record.\n"
+        "ley.toml:1: \"alpha\": the recorded date is kept: this clone holds only part of the history, and cannot place the commit the row records\nNothing to record.\n"
     );
     assert_eq!(fs::read_to_string(shallow.join("ley.toml")).unwrap(), text);
+}
+
+#[test]
+fn since_leaves_a_row_as_it_is_when_a_shallow_clone_cannot_place_its_commit() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    // The case in #46. The row held, broke and held again, all after the recorded commit.
+    let history = History::new();
+    let held = history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    // The second row records a date and no commit.
+    let glossary = format!(
+        "{}\n{}",
+        alpha_glossary(&recorded("2026-01-01", &held)),
+        "[[row]]\nname = \"alpha by day\"\nrun = \"rg -n -F alpha src\"\nshows = \"the line with alpha\"\nsince = 2026-01-01\n"
+    );
+    history.commit("ley.toml", &glossary, "2026-01-02");
+    let broke = history.commit("src/words.txt", "beta\n", "2026-02-01");
+    let again = history.commit("src/words.txt", "alpha\n", "2026-03-01");
+    history.commit("src/other.txt", "other\n", "2026-04-01");
+
+    // The full history places the recorded commit, and shows the break after it.
+    let full = format!(
+        "ley.toml:1: \"alpha\": true since at least 2026-03-01 (commit {again}, held at 2 commits): moved later, because the row did not hold at commit {broke}\n\
+         ley.toml:8: \"alpha by day\": true since at least 2026-01-01: the date is kept, and the commit is now {again}, the oldest at which the walk found the row to hold\n\
+         2 rows would change.\n",
+        again = &again[..12],
+        broke = &broke[..12]
+    );
+    assert_eq!(stdout(&ley(&history.dir, &["since", "--dry-run"])), full);
+
+    // A clone of the last three commits holds the break, and not the recorded commit.
+    // It leaves both rows as they are, so a full clone can still move the date later.
+    let shallow = history.clone_to("shallow", &["--depth", "3"]);
+    let output = ley(&shallow, &["since"]);
+    assert_eq!(
+        stdout(&output),
+        "ley.toml:1: \"alpha\": the recorded date is kept: this clone holds only part of the history, and cannot place the commit the row records\n\
+         ley.toml:8: \"alpha by day\": the recorded date is kept: this clone holds only part of the history, and the row records no commit\n\
+         Nothing to record.\n"
+    );
+    assert!(output.status.success());
+    assert_eq!(
+        fs::read_to_string(shallow.join("ley.toml")).unwrap(),
+        glossary
+    );
+    assert_eq!(stdout(&ley(&history.dir, &["since", "--dry-run"])), full);
 }
 
 #[test]

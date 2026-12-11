@@ -567,10 +567,16 @@ fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> 
                     Change::Kept => println!(
                         "{at}: the recorded date is kept: {}",
                         match stopped {
-                            Stopped::NoOlderCommit => "this clone holds only part of the history",
-                            Stopped::Broke(_) =>
-                                "the row is not seen to break at or after the commit it records",
                             Stopped::CouldNotRun { .. } => "the walk could not go further back",
+                            Stopped::Broke(_) | Stopped::NoOlderCommit =>
+                                "the row is not seen to break at or after the commit it records",
+                        }
+                    ),
+                    Change::Shallow => println!(
+                        "{at}: the recorded date is kept: this clone holds only part of the history, and {}",
+                        match recorded.and_then(|recorded| recorded.sha.as_ref()) {
+                            Some(_) => "cannot place the commit the row records",
+                            None => "the row records no commit",
                         }
                     ),
                     Change::Removed | Change::Nothing => {}

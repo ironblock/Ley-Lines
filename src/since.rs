@@ -109,24 +109,26 @@ pub struct Walk {
 pub enum Change {
     /// The row carried no date. Record this one.
     New(Since),
-    /// The recorded commit is newer than the found one, or cannot be placed, and the
-    /// found commit's day is not after the recorded date (before it, if the commit
-    /// cannot be placed). Record the found commit and its day.
+    /// The recorded commit is newer than the found one, or cannot be placed in a full
+    /// clone, and the found commit's day is not after the recorded date (before it, if
+    /// the commit cannot be placed). Record the found commit and its day.
     Earlier(Since),
     /// The walk stopped at the recorded commit, or at a newer one, because the row did
     /// not hold there. Record the found commit and its day. With days out of order,
     /// that day can be earlier than the recorded date.
     Later { since: Since, broke: Commit },
     /// The recorded commit is newer than the found one, and the found commit's day is
-    /// after the recorded date. Or the recorded commit cannot be placed, and nothing
-    /// else fits. Keep the date, and record the commit the walk found.
+    /// after the recorded date. Or the recorded commit cannot be placed in a full clone,
+    /// and nothing else fits. Keep the date, and record the commit the walk found.
     Commit(Since),
     /// The recorded commit is older than the found one, and the walk did not stop at it,
-    /// or at a newer commit, because the row did not hold there. Or the clone is
-    /// shallow, the recorded commit cannot be placed, the found commit's day is not
-    /// before the recorded date, and the row held down to the last commit the clone has
-    /// on the first-parent line. Keep what is recorded.
+    /// or at a newer commit, because the row did not hold there. Keep what is recorded.
     Kept,
+    /// The clone is shallow, and the recorded commit cannot be placed in it, or the row
+    /// records no commit. The recorded commit may be older than the clone's oldest
+    /// commit. A full clone may place it, and see a break after it. So keep what is
+    /// recorded, the date and the commit, for a full clone to judge.
+    Shallow,
     /// The row records the commit the walk found.
     Unchanged,
     /// The row does not hold now. Remove its date and its commit.
@@ -146,7 +148,7 @@ impl Change {
             }
             Change::Later { since, .. } => Some(Some(since.clone())),
             Change::Removed => Some(None),
-            Change::Kept | Change::Unchanged | Change::Nothing => None,
+            Change::Kept | Change::Shallow | Change::Unchanged | Change::Nothing => None,
         }
     }
 }
@@ -188,10 +190,13 @@ pub fn decide(recorded: Option<&Since>, found: &Found, shallow: bool) -> Change 
         // The recorded commit is newer than the found one.
         (Recorded::After, _) if since.date <= recorded.date => Change::Earlier(since.clone()),
         (Recorded::After, _) => Change::Commit(keep_the_date()),
-        // The recorded commit cannot be placed, so only the dates are left to compare.
-        // They can show that the row held earlier. They cannot show that it broke.
+        // The recorded commit cannot be placed. A shallow clone may lack it, and lack
+        // the commits between it and the break the walk found. Writing the found commit
+        // in its place would hide it from a full clone, which could place it (#46).
+        (_, _) if shallow => Change::Shallow,
+        // So only the dates are left to compare. They can show that the row held
+        // earlier. They cannot show that it broke.
         (_, _) if since.date < recorded.date => Change::Earlier(since.clone()),
-        (_, Stopped::NoOlderCommit) if shallow => Change::Kept,
         (_, _) => Change::Commit(keep_the_date()),
     }
 }
@@ -776,7 +781,46 @@ mod tests {
             Stopped::NoOlderCommit,
             Recorded::Unplaced,
         );
-        assert_eq!(decide(Some(&recorded), &walk, true), Change::Kept);
+        assert_eq!(decide(Some(&recorded), &walk, true), Change::Shallow);
+    }
+
+    #[test]
+    fn a_shallow_clone_keeps_what_a_row_records_when_it_cannot_place_the_commit() {
+        // #46: the walk stopped at a break, and the clone does not have the recorded
+        // commit. A full clone has it, and may see that the break came after it.
+        let recorded = at("2026-01-01", "aaa");
+        let walk = found(
+            "2026-03-01",
+            "ddd",
+            broke("2026-02-01", "ccc"),
+            Recorded::Unplaced,
+        );
+        assert_eq!(decide(Some(&recorded), &walk, true), Change::Shallow);
+        // A full clone that cannot place it keeps the date, as after a squash.
+        assert_eq!(
+            decide(Some(&recorded), &walk, false),
+            Change::Commit(at("2026-01-01", "ddd"))
+        );
+        // A row with a date and no commit is left as it is too.
+        let by_day = Since {
+            date: date("2026-01-01"),
+            sha: None,
+        };
+        assert_eq!(decide(Some(&by_day), &walk, true), Change::Shallow);
+        // An earlier day does not move the date either.
+        let walk = found(
+            "2025-12-01",
+            "bbb",
+            Stopped::NoOlderCommit,
+            Recorded::Unplaced,
+        );
+        assert_eq!(decide(Some(&recorded), &walk, true), Change::Shallow);
+        // A commit the shallow clone can place is judged as in any clone.
+        let walk = found("2026-03-01", "ddd", broke("2026-02-01", "ccc"), BROKE_SINCE);
+        assert!(matches!(
+            decide(Some(&recorded), &walk, true),
+            Change::Later { .. }
+        ));
     }
 
     #[test]

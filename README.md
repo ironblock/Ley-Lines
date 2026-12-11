@@ -138,11 +138,13 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
     | It records an older commit, in any other case. | what it recorded before |
     | It records a newer commit, and the found commit's day is not after the recorded date. | the found commit and its day |
     | It records a newer commit, and the found commit's day is after the recorded date. | the found commit, beside the recorded date |
+    | Its commit cannot be placed, and the clone is shallow. | what it recorded before |
     | Its commit cannot be placed, and the found commit's day is before the recorded date. | the found commit and its day |
-    | Its commit cannot be placed, the clone is shallow, and the row held down to the last commit that the clone has on the first-parent line. | what it recorded before |
     | Its commit cannot be placed, in any other case. | the found commit, beside the recorded date |
 
-    One commit is older than another when it is an ancestor of it. A recorded commit cannot be placed when the row has no `sha`, or when that commit is neither the found commit, nor older, nor newer. A squash, a shallow clone or another line of the history can do this. A date kept from before can be older than a break that the history shows ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
+    One commit is older than another when it is an ancestor of it. A recorded commit cannot be placed when the row has no `sha`, or when that commit is neither the found commit, nor older, nor newer. A squash, a shallow clone or another line of the history can do this. In a full clone, a date kept from before can be older than a break that the history shows.
+
+    A shallow clone may not have the recorded commit. A full clone has it, and may show that the row broke after it. So a shallow clone leaves such a row as it is, and says why ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
 
     Days are committer days, in UTC, and they need not grow along the history. The output's "moved earlier" and "moved later" name cases of the table, not what the dates did. With days out of order, or of the same day, the date can move the other way, or stay.
 
