@@ -118,7 +118,7 @@ sha = "e605d06fb4f4"
 
 [[row]]
 name = "since"
-is = "the date that a row records, as the rule named earliest known sets it"
+is = "the date that a row with a command records, as the rule named earliest known sets it"
 said = [
   { by = "Claude Opus 5.5", on = 2026-12-11 },
   { by = "Corey Vixie", on = 2026-12-11 },
@@ -137,6 +137,14 @@ run = "ast-grep outline --items structure --type struct --match '^Tree$' --view 
 shows = "the struct that holds one commit's files in a temporary directory"
 since = 2026-11-10
 sha = "e605d06fb4f4"
+
+[[row]]
+name = "sha"
+is = "the commit that a row records beside its date, at which its command showed what the row says"
+said = [
+  { by = "Claude Opus 5.5", on = 2026-12-11 },
+  { by = "Corey Vixie", on = 2026-12-11 },
+]
 
 [[row]]
 name = "hidden character"
