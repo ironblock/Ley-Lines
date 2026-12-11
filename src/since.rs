@@ -12,6 +12,8 @@
 //! from before can be older than a break that the history shows.
 //!
 //! The walk registers nothing in the repository and runs none of its hooks. See `Tree`.
+//! The one file `ley since` writes is the glossary, and only inside the repository. See
+//! `target`.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -23,7 +25,7 @@ use std::time::Duration;
 use toml::value::Date;
 
 use crate::check::{self, Status};
-use crate::glossary::{Glossary, Says, Since};
+use crate::glossary::{Glossary, Says, Since, Stop};
 use crate::run::Fault;
 use crate::text::shown;
 
@@ -109,24 +111,26 @@ pub struct Walk {
 pub enum Change {
     /// The row carried no date. Record this one.
     New(Since),
-    /// The recorded commit is newer than the found one, or cannot be placed, and the
-    /// found commit's day is not after the recorded date (before it, if the commit
-    /// cannot be placed). Record the found commit and its day.
+    /// The recorded commit is newer than the found one, or cannot be placed in a full
+    /// clone, and the found commit's day is not after the recorded date (before it, if
+    /// the commit cannot be placed). Record the found commit and its day.
     Earlier(Since),
     /// The walk stopped at the recorded commit, or at a newer one, because the row did
     /// not hold there. Record the found commit and its day. With days out of order,
     /// that day can be earlier than the recorded date.
     Later { since: Since, broke: Commit },
     /// The recorded commit is newer than the found one, and the found commit's day is
-    /// after the recorded date. Or the recorded commit cannot be placed, and nothing
-    /// else fits. Keep the date, and record the commit the walk found.
+    /// after the recorded date. Or the recorded commit cannot be placed in a full clone,
+    /// and nothing else fits. Keep the date, and record the commit the walk found.
     Commit(Since),
     /// The recorded commit is older than the found one, and the walk did not stop at it,
-    /// or at a newer commit, because the row did not hold there. Or the clone is
-    /// shallow, the recorded commit cannot be placed, the found commit's day is not
-    /// before the recorded date, and the row held down to the last commit the clone has
-    /// on the first-parent line. Keep what is recorded.
+    /// or at a newer commit, because the row did not hold there. Keep what is recorded.
     Kept,
+    /// The clone is shallow, and the recorded commit cannot be placed in it, or the row
+    /// records no commit. The recorded commit may be older than the clone's oldest
+    /// commit. A full clone may place it, and see a break after it. So keep what is
+    /// recorded, the date and the commit, for a full clone to judge.
+    Shallow,
     /// The row records the commit the walk found.
     Unchanged,
     /// The row does not hold now. Remove its date and its commit.
@@ -146,7 +150,7 @@ impl Change {
             }
             Change::Later { since, .. } => Some(Some(since.clone())),
             Change::Removed => Some(None),
-            Change::Kept | Change::Unchanged | Change::Nothing => None,
+            Change::Kept | Change::Shallow | Change::Unchanged | Change::Nothing => None,
         }
     }
 }
@@ -188,16 +192,20 @@ pub fn decide(recorded: Option<&Since>, found: &Found, shallow: bool) -> Change 
         // The recorded commit is newer than the found one.
         (Recorded::After, _) if since.date <= recorded.date => Change::Earlier(since.clone()),
         (Recorded::After, _) => Change::Commit(keep_the_date()),
-        // The recorded commit cannot be placed, so only the dates are left to compare.
-        // They can show that the row held earlier. They cannot show that it broke.
+        // The recorded commit cannot be placed. A shallow clone may lack it, and lack
+        // the commits between it and the break the walk found. Writing the found commit
+        // in its place would hide it from a full clone, which could place it (#46).
+        (_, _) if shallow => Change::Shallow,
+        // So only the dates are left to compare. They can show that the row held
+        // earlier. They cannot show that it broke.
         (_, _) if since.date < recorded.date => Change::Earlier(since.clone()),
-        (_, Stopped::NoOlderCommit) if shallow => Change::Kept,
         (_, _) => Change::Commit(keep_the_date()),
     }
 }
 
-/// Walk the history and say, for each row with a command, since when it has held.
-pub fn since(glossary: &Glossary, limit: Duration) -> Result<Walk, String> {
+/// The root of the repository that holds the glossary's directory, and that directory
+/// below the root. Each has every link resolved.
+fn repository(glossary: &Glossary) -> Result<(PathBuf, PathBuf), String> {
     let dir = glossary
         .dir()
         .canonicalize()
@@ -215,6 +223,193 @@ pub fn since(glossary: &Glossary, limit: Duration) -> Result<Walk, String> {
         .strip_prefix(&root)
         .map_err(|_| "the glossary is outside its repository".to_string())?
         .to_path_buf();
+    Ok((root, below))
+}
+
+/// The file that `ley since` writes: the glossary, or the file its link leads to.
+#[derive(Debug)]
+pub struct Target {
+    /// The file, with every link on the way to it resolved.
+    path: PathBuf,
+    /// Which file it is, where the system can say.
+    id: Option<(u64, u64)>,
+}
+
+/// The file that `ley since` may write for this glossary.
+///
+/// A repository can hold a link to any place. The link can be the glossary, or a
+/// directory on the way to it. The person who runs `ley since` may not know where such a
+/// link leads, even when they name a path through it with `--glossary`.
+///
+/// So a link on the way that is in a work tree must lead to a place in that work tree,
+/// and not into `.git`. See `stays`. A link in no work tree, such as `/tmp` on macOS,
+/// was not made by a repository, and is followed.
+///
+/// The file itself must then be in the work tree of the repository that `ley since`
+/// walks. So `git status` there can show a change to it, unless git is told to ignore it.
+pub fn target(glossary: &Glossary) -> Result<Target, String> {
+    // The links in the directory part come first: the repository is found from where
+    // they lead.
+    let mut prefix = PathBuf::new();
+    for part in glossary.dir().components() {
+        prefix.push(part);
+        let is_link =
+            std::fs::symlink_metadata(&prefix).is_ok_and(|entry| entry.file_type().is_symlink());
+        if !is_link {
+            continue;
+        }
+        let link = shown(&prefix.display().to_string());
+        let parent = match prefix.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        let parent = parent
+            .canonicalize()
+            .map_err(|e| format!("{}: {e}", shown(&parent.display().to_string())))?;
+        let home = match toplevel(&parent) {
+            Some(home) => home,
+            // Git gives no answer here. That is a work tree only when a `.git` is
+            // found, as the search for a glossary finds one. Git may refuse it, for
+            // one because another user owns it. Its links are then not followed.
+            None => match crate::glossary::stop(&parent) {
+                Stop::Outside => continue,
+                Stop::Root(dir) => {
+                    return Err(format!(
+                        "{link} is a link in {}, which holds `.git`, but git does not accept that folder as a repository. `ley since` follows no link there, so nothing was written",
+                        shown(&dir.display().to_string())
+                    ));
+                }
+                Stop::Unsure(dir, e) => {
+                    return Err(format!(
+                        "{link} is a link in {}, and the file system could not say whether that folder holds `.git`. `ley since` follows no link there, so nothing was written. The file system said: {e}",
+                        shown(&dir.display().to_string())
+                    ));
+                }
+            },
+        };
+        let lands = prefix.canonicalize().map_err(|e| format!("{link}: {e}"))?;
+        stays(&link, &lands, &home)?;
+    }
+    let (root, _) = repository(glossary)?;
+    // The path may come from the command line. A line break in it is written out, so it
+    // cannot start a line of `ley`'s own.
+    let name = shown(&glossary.path.display().to_string());
+    let path = glossary
+        .path
+        .canonicalize()
+        .map_err(|e| format!("{name}: {e}"))?;
+    stays(&name, &path, &root)?;
+    let entry = std::fs::symlink_metadata(&path).map_err(|e| format!("{name}: {e}"))?;
+    // `--glossary` may name a pipe, which `write` could wait on without end.
+    if !entry.is_file() {
+        return Err(format!(
+            "{name} is not a file. `ley since` writes only a file, so nothing was written"
+        ));
+    }
+    Ok(Target {
+        path,
+        id: identity(&entry),
+    })
+}
+
+/// The root of the work tree that holds the directory `dir`, with every link resolved.
+/// None when git names no work tree there.
+fn toplevel(dir: &Path) -> Option<PathBuf> {
+    let root = git(dir, &["rev-parse", "--show-toplevel"]).ok()?;
+    PathBuf::from(root).canonicalize().ok()
+}
+
+/// Whether `ley since` may follow `link` to `lands`, in the work tree whose root is
+/// `home`. `lands` has every link resolved, and must be below `home`, and not inside
+/// `.git`. And git, asked from where `lands` is, must name `home` as the root.
+///
+/// A submodule, or another repository inside this one's directory, has a root of its own.
+fn stays(link: &str, lands: &Path, home: &Path) -> Result<(), String> {
+    let lands_shown = shown(&lands.display().to_string());
+    let home_shown = shown(&home.display().to_string());
+    let outside = |which: String| {
+        Err(format!(
+            "{link} leads to {lands_shown}, {which}. `ley since` writes no file outside the repository, so nothing was written"
+        ))
+    };
+    let Ok(below) = lands.strip_prefix(home) else {
+        return outside(format!("which is outside the repository {home_shown}"));
+    };
+    // A link can lead into `.git` under another name.
+    if below
+        .components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
+    {
+        return Err(format!(
+            "{link} leads to {lands_shown}, which is inside `.git`. `ley since` writes no file inside `.git`, so nothing was written"
+        ));
+    }
+    let dir = match lands.is_dir() {
+        true => lands,
+        false => lands.parent().unwrap_or(lands),
+    };
+    if toplevel(dir).as_deref() != Some(home) {
+        return outside(format!(
+            "which git does not count as part of the repository {home_shown}"
+        ));
+    }
+    Ok(())
+}
+
+/// Which file an entry is: its device and its number on that device.
+fn identity(entry: &std::fs::Metadata) -> Option<(u64, u64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some((entry.dev(), entry.ino()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = entry;
+        None
+    }
+}
+
+impl Target {
+    /// Write `now` in place of `was`, the text the glossary held when it was read.
+    ///
+    /// The file is opened once. The file is read and written through that one opening,
+    /// and it must be the file that `target` checked. So a link put in the glossary's place
+    /// during the walk is not followed, and a file that changed is not written. `name`
+    /// is the glossary as a message names it.
+    pub fn write(&self, name: &str, was: &str, now: &str) -> Result<(), String> {
+        use std::io::{Read, Seek, Write};
+        let failed = |e: std::io::Error| format!("{name}: {e}");
+        let changed = || {
+            format!(
+                "{name} changed while `ley since` was reading history; nothing was written. Run it again"
+            )
+        };
+        // Neither `create` nor `truncate`: a file that is not there is not made, and the
+        // file is cut short only once it is known to be the right one.
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&self.path)
+            .map_err(failed)?;
+        let entry = file.metadata().map_err(failed)?;
+        if !entry.is_file() || identity(&entry) != self.id {
+            return Err(changed());
+        }
+        let mut text = String::new();
+        file.read_to_string(&mut text).map_err(failed)?;
+        if text != was {
+            return Err(changed());
+        }
+        file.set_len(0).map_err(failed)?;
+        file.rewind().map_err(failed)?;
+        file.write_all(now.as_bytes()).map_err(failed)
+    }
+}
+
+/// Walk the history and say, for each row with a command, since when it has held.
+pub fn since(glossary: &Glossary, limit: Duration) -> Result<Walk, String> {
+    let (root, below) = repository(glossary)?;
     let commits = history(&root)?;
     let shallow = git(&root, &["rev-parse", "--is-shallow-repository"]).as_deref() == Ok("true");
 
@@ -776,7 +971,46 @@ mod tests {
             Stopped::NoOlderCommit,
             Recorded::Unplaced,
         );
-        assert_eq!(decide(Some(&recorded), &walk, true), Change::Kept);
+        assert_eq!(decide(Some(&recorded), &walk, true), Change::Shallow);
+    }
+
+    #[test]
+    fn a_shallow_clone_keeps_what_a_row_records_when_it_cannot_place_the_commit() {
+        // #46: the walk stopped at a break, and the clone does not have the recorded
+        // commit. A full clone has it, and may see that the break came after it.
+        let recorded = at("2026-01-01", "aaa");
+        let walk = found(
+            "2026-03-01",
+            "ddd",
+            broke("2026-02-01", "ccc"),
+            Recorded::Unplaced,
+        );
+        assert_eq!(decide(Some(&recorded), &walk, true), Change::Shallow);
+        // A full clone that cannot place it keeps the date, as after a squash.
+        assert_eq!(
+            decide(Some(&recorded), &walk, false),
+            Change::Commit(at("2026-01-01", "ddd"))
+        );
+        // A row with a date and no commit is left as it is too.
+        let by_day = Since {
+            date: date("2026-01-01"),
+            sha: None,
+        };
+        assert_eq!(decide(Some(&by_day), &walk, true), Change::Shallow);
+        // An earlier day does not move the date either.
+        let walk = found(
+            "2025-12-01",
+            "bbb",
+            Stopped::NoOlderCommit,
+            Recorded::Unplaced,
+        );
+        assert_eq!(decide(Some(&recorded), &walk, true), Change::Shallow);
+        // A commit the shallow clone can place is judged as in any clone.
+        let walk = found("2026-03-01", "ddd", broke("2026-02-01", "ccc"), BROKE_SINCE);
+        assert!(matches!(
+            decide(Some(&recorded), &walk, true),
+            Change::Later { .. }
+        ));
     }
 
     #[test]

@@ -138,11 +138,13 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
     | It records an older commit, in any other case. | what it recorded before |
     | It records a newer commit, and the found commit's day is not after the recorded date. | the found commit and its day |
     | It records a newer commit, and the found commit's day is after the recorded date. | the found commit, beside the recorded date |
+    | Its commit cannot be placed, and the clone is shallow. | what it recorded before |
     | Its commit cannot be placed, and the found commit's day is before the recorded date. | the found commit and its day |
-    | Its commit cannot be placed, the clone is shallow, and the row held down to the last commit that the clone has on the first-parent line. | what it recorded before |
     | Its commit cannot be placed, in any other case. | the found commit, beside the recorded date |
 
-    One commit is older than another when it is an ancestor of it. A recorded commit cannot be placed when the row has no `sha`, or when that commit is neither the found commit, nor older, nor newer. A squash, a shallow clone or another line of the history can do this. A date kept from before can be older than a break that the history shows ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
+    One commit is older than another when it is an ancestor of it. A recorded commit cannot be placed when the row has no `sha`, or when that commit is neither the found commit, nor older, nor newer. A squash, a shallow clone or another line of the history can do this. In a full clone, a date kept from before can be older than a break that the history shows.
+
+    A shallow clone may not have the recorded commit. A full clone has it, and may show that the row broke after it. So a shallow clone leaves such a row as it is, and says why ([#46](https://github.com/ironblock/Ley-Lines/issues/46)).
 
     Days are committer days, in UTC, and they need not grow along the history. The output's "moved earlier" and "moved later" name cases of the table, not what the dates did. With days out of order, or of the same day, the date can move the other way, or stay.
 
@@ -222,7 +224,7 @@ A directory is one such kind, and so is a link that leads nowhere. When `ley` ca
 So the search stops at the root. Three things can still lead it to a file that is not the project's:
 
 - Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `GLOSSARY.toml` or `ley.toml` there when it finds none nearer.
-- A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it.
+- A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it. `ley` then reads the file that the link leads to. `ley since` does not write that file.
 - You may reach the current directory through a link that leads out of the repository. The current directory is then where the link leads, and the search starts there.
 
 ## The commands
@@ -364,6 +366,16 @@ Your files, your index and your HEAD stay as they were. If it is stopped half wa
 Git checks those files out the way it would for you. So it runs the filters that your git settings name for checking files out. It also fetches what a commit needs and the clone does not have. That means large files kept by git-lfs, and files that a partial clone left out.
 
 Those fetched files are the only things a walk adds to the repository.
+
+The glossary may be a link, and so may a directory on the way to it. `ley since` follows a link that is in a repository only when the link leads to a place in that same repository, and not inside `.git`. The same repository means that git, asked from that place, names the same root. So a link into a submodule, or into another repository inside this one's directory, is not followed either.
+
+A link that is in no repository, such as `/tmp` on macOS, is followed. When a link is not followed, `ley since` says why, walks no history, and writes nothing. The same holds when `--glossary` names a path through a link. The repository made the link, and you may not know where it leads.
+
+A link is not followed either when a folder at or above it holds `.git` that git does not accept as a repository. A link from one work tree into another is not followed, even from a home directory: name the real path, or `cd` there. A `..` after a link counts from where the link leads: name the real path, or put no `..` after a link.
+
+Before it writes, `ley since` opens the file again, and checks that its text has not changed. Then `ley since` writes through that open file.
+
+On Linux, macOS and other Unix systems, `ley since` also checks that the open file is the one it checked before the walk. So there, a link that takes the glossary's place during the walk is not followed. On other systems, `ley since` checks only the text, and may follow such a link.
 
 `ley since` judges commits, and `ley check` judges the files in front of you. A row can be about a file that is in no commit, such as a file a build writes or a file inside a submodule. Such a row can hold for `ley check` and still cannot be dated. `ley since` says that such a row does not hold at the current commit.
 
