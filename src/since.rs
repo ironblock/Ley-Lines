@@ -12,6 +12,8 @@
 //! from before can be older than a break that the history shows.
 //!
 //! The walk registers nothing in the repository and runs none of its hooks. See `Tree`.
+//! The one file `ley since` writes is the glossary, and only inside the repository. See
+//! `target`.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -201,8 +203,9 @@ pub fn decide(recorded: Option<&Since>, found: &Found, shallow: bool) -> Change 
     }
 }
 
-/// Walk the history and say, for each row with a command, since when it has held.
-pub fn since(glossary: &Glossary, limit: Duration) -> Result<Walk, String> {
+/// The root of the repository that holds the glossary's directory, and that directory
+/// below the root. Each has every link resolved.
+fn repository(glossary: &Glossary) -> Result<(PathBuf, PathBuf), String> {
     let dir = glossary
         .dir()
         .canonicalize()
@@ -220,6 +223,117 @@ pub fn since(glossary: &Glossary, limit: Duration) -> Result<Walk, String> {
         .strip_prefix(&root)
         .map_err(|_| "the glossary is outside its repository".to_string())?
         .to_path_buf();
+    Ok((root, below))
+}
+
+/// The file that `ley since` writes: the glossary, or the file its link leads to.
+#[derive(Debug)]
+pub struct Target {
+    /// The file, with every link on the way to it resolved.
+    path: PathBuf,
+    /// Which file it is, where the system can say.
+    id: Option<(u64, u64)>,
+}
+
+/// The file that `ley since` may write for this glossary.
+///
+/// The glossary may be a link. A repository can hold a link to any file. The person who
+/// runs `ley since` may not know where it leads, even when they name the link with
+/// `--glossary`. So `ley since` writes through a link only to a file in the repository
+/// that holds the glossary's directory, and not inside `.git`. Git shows a change to that
+/// file, as it shows a change to the glossary itself.
+pub fn target(glossary: &Glossary) -> Result<Target, String> {
+    let (root, _) = repository(glossary)?;
+    // The path may come from the command line. A line break in it is written out, so it
+    // cannot start a line of `ley`'s own.
+    let name = shown(&glossary.path.display().to_string());
+    let path = glossary
+        .path
+        .canonicalize()
+        .map_err(|e| format!("{name}: {e}"))?;
+    let shown_path = shown(&path.display().to_string());
+    let Ok(below) = path.strip_prefix(&root) else {
+        return Err(format!(
+            "{name} leads to {shown_path}, which is outside the repository {}. `ley since` writes no file outside the repository, so nothing was written",
+            shown(&root.display().to_string())
+        ));
+    };
+    // A link can lead into `.git` under another name.
+    if below
+        .components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
+    {
+        return Err(format!(
+            "{name} leads to {shown_path}, which is inside `.git`. `ley since` writes no file inside `.git`, so nothing was written"
+        ));
+    }
+    let entry = std::fs::symlink_metadata(&path).map_err(|e| format!("{name}: {e}"))?;
+    // `--glossary` may name a pipe, which `write` could wait on without end.
+    if !entry.is_file() {
+        return Err(format!(
+            "{name} is not a file. `ley since` writes only a file, so nothing was written"
+        ));
+    }
+    Ok(Target {
+        path,
+        id: identity(&entry),
+    })
+}
+
+/// Which file an entry is: its device and its number on that device.
+fn identity(entry: &std::fs::Metadata) -> Option<(u64, u64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some((entry.dev(), entry.ino()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = entry;
+        None
+    }
+}
+
+impl Target {
+    /// Write `now` in place of `was`, the text the glossary held when it was read.
+    ///
+    /// The file is opened once. The file is read and written through that one opening,
+    /// and it must be the file that `target` checked. So a link put in the glossary's place
+    /// during the walk is not followed, and a file that changed is not written. `name`
+    /// is the glossary as a message names it.
+    pub fn write(&self, name: &str, was: &str, now: &str) -> Result<(), String> {
+        use std::io::{Read, Seek, Write};
+        let failed = |e: std::io::Error| format!("{name}: {e}");
+        let changed = || {
+            format!(
+                "{name} changed while `ley since` was reading history; nothing was written. Run it again"
+            )
+        };
+        // Neither `create` nor `truncate`: a file that is not there is not made, and the
+        // file is cut short only once it is known to be the right one.
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&self.path)
+            .map_err(failed)?;
+        let entry = file.metadata().map_err(failed)?;
+        if !entry.is_file() || identity(&entry) != self.id {
+            return Err(changed());
+        }
+        let mut text = String::new();
+        file.read_to_string(&mut text).map_err(failed)?;
+        if text != was {
+            return Err(changed());
+        }
+        file.set_len(0).map_err(failed)?;
+        file.rewind().map_err(failed)?;
+        file.write_all(now.as_bytes()).map_err(failed)
+    }
+}
+
+/// Walk the history and say, for each row with a command, since when it has held.
+pub fn since(glossary: &Glossary, limit: Duration) -> Result<Walk, String> {
+    let (root, below) = repository(glossary)?;
     let commits = history(&root)?;
     let shallow = git(&root, &["rev-parse", "--is-shallow-repository"]).as_deref() == Ok("true");
 

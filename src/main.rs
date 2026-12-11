@@ -218,6 +218,11 @@ enum Cmd {
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
     ///
+    /// When the glossary is a link, `ley since` writes the file it leads to only
+    /// when that file is in the repository, and not inside `.git`. Otherwise it
+    /// says why, walks no history, and writes nothing. The same holds when
+    /// `--glossary` names the link.
+    ///
     /// A row that `ley` does not check keeps what it records. A row that does
     /// not hold at the current commit loses its date and its commit. So does
     /// every checked row when the glossary's directory is not in that commit.
@@ -504,6 +509,9 @@ fn show_rows(glossary: &Glossary, words: &[String]) -> ExitCode {
 }
 
 fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> {
+    // Before the walk, which can be long: the file that would be written must be one
+    // that `ley since` may write.
+    let target = since::target(glossary)?;
     let walk = since::since(glossary, run::LIMIT)?;
     // The path may come from the command line. A line break in it is written out, so it
     // cannot start a line of `ley`'s own.
@@ -602,7 +610,7 @@ fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> 
             count(updates.len() as u64, "row", "rows")
         );
     } else {
-        write(glossary, &updates)?;
+        write(glossary, &target, &file, &updates)?;
         println!(
             "Recorded {} in {file}.",
             count(updates.len() as u64, "row", "rows")
@@ -615,17 +623,14 @@ fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> 
     })
 }
 
-fn write(glossary: &Glossary, updates: &[(usize, Option<glossary::Since>)]) -> Result<(), String> {
-    let path = &glossary.path;
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    // The updates name rows by their position in the glossary as it was when the walk began.
-    if text != glossary.text {
-        return Err(format!(
-            "{} changed while `ley since` was reading history; nothing was written. Run it again",
-            path.display()
-        ));
-    }
-    let text = glossary::record_since(&text, updates)?;
+/// Record the updates in the glossary. `file` is the glossary as a message names it.
+fn write(
+    glossary: &Glossary,
+    target: &since::Target,
+    file: &str,
+    updates: &[(usize, Option<glossary::Since>)],
+) -> Result<(), String> {
+    let text = glossary::record_since(&glossary.text, updates)?;
     // Never write a glossary that `ley` itself would refuse.
     if let Err(problems) = glossary::parse(&text) {
         return Err(format!(
@@ -633,7 +638,9 @@ fn write(glossary: &Glossary, updates: &[(usize, Option<glossary::Since>)]) -> R
             problems[0].message
         ));
     }
-    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    // The updates name rows by their position in the glossary as it was when the walk
+    // began. `write` writes nothing when the file no longer holds that text.
+    target.write(file, &glossary.text, &text)
 }
 
 #[cfg(test)]

@@ -1128,6 +1128,134 @@ fn since_leaves_a_row_as_it_is_when_a_shallow_clone_cannot_place_its_commit() {
     assert_eq!(stdout(&ley(&history.dir, &["since", "--dry-run"])), full);
 }
 
+/// A repository whose `GLOSSARY.toml` is a link to `target`, with its first commit, where
+/// the row holds.
+#[cfg(unix)]
+fn history_with_a_linked_glossary(target: &str) -> (History, String) {
+    let history = History::new();
+    let first = history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    std::os::unix::fs::symlink(target, history.dir.join("GLOSSARY.toml")).unwrap();
+    (history, first)
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_no_file_outside_the_repository_through_a_link() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let (history, _) = history_with_a_linked_glossary("../elsewhere.toml");
+    let elsewhere = history.dir.with_file_name("elsewhere.toml");
+    fs::write(&elsewhere, alpha_glossary("")).unwrap();
+    history.commit_all("2026-02-01");
+    let expected = format!(
+        "ley: GLOSSARY.toml leads to {}, which is outside the repository {}. `ley since` writes no file outside the repository, so nothing was written\n",
+        elsewhere.canonicalize().unwrap().display(),
+        history.dir.canonicalize().unwrap().display()
+    );
+    // The search finds the link, or `--glossary` names it. The repository made the
+    // link either way.
+    for args in [&["since"][..], &["--glossary", "GLOSSARY.toml", "since"]] {
+        let output = ley(&history.dir, args);
+        assert_eq!(stderr(&output), expected, "{args:?}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert_eq!(fs::read_to_string(&elsewhere).unwrap(), alpha_glossary(""));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_no_file_inside_git_through_a_link() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let (history, _) = history_with_a_linked_glossary(".git/ley.toml");
+    let inside = history.dir.join(".git/ley.toml");
+    fs::write(&inside, alpha_glossary("")).unwrap();
+    let output = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: GLOSSARY.toml leads to {}, which is inside `.git`. `ley since` writes no file inside `.git`, so nothing was written\n",
+            inside.canonicalize().unwrap().display()
+        )
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(fs::read_to_string(&inside).unwrap(), alpha_glossary(""));
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_through_a_link_that_stays_in_the_repository() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let (history, first) = history_with_a_linked_glossary("docs/GLOSSARY.toml");
+    fs::create_dir(history.dir.join("docs")).unwrap();
+    fs::write(history.dir.join("docs/GLOSSARY.toml"), alpha_glossary("")).unwrap();
+    history.commit_all("2026-02-01");
+    let output = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "GLOSSARY.toml:1: \"alpha\": true since at least 2026-01-01 (commit {}, the oldest commit here): new\nRecorded 1 row in GLOSSARY.toml.\n",
+            &first[..12]
+        )
+    );
+    assert!(output.status.success());
+    // The file the link leads to is written, and the link is still a link.
+    assert_eq!(
+        fs::read_to_string(history.dir.join("docs/GLOSSARY.toml")).unwrap(),
+        alpha_glossary(&recorded("2026-01-01", &first))
+    );
+    let link = fs::symlink_metadata(history.dir.join("GLOSSARY.toml")).unwrap();
+    assert!(link.file_type().is_symlink());
+}
+
+#[cfg(unix)]
+#[test]
+fn since_does_not_write_through_a_link_put_in_the_glossarys_place_during_the_walk() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-02-01");
+    // A file outside the repository with the same text.
+    let elsewhere = history.dir.with_file_name("elsewhere.toml");
+    fs::write(&elsewhere, alpha_glossary("")).unwrap();
+
+    // An rg that puts a link to that file in the glossary's place, the first time it runs.
+    // PATH holds only git and rg, so the script names `ln` in full.
+    let glossary = history.dir.join("ley.toml");
+    let bin = history.dir.with_file_name("bin");
+    let script = format!(
+        "#!/bin/sh\nif [ ! -L '{glossary}' ]; then /bin/ln -sf '{elsewhere}' '{glossary}'; fi\nexec '{rg}' \"$@\"\n",
+        glossary = glossary.display(),
+        elsewhere = elsewhere.display(),
+        rg = common::path_of("rg")
+    );
+    common::path_with_git_and(&bin, &[("rg", &script)]);
+    let output = ley_command(&history.dir)
+        .arg("since")
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert!(
+        fs::symlink_metadata(&glossary)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(
+        stderr(&output),
+        "ley: ley.toml changed while `ley since` was reading history; nothing was written. Run it again\n"
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(fs::read_to_string(&elsewhere).unwrap(), alpha_glossary(""));
+}
+
 #[test]
 fn since_moves_a_date_later_only_past_a_commit_where_the_row_broke() {
     if !have(&["rg", "git"]) {

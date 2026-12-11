@@ -224,7 +224,7 @@ A directory is one such kind, and so is a link that leads nowhere. When `ley` ca
 So the search stops at the root. Three things can still lead it to a file that is not the project's:
 
 - Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `GLOSSARY.toml` or `ley.toml` there when it finds none nearer.
-- A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it.
+- A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it. `ley` then reads the file that the link leads to. `ley since` does not write that file.
 - You may reach the current directory through a link that leads out of the repository. The current directory is then where the link leads, and the search starts there.
 
 ## The commands
@@ -366,6 +366,12 @@ Your files, your index and your HEAD stay as they were. If it is stopped half wa
 Git checks those files out the way it would for you. So it runs the filters that your git settings name for checking files out. It also fetches what a commit needs and the clone does not have. That means large files kept by git-lfs, and files that a partial clone left out.
 
 Those fetched files are the only things a walk adds to the repository.
+
+The glossary may be a link. Then `ley since` writes the file that the link leads to, but only when that file is in the repository and not inside `.git`. The repository is the one that holds the glossary's directory. Otherwise `ley since` says why, walks no history, and writes nothing.
+
+The same holds when `--glossary` names a link. The repository made the link, and you may not know where it leads.
+
+Before it writes, `ley since` opens the file again. `ley since` checks that this file is the one it checked before the walk, and that its text has not changed. Then `ley since` writes through that open file. So a link that takes the glossary's place during the walk is not followed.
 
 `ley since` judges commits, and `ley check` judges the files in front of you. A row can be about a file that is in no commit, such as a file a build writes or a file inside a submodule. Such a row can hold for `ley check` and still cannot be dated. `ley since` says that such a row does not hold at the current commit.
 
