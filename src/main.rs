@@ -218,10 +218,14 @@ enum Cmd {
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
     ///
-    /// When the glossary is a link, `ley since` writes the file it leads to only
-    /// when that file is in the repository, and not inside `.git`. Otherwise it
-    /// says why, walks no history, and writes nothing. The same holds when
-    /// `--glossary` names the link.
+    /// The glossary may be a link, and so may a directory on the way to it. A
+    /// link that is in a repository is followed only to a place in that same
+    /// repository: not into `.git`, a submodule or another repository. A link in
+    /// no repository is followed.
+    ///
+    /// When a link is not followed, `ley since` says why, walks no history, and
+    /// writes nothing. The same holds when `--glossary` names a path through a
+    /// link.
     ///
     /// A row that `ley` does not check keeps what it records. A row that does
     /// not hold at the current commit loses its date and its commit. So does

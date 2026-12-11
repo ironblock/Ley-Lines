@@ -237,12 +237,38 @@ pub struct Target {
 
 /// The file that `ley since` may write for this glossary.
 ///
-/// The glossary may be a link. A repository can hold a link to any file. The person who
-/// runs `ley since` may not know where it leads, even when they name the link with
-/// `--glossary`. So `ley since` writes through a link only to a file in the repository
-/// that holds the glossary's directory, and not inside `.git`. Git shows a change to that
-/// file, as it shows a change to the glossary itself.
+/// A repository can hold a link to any place. The link can be the glossary, or a
+/// directory on the way to it. The person who runs `ley since` may not know where such a
+/// link leads, even when they name a path through it with `--glossary`.
+///
+/// So a link on the way that is in a work tree must lead to a place in that work tree,
+/// and not into `.git`. See `stays`. A link in no work tree, such as `/tmp` on macOS,
+/// was not made by a repository, and is followed.
+///
+/// The file itself must then be in the work tree of the repository that `ley since`
+/// walks. So `git status` there can show a change to it, unless git is told to ignore it.
 pub fn target(glossary: &Glossary) -> Result<Target, String> {
+    // The links in the directory part come first: the repository is found from where
+    // they lead.
+    let mut prefix = PathBuf::new();
+    for part in glossary.dir().components() {
+        prefix.push(part);
+        let is_link =
+            std::fs::symlink_metadata(&prefix).is_ok_and(|entry| entry.file_type().is_symlink());
+        if !is_link {
+            continue;
+        }
+        let link = shown(&prefix.display().to_string());
+        let parent = match prefix.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        let Some(home) = parent.canonicalize().ok().and_then(|dir| toplevel(&dir)) else {
+            continue;
+        };
+        let lands = prefix.canonicalize().map_err(|e| format!("{link}: {e}"))?;
+        stays(&link, &lands, &home)?;
+    }
     let (root, _) = repository(glossary)?;
     // The path may come from the command line. A line break in it is written out, so it
     // cannot start a line of `ley`'s own.
@@ -251,22 +277,7 @@ pub fn target(glossary: &Glossary) -> Result<Target, String> {
         .path
         .canonicalize()
         .map_err(|e| format!("{name}: {e}"))?;
-    let shown_path = shown(&path.display().to_string());
-    let Ok(below) = path.strip_prefix(&root) else {
-        return Err(format!(
-            "{name} leads to {shown_path}, which is outside the repository {}. `ley since` writes no file outside the repository, so nothing was written",
-            shown(&root.display().to_string())
-        ));
-    };
-    // A link can lead into `.git` under another name.
-    if below
-        .components()
-        .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
-    {
-        return Err(format!(
-            "{name} leads to {shown_path}, which is inside `.git`. `ley since` writes no file inside `.git`, so nothing was written"
-        ));
-    }
+    stays(&name, &path, &root)?;
     let entry = std::fs::symlink_metadata(&path).map_err(|e| format!("{name}: {e}"))?;
     // `--glossary` may name a pipe, which `write` could wait on without end.
     if !entry.is_file() {
@@ -278,6 +289,50 @@ pub fn target(glossary: &Glossary) -> Result<Target, String> {
         path,
         id: identity(&entry),
     })
+}
+
+/// The root of the work tree that holds the directory `dir`, with every link resolved.
+/// None when git names no work tree there.
+fn toplevel(dir: &Path) -> Option<PathBuf> {
+    let root = git(dir, &["rev-parse", "--show-toplevel"]).ok()?;
+    PathBuf::from(root).canonicalize().ok()
+}
+
+/// Whether `ley since` may follow `link` to `lands`, in the work tree whose root is
+/// `home`. `lands` has every link resolved, and must be below `home`, and not inside
+/// `.git`. And git, asked from where `lands` is, must name `home` as the root.
+///
+/// A submodule, or another repository inside this one's directory, has a root of its own.
+fn stays(link: &str, lands: &Path, home: &Path) -> Result<(), String> {
+    let lands_shown = shown(&lands.display().to_string());
+    let home_shown = shown(&home.display().to_string());
+    let outside = |which: String| {
+        Err(format!(
+            "{link} leads to {lands_shown}, {which}. `ley since` writes no file outside the repository, so nothing was written"
+        ))
+    };
+    let Ok(below) = lands.strip_prefix(home) else {
+        return outside(format!("which is outside the repository {home_shown}"));
+    };
+    // A link can lead into `.git` under another name.
+    if below
+        .components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
+    {
+        return Err(format!(
+            "{link} leads to {lands_shown}, which is inside `.git`. `ley since` writes no file inside `.git`, so nothing was written"
+        ));
+    }
+    let dir = match lands.is_dir() {
+        true => lands,
+        false => lands.parent().unwrap_or(lands),
+    };
+    if toplevel(dir).as_deref() != Some(home) {
+        return outside(format!(
+            "which git does not count as part of the repository {home_shown}"
+        ));
+    }
+    Ok(())
 }
 
 /// Which file an entry is: its device and its number on that device.

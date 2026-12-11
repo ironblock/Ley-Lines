@@ -1215,6 +1215,134 @@ fn since_writes_through_a_link_that_stays_in_the_repository() {
 
 #[cfg(unix)]
 #[test]
+fn since_follows_no_directory_link_into_another_repository() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    // Another repository, with a glossary whose row holds there.
+    let other = History::new();
+    other.commit("src/words.txt", "alpha\n", "2026-01-01");
+    other.commit("GLOSSARY.toml", &alpha_glossary(""), "2026-01-02");
+    // This repository holds a link to it, and `--glossary` names a path through the link.
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    std::os::unix::fs::symlink(&other.dir, history.dir.join("docs")).unwrap();
+    history.commit_all("2026-02-01");
+    let output = ley(&history.dir, &["--glossary", "docs/GLOSSARY.toml", "since"]);
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: docs leads to {}, which is outside the repository {}. `ley since` writes no file outside the repository, so nothing was written\n",
+            other.dir.canonicalize().unwrap().display(),
+            history.dir.canonicalize().unwrap().display()
+        )
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        fs::read_to_string(other.dir.join("GLOSSARY.toml")).unwrap(),
+        alpha_glossary("")
+    );
+
+    // A directory link that stays in the repository is followed.
+    let history = History::new();
+    fs::create_dir_all(history.dir.join("handbook/src")).unwrap();
+    let first = history.commit("handbook/src/words.txt", "alpha\n", "2026-01-01");
+    fs::write(
+        history.dir.join("handbook/GLOSSARY.toml"),
+        alpha_glossary(""),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink("handbook", history.dir.join("docs")).unwrap();
+    history.commit_all("2026-02-01");
+    // So is a link that is in no repository, as `/tmp` is on macOS.
+    let alias = history.dir.with_file_name("alias");
+    std::os::unix::fs::symlink(&history.dir, &alias).unwrap();
+    let named = alias.join("docs/GLOSSARY.toml");
+    let named = named.to_str().unwrap();
+    let output = ley(&history.dir, &["--glossary", named, "since"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{named}:1: \"alpha\": true since at least 2026-01-01 (commit {}, the oldest commit here): new\nRecorded 1 row in {named}.\n",
+            &first[..12]
+        )
+    );
+    assert!(output.status.success());
+    assert_eq!(
+        fs::read_to_string(history.dir.join("handbook/GLOSSARY.toml")).unwrap(),
+        alpha_glossary(&recorded("2026-01-01", &first))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_no_file_that_git_counts_as_part_of_another_repository() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let refused = |history: &History, inner: &str| {
+        let output = ley(&history.dir, &["since"]);
+        let root = history.dir.canonicalize().unwrap();
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "ley: GLOSSARY.toml leads to {}, which git does not count as part of the repository {}. `ley since` writes no file outside the repository, so nothing was written\n",
+                root.join(inner).join("GLOSSARY.toml").display(),
+                root.display()
+            )
+        );
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(
+            fs::read_to_string(history.dir.join(inner).join("GLOSSARY.toml")).unwrap(),
+            alpha_glossary("")
+        );
+    };
+
+    // A repository inside this one's directory, which this one ignores.
+    let (history, _) = history_with_a_linked_glossary("nested/GLOSSARY.toml");
+    fs::write(history.dir.join(".gitignore"), "nested/\n").unwrap();
+    history.commit_all("2026-02-01");
+    history.git(&["init", "--quiet", "nested"], "");
+    fs::write(history.dir.join("nested/GLOSSARY.toml"), alpha_glossary("")).unwrap();
+    refused(&history, "nested");
+
+    // A submodule.
+    let sub = History::new();
+    sub.commit("GLOSSARY.toml", &alpha_glossary(""), "2026-01-01");
+    let (history, _) = history_with_a_linked_glossary("sub/GLOSSARY.toml");
+    let url = format!("file://{}", sub.dir.display());
+    history.git(&["submodule", "add", "--quiet", &url, "sub"], "");
+    history.commit_all("2026-02-01");
+    refused(&history, "sub");
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_only_a_file() {
+    if !have(&["rg", "git", "mkfifo"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    let made = Command::new("mkfifo")
+        .arg(history.dir.join("glossary.pipe"))
+        .status()
+        .unwrap();
+    assert!(made.success());
+    // Something writes the glossary into the pipe, and `ley` reads it from there. The
+    // thread is not joined: if `ley` never opened the pipe, a join would wait forever.
+    let pipe = history.dir.join("glossary.pipe");
+    std::thread::spawn(move || fs::write(pipe, alpha_glossary("")));
+    let output = ley(&history.dir, &["--glossary", "glossary.pipe", "since"]);
+    assert_eq!(
+        stderr(&output),
+        "ley: glossary.pipe is not a file. `ley since` writes only a file, so nothing was written\n"
+    );
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[cfg(unix)]
+#[test]
 fn since_does_not_write_through_a_link_put_in_the_glossarys_place_during_the_walk() {
     if !have(&["rg", "git"]) {
         return;

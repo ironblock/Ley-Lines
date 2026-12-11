@@ -367,11 +367,13 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 Those fetched files are the only things a walk adds to the repository.
 
-The glossary may be a link. Then `ley since` writes the file that the link leads to, but only when that file is in the repository and not inside `.git`. The repository is the one that holds the glossary's directory. Otherwise `ley since` says why, walks no history, and writes nothing.
+The glossary may be a link, and so may a directory on the way to it. `ley since` follows a link that is in a repository only when the link leads to a place in that same repository, and not inside `.git`. The same repository means that git, asked from that place, names the same root. So a link into a submodule, or into another repository inside this one's directory, is not followed either.
 
-The same holds when `--glossary` names a link. The repository made the link, and you may not know where it leads.
+A link that is in no repository, such as `/tmp` on macOS, is followed. When a link is not followed, `ley since` says why, walks no history, and writes nothing. The same holds when `--glossary` names a path through a link. The repository made the link, and you may not know where it leads.
 
-Before it writes, `ley since` opens the file again. `ley since` checks that this file is the one it checked before the walk, and that its text has not changed. Then `ley since` writes through that open file. So a link that takes the glossary's place during the walk is not followed.
+Before it writes, `ley since` opens the file again, and checks that its text has not changed. Then `ley since` writes through that open file.
+
+On Linux, macOS and other Unix systems, `ley since` also checks that the open file is the one it checked before the walk. So there, a link that takes the glossary's place during the walk is not followed. On other systems, `ley since` checks only the text, and may follow such a link.
 
 `ley since` judges commits, and `ley check` judges the files in front of you. A row can be about a file that is in no commit, such as a file a build writes or a file inside a submodule. Such a row can hold for `ley check` and still cannot be dated. `ley since` says that such a row does not hold at the current commit.
 
