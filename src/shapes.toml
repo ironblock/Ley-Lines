@@ -26,12 +26,19 @@ counts = "lines"
 needs_path = true
 # `ley` adds these, so that what is counted depends on the repository and not on the
 # machine: no personal ripgrep configuration file, no personal list of ignored files.
-adds = ["--no-config", "--no-ignore-global", "--no-ignore-exclude"]
+#
+# The glob leaves out every entry named `.git`, at any depth, and nothing else. An
+# ignore file, such as `.ignore`, `.rgignore` or `.gitignore`, can name `.git` as a
+# path to search. A glob given on the command line outranks every ignore file.
+#
+# The glob matches `.git` in any mix of capitals. Where the file system does not
+# tell capitals apart, git still uses its directory when it is named `.GIT`.
+adds = ["--no-config", "--no-ignore-global", "--no-ignore-exclude", "--glob=![.][gG][iI][tT]"]
 # A glob that includes files, even one as plain as `*`, makes rg search what git
 # ignores and what is hidden, `.git` among it. Those differ from one machine to the
-# next. So a row's glob may only leave files out: `-g '!*.md'`. `ley` does not
-# add a glob of its own to mend a row: it would then check another search than the
-# one the row shows.
+# next. So a row's glob may only leave files out: `-g '!*.md'`. Such a glob cannot
+# bring `.git` back. `ley` does not mend a row whose glob includes files: it would
+# then check another search than the one the row shows.
 only_excluding = ["-g", "--glob"]
 # The first word that is not a flag is the pattern, unless one of these is present.
 no_pattern_with = ["-e", "--regexp", "--files"]
@@ -58,8 +65,9 @@ options = [
 [[shape]]
 program = "ast-grep"
 sub = "run"
-adds = ["--no-ignore", "global", "--no-ignore", "exclude"]
-# As for rg: a glob may only leave files out.
+adds = ["--no-ignore", "global", "--no-ignore", "exclude", "--globs=![.][gG][iI][tT]"]
+# As for rg: the added glob keeps every search out of `.git`. A row's glob may only
+# leave files out. ast-grep reads `.ignore` and `.gitignore`, but not `.rgignore`.
 only_excluding = ["--globs"]
 about = "match a code pattern; each match is one result"
 counts = "json-lines"
@@ -76,7 +84,7 @@ options = [
 [[shape]]
 program = "ast-grep"
 sub = "scan"
-adds = ["--no-ignore", "global", "--no-ignore", "exclude"]
+adds = ["--no-ignore", "global", "--no-ignore", "exclude", "--globs=![.][gG][iI][tT]"]
 only_excluding = ["--globs"]
 about = "match a rule; each match is one result"
 counts = "json-lines"
@@ -94,7 +102,7 @@ rejection = { status = 8, opens = ["Error: Cannot parse rule "] }
 [[shape]]
 program = "ast-grep"
 sub = "outline"
-adds = ["--no-ignore", "global", "--no-ignore", "exclude"]
+adds = ["--no-ignore", "global", "--no-ignore", "exclude", "--globs=![.][gG][iI][tT]"]
 only_excluding = ["--globs"]
 about = "list the symbols in files; each top-level symbol is one result"
 counts = "json-items"
