@@ -41,6 +41,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 - The links to Kung Fu point to where its runs moved. ([#13](https://github.com/ironblock/Ley-Lines/pull/13))
 - Ideas that wait for a condition are issues with the label `parked`, not lines in `LATER.md`. ([#35](https://github.com/ironblock/Ley-Lines/pull/35))
 - This changelog is new, and so is `CONTRIBUTING.md`, which says how to make a release. ([#48](https://github.com/ironblock/Ley-Lines/pull/48))
+- `SECURITY.md` says how to report a security problem in private. ([#49](https://github.com/ironblock/Ley-Lines/pull/49))
 
 ## [0.1.0] - 2026-12-06
 
