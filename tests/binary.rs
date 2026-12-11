@@ -1165,9 +1165,386 @@ fn since_keeps_a_recorded_date_in_a_shallow_clone() {
     let output = ley(&shallow, &["since"]);
     assert_eq!(
         stdout(&output),
-        "ley.toml:1: \"alpha\": the recorded date is kept: this clone holds only part of the history\nNothing to record.\n"
+        "ley.toml:1: \"alpha\": the recorded date is kept: this clone holds only part of the history, and cannot place the commit the row records\nNothing to record.\n"
     );
     assert_eq!(fs::read_to_string(shallow.join("ley.toml")).unwrap(), text);
+}
+
+#[test]
+fn since_leaves_a_row_as_it_is_when_a_shallow_clone_cannot_place_its_commit() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    // The case in #46. The row held, broke and held again, all after the recorded commit.
+    let history = History::new();
+    let held = history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    // The second row records a date and no commit.
+    let glossary = format!(
+        "{}\n{}",
+        alpha_glossary(&recorded("2026-01-01", &held)),
+        "[[row]]\nname = \"alpha by day\"\nrun = \"rg -n -F alpha src\"\nshows = \"the line with alpha\"\nsince = 2026-01-01\n"
+    );
+    history.commit("ley.toml", &glossary, "2026-01-02");
+    let broke = history.commit("src/words.txt", "beta\n", "2026-02-01");
+    let again = history.commit("src/words.txt", "alpha\n", "2026-03-01");
+    history.commit("src/other.txt", "other\n", "2026-04-01");
+
+    // The full history places the recorded commit, and shows the break after it.
+    let full = format!(
+        "ley.toml:1: \"alpha\": true since at least 2026-03-01 (commit {again}, held at 2 commits): moved later, because the row did not hold at commit {broke}\n\
+         ley.toml:8: \"alpha by day\": true since at least 2026-01-01: the date is kept, and the commit is now {again}, the oldest at which the walk found the row to hold\n\
+         2 rows would change.\n",
+        again = &again[..12],
+        broke = &broke[..12]
+    );
+    assert_eq!(stdout(&ley(&history.dir, &["since", "--dry-run"])), full);
+
+    // A clone of the last three commits holds the break, and not the recorded commit.
+    // It leaves both rows as they are, so a full clone can still move the date later.
+    let shallow = history.clone_to("shallow", &["--depth", "3"]);
+    let output = ley(&shallow, &["since"]);
+    assert_eq!(
+        stdout(&output),
+        "ley.toml:1: \"alpha\": the recorded date is kept: this clone holds only part of the history, and cannot place the commit the row records\n\
+         ley.toml:8: \"alpha by day\": the recorded date is kept: this clone holds only part of the history, and the row records no commit\n\
+         Nothing to record.\n"
+    );
+    assert!(output.status.success());
+    assert_eq!(
+        fs::read_to_string(shallow.join("ley.toml")).unwrap(),
+        glossary
+    );
+    assert_eq!(stdout(&ley(&history.dir, &["since", "--dry-run"])), full);
+}
+
+/// A repository whose `GLOSSARY.toml` is a link to `target`, with its first commit, where
+/// the row holds.
+#[cfg(unix)]
+fn history_with_a_linked_glossary(target: &str) -> (History, String) {
+    let history = History::new();
+    let first = history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    std::os::unix::fs::symlink(target, history.dir.join("GLOSSARY.toml")).unwrap();
+    (history, first)
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_no_file_outside_the_repository_through_a_link() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let (history, _) = history_with_a_linked_glossary("../elsewhere.toml");
+    let elsewhere = history.dir.with_file_name("elsewhere.toml");
+    fs::write(&elsewhere, alpha_glossary("")).unwrap();
+    history.commit_all("2026-02-01");
+    let expected = format!(
+        "ley: GLOSSARY.toml leads to {}, which is outside the repository {}. `ley since` writes no file outside the repository, so nothing was written\n",
+        elsewhere.canonicalize().unwrap().display(),
+        history.dir.canonicalize().unwrap().display()
+    );
+    // The search finds the link, or `--glossary` names it. The repository made the
+    // link either way.
+    for args in [&["since"][..], &["--glossary", "GLOSSARY.toml", "since"]] {
+        let output = ley(&history.dir, args);
+        assert_eq!(stderr(&output), expected, "{args:?}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert_eq!(fs::read_to_string(&elsewhere).unwrap(), alpha_glossary(""));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_no_file_inside_git_through_a_link() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let (history, _) = history_with_a_linked_glossary(".git/ley.toml");
+    let inside = history.dir.join(".git/ley.toml");
+    fs::write(&inside, alpha_glossary("")).unwrap();
+    let output = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: GLOSSARY.toml leads to {}, which is inside `.git`. `ley since` writes no file inside `.git`, so nothing was written\n",
+            inside.canonicalize().unwrap().display()
+        )
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(fs::read_to_string(&inside).unwrap(), alpha_glossary(""));
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_through_a_link_that_stays_in_the_repository() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let (history, first) = history_with_a_linked_glossary("docs/GLOSSARY.toml");
+    fs::create_dir(history.dir.join("docs")).unwrap();
+    fs::write(history.dir.join("docs/GLOSSARY.toml"), alpha_glossary("")).unwrap();
+    history.commit_all("2026-02-01");
+    let output = ley(&history.dir, &["since"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "GLOSSARY.toml:1: \"alpha\": true since at least 2026-01-01 (commit {}, the oldest commit here): new\nRecorded 1 row in GLOSSARY.toml.\n",
+            &first[..12]
+        )
+    );
+    assert!(output.status.success());
+    // The file the link leads to is written, and the link is still a link.
+    assert_eq!(
+        fs::read_to_string(history.dir.join("docs/GLOSSARY.toml")).unwrap(),
+        alpha_glossary(&recorded("2026-01-01", &first))
+    );
+    let link = fs::symlink_metadata(history.dir.join("GLOSSARY.toml")).unwrap();
+    assert!(link.file_type().is_symlink());
+}
+
+#[cfg(unix)]
+#[test]
+fn since_follows_no_directory_link_into_another_repository() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    // Another repository, with a glossary whose row holds there.
+    let other = History::new();
+    other.commit("src/words.txt", "alpha\n", "2026-01-01");
+    other.commit("GLOSSARY.toml", &alpha_glossary(""), "2026-01-02");
+    // This repository holds a link to it, and `--glossary` names a path through the link.
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    std::os::unix::fs::symlink(&other.dir, history.dir.join("docs")).unwrap();
+    history.commit_all("2026-02-01");
+    let output = ley(&history.dir, &["--glossary", "docs/GLOSSARY.toml", "since"]);
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: docs leads to {}, which is outside the repository {}. `ley since` writes no file outside the repository, so nothing was written\n",
+            other.dir.canonicalize().unwrap().display(),
+            history.dir.canonicalize().unwrap().display()
+        )
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        fs::read_to_string(other.dir.join("GLOSSARY.toml")).unwrap(),
+        alpha_glossary("")
+    );
+
+    // A directory link that stays in the repository is followed.
+    let history = History::new();
+    fs::create_dir_all(history.dir.join("handbook/src")).unwrap();
+    let first = history.commit("handbook/src/words.txt", "alpha\n", "2026-01-01");
+    fs::write(
+        history.dir.join("handbook/GLOSSARY.toml"),
+        alpha_glossary(""),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink("handbook", history.dir.join("docs")).unwrap();
+    history.commit_all("2026-02-01");
+    // So is a link that is in no repository, as `/tmp` is on macOS.
+    let alias = history.dir.with_file_name("alias");
+    std::os::unix::fs::symlink(&history.dir, &alias).unwrap();
+    let named = alias.join("docs/GLOSSARY.toml");
+    let named = named.to_str().unwrap();
+    let output = ley(&history.dir, &["--glossary", named, "since"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{named}:1: \"alpha\": true since at least 2026-01-01 (commit {}, the oldest commit here): new\nRecorded 1 row in {named}.\n",
+            &first[..12]
+        )
+    );
+    assert!(output.status.success());
+    assert_eq!(
+        fs::read_to_string(history.dir.join("handbook/GLOSSARY.toml")).unwrap(),
+        alpha_glossary(&recorded("2026-01-01", &first))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn since_follows_no_link_in_a_folder_that_git_does_not_accept() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let other = History::new();
+    other.commit("src/words.txt", "alpha\n", "2026-01-01");
+    other.commit("GLOSSARY.toml", &alpha_glossary(""), "2026-01-02");
+    // A folder whose `.git` names a git directory that is not there, with a link in it.
+    let holder = tempfile::tempdir().unwrap();
+    let fake = holder.path().join("fake");
+    fs::create_dir(&fake).unwrap();
+    fs::write(fake.join(".git"), "gitdir: /nonexistent\n").unwrap();
+    std::os::unix::fs::symlink(&other.dir, fake.join("docs")).unwrap();
+    let output = ley(
+        holder.path(),
+        &["--glossary", "fake/docs/GLOSSARY.toml", "since"],
+    );
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: fake/docs is a link in {}, which holds `.git`, but git does not accept that folder as a repository. `ley since` follows no link there, so nothing was written\n",
+            fake.canonicalize().unwrap().display()
+        )
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        fs::read_to_string(other.dir.join("GLOSSARY.toml")).unwrap(),
+        alpha_glossary("")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_no_file_that_git_counts_as_part_of_another_repository() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let refused = |history: &History, inner: &str| {
+        let output = ley(&history.dir, &["since"]);
+        let root = history.dir.canonicalize().unwrap();
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "ley: GLOSSARY.toml leads to {}, which git does not count as part of the repository {}. `ley since` writes no file outside the repository, so nothing was written\n",
+                root.join(inner).join("GLOSSARY.toml").display(),
+                root.display()
+            )
+        );
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(
+            fs::read_to_string(history.dir.join(inner).join("GLOSSARY.toml")).unwrap(),
+            alpha_glossary("")
+        );
+    };
+
+    // A repository inside this one's directory, which this one ignores.
+    let (history, _) = history_with_a_linked_glossary("nested/GLOSSARY.toml");
+    fs::write(history.dir.join(".gitignore"), "nested/\n").unwrap();
+    history.commit_all("2026-02-01");
+    history.git(&["init", "--quiet", "nested"], "");
+    fs::write(history.dir.join("nested/GLOSSARY.toml"), alpha_glossary("")).unwrap();
+    refused(&history, "nested");
+
+    // A submodule.
+    let sub = History::new();
+    sub.commit("GLOSSARY.toml", &alpha_glossary(""), "2026-01-01");
+    let (history, _) = history_with_a_linked_glossary("sub/GLOSSARY.toml");
+    let url = format!("file://{}", sub.dir.display());
+    history.git(&["submodule", "add", "--quiet", &url, "sub"], "");
+    history.commit_all("2026-02-01");
+    refused(&history, "sub");
+}
+
+#[cfg(unix)]
+#[test]
+fn since_writes_only_a_file() {
+    if !have(&["rg", "git", "mkfifo"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    let made = Command::new("mkfifo")
+        .arg(history.dir.join("glossary.pipe"))
+        .status()
+        .unwrap();
+    assert!(made.success());
+    // Something writes the glossary into the pipe, and `ley` reads it from there. The
+    // thread is not joined: if `ley` never opened the pipe, a join would wait forever.
+    let pipe = history.dir.join("glossary.pipe");
+    std::thread::spawn(move || fs::write(pipe, alpha_glossary("")));
+    // Before `ley since` refused a pipe, it waited on it without end.
+    let output = ley_or_stop(&history.dir, &["--glossary", "glossary.pipe", "since"]);
+    assert_eq!(
+        stderr(&output),
+        "ley: glossary.pipe is not a file. `ley since` writes only a file, so nothing was written\n"
+    );
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[cfg(unix)]
+#[test]
+fn since_does_not_write_through_a_link_put_in_the_glossarys_place_during_the_walk() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-02-01");
+    // A file outside the repository with the same text.
+    let elsewhere = history.dir.with_file_name("elsewhere.toml");
+    fs::write(&elsewhere, alpha_glossary("")).unwrap();
+
+    // An rg that puts a link to that file in the glossary's place, the first time it runs.
+    // PATH holds only git and rg, so the script names `ln` in full.
+    let glossary = history.dir.join("ley.toml");
+    let bin = history.dir.with_file_name("bin");
+    let script = format!(
+        "#!/bin/sh\nif [ ! -L '{glossary}' ]; then /bin/ln -sf '{elsewhere}' '{glossary}'; fi\nexec '{rg}' \"$@\"\n",
+        glossary = glossary.display(),
+        elsewhere = elsewhere.display(),
+        rg = common::path_of("rg")
+    );
+    common::path_with_git_and(&bin, &[("rg", &script)]);
+    let output = ley_command(&history.dir)
+        .arg("since")
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert!(
+        fs::symlink_metadata(&glossary)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(
+        stderr(&output),
+        "ley: ley.toml changed while `ley since` was reading history; nothing was written. Run it again\n"
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(fs::read_to_string(&elsewhere).unwrap(), alpha_glossary(""));
+}
+
+#[cfg(unix)]
+#[test]
+fn since_reads_no_more_of_the_glossary_than_it_needs_before_it_writes() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-02-01");
+
+    // An rg that makes the glossary grow during the walk, the first time it runs. The
+    // glossary stays the same file. After the text it held comes a byte that is not
+    // UTF-8, and then zeros, to 64 MiB in all.
+    //
+    // Read to its end, the file is not text at all. PATH holds only git and rg, so the
+    // script names `dd` in full.
+    let glossary = history.dir.join("ley.toml");
+    let ran = history.dir.with_file_name("ran");
+    let bin = history.dir.with_file_name("bin");
+    let script = format!(
+        "#!/bin/sh\nif [ ! -e '{ran}' ]; then\n  : > '{ran}'\n  printf '\\377' >> '{glossary}'\n  /bin/dd if=/dev/zero of='{glossary}' bs=1 count=0 seek={size} 2>/dev/null\nfi\nexec '{rg}' \"$@\"\n",
+        ran = ran.display(),
+        glossary = glossary.display(),
+        size = 64 << 20,
+        rg = common::path_of("rg")
+    );
+    common::path_with_git_and(&bin, &[("rg", &script)]);
+    let output = ley_command(&history.dir)
+        .arg("since")
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert_eq!(fs::metadata(&glossary).unwrap().len(), 64 << 20);
+    assert_eq!(
+        stderr(&output),
+        "ley: ley.toml changed while `ley since` was reading history; nothing was written. Run it again\n"
+    );
+    assert_eq!(output.status.code(), Some(2));
 }
 
 #[test]

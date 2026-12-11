@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -222,6 +222,15 @@ enum Cmd {
     /// are not touched, apart from the glossary. Git checks the files out as it
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
+    ///
+    /// The glossary may be a link, and so may a directory on the way to it. A
+    /// link that is in a repository is followed only to a place in that same
+    /// repository: not into `.git`, a submodule or another repository. A link in
+    /// no repository is followed.
+    ///
+    /// When a link is not followed, `ley since` says why, walks no history, and
+    /// writes nothing. The same holds when `--glossary` names a path through a
+    /// link.
     ///
     /// A row that `ley` does not check keeps what it records. A row that does
     /// not hold at the current commit loses its date and its commit. So does
@@ -514,6 +523,9 @@ fn show_rows(glossary: &Glossary, words: &[String]) -> ExitCode {
 }
 
 fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> {
+    // Before the walk, which can be long: the file that would be written must be one
+    // that `ley since` may write.
+    let target = since::target(glossary)?;
     let walk = since::since(glossary, run::LIMIT)?;
     // The path may come from the command line. A line break in it is written out, so it
     // cannot start a line of `ley`'s own.
@@ -577,10 +589,16 @@ fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> 
                     Change::Kept => println!(
                         "{at}: the recorded date is kept: {}",
                         match stopped {
-                            Stopped::NoOlderCommit => "this clone holds only part of the history",
-                            Stopped::Broke(_) =>
-                                "the row is not seen to break at or after the commit it records",
                             Stopped::CouldNotRun { .. } => "the walk could not go further back",
+                            Stopped::Broke(_) | Stopped::NoOlderCommit =>
+                                "the row is not seen to break at or after the commit it records",
+                        }
+                    ),
+                    Change::Shallow => println!(
+                        "{at}: the recorded date is kept: this clone holds only part of the history, and {}",
+                        match recorded.and_then(|recorded| recorded.sha.as_ref()) {
+                            Some(_) => "cannot place the commit the row records",
+                            None => "the row records no commit",
                         }
                     ),
                     Change::Removed | Change::Nothing => {}
@@ -606,7 +624,7 @@ fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> 
             count(updates.len() as u64, "row", "rows")
         );
     } else {
-        write(glossary, &updates)?;
+        write(glossary, &target, &file, &updates)?;
         println!(
             "Recorded {} in {file}.",
             count(updates.len() as u64, "row", "rows")
@@ -619,24 +637,13 @@ fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> 
     })
 }
 
-fn write(glossary: &Glossary, updates: &[(usize, Option<glossary::Since>)]) -> Result<(), String> {
-    let path = &glossary.path;
-    // The updates name rows by their position in the glossary as it was when the walk began.
-    // One byte more than that text is enough to see whether the file changed, so `ley`
-    // reads no more than that.
-    let mut now = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|file| {
-            file.take(glossary.text.len() as u64 + 1)
-                .read_to_end(&mut now)
-        })
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    if now != glossary.text.as_bytes() {
-        return Err(format!(
-            "{} changed while `ley since` was reading history; nothing was written. Run it again",
-            path.display()
-        ));
-    }
+/// Record the updates in the glossary. `file` is the glossary as a message names it.
+fn write(
+    glossary: &Glossary,
+    target: &since::Target,
+    file: &str,
+    updates: &[(usize, Option<glossary::Since>)],
+) -> Result<(), String> {
     let text = glossary::record_since(&glossary.text, updates)?;
     // Never write a glossary that `ley` itself would refuse.
     if let Err(problems) = glossary::parse(&text) {
@@ -645,57 +652,14 @@ fn write(glossary: &Glossary, updates: &[(usize, Option<glossary::Since>)]) -> R
             problems[0].message
         ));
     }
-    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    // The updates name rows by their position in the glossary as it was when the walk
+    // began. `write` writes nothing when the file no longer holds that text.
+    target.write(file, &glossary.text, &text)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[cfg(unix)]
-    #[test]
-    fn since_reads_no_more_of_the_glossary_than_it_needs_before_it_writes() {
-        use std::sync::mpsc;
-        use std::time::Duration;
-        // As if the glossary changed while `ley since` read history. The glossary is now
-        // a pipe that gives the same text and one line more, and then waits for ever.
-        let holder = tempfile::tempdir().unwrap();
-        let path = holder.path().join("ley.toml");
-        std::fs::write(
-            &path,
-            "[[row]]\nname = \"Quillon\"\nis = \"the codename for the nightly billing run\"\nsaid = [{ by = \"maintainer\", on = 2026-11-10 }]\n",
-        )
-        .unwrap();
-        let glossary = glossary::load(&path).unwrap();
-        std::fs::remove_file(&path).unwrap();
-        let made = std::process::Command::new("mkfifo")
-            .arg(&path)
-            .status()
-            .expect("mkfifo runs");
-        assert!(made.success());
-
-        // The writer keeps the pipe open until the test ends.
-        let (end, ended) = mpsc::channel::<()>();
-        let (to, text) = (path.clone(), format!("{}\n", glossary.text));
-        std::thread::spawn(move || {
-            let mut pipe = std::fs::OpenOptions::new().write(true).open(to).unwrap();
-            pipe.write_all(text.as_bytes()).unwrap();
-            let _ = ended.recv();
-        });
-        let (send, answer) = mpsc::channel();
-        std::thread::spawn(move || send.send(write(&glossary, &[])).unwrap());
-        let said = answer
-            .recv_timeout(Duration::from_secs(60))
-            .expect("`ley since` read the glossary for over a minute before it wrote");
-        assert_eq!(
-            said,
-            Err(format!(
-                "{} changed while `ley since` was reading history; nothing was written. Run it again",
-                path.display()
-            ))
-        );
-        drop(end);
-    }
 
     #[test]
     fn when_the_file_system_cannot_say_the_message_says_why() {
