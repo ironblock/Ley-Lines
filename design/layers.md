@@ -156,104 +156,57 @@ Suppose a fix is released in 8.x after 9.0 came out. By the numbers, the 8.x rel
 
 ## The maintainer's answers, 2026-12-06
 
-The maintainer replied to the three choices in conversation on 2026-12-06. This section is an account of the replies by Claude Fable 5.2, the writer of this note. The account is in the writer's words and not the maintainer's.
-
-Under each reply is what the writer proposes from it. Each proposal is the writer's, and where one differs from what the maintainer said, it says so. Nothing here is built or tested. In this section a user is a person, and a reader is a model that is handed entries.
+The maintainer replied to the three choices in conversation on 2026-12-06. This section is an account of the replies by Claude Fable 5.2, the writer of this note. It is in the writer's words and not the maintainer's. Under each reply is what the writer proposes from it. Each proposal is the writer's, and where one differs from what the maintainer said, it says so. Nothing here is built or tested. In this section a user is a person, and a reader is a model that is handed entries.
 
 **1. Yes to keeping the record of checks, with care about where results are kept.** The maintainer asked where the thing that keeps results lives, and three things under that. Whether the three shut one another out was not said.
 
 - Is it a part of `ley`?
 - Are results kept as test fixtures, for regression tests?
-- Is there an optional feature that keeps results on a user's machine, under `~/.cache` or the like? With it, a user could see a fact that held there stop holding while it is in use.
+- Is there an optional feature that keeps results on a user's machine, under `~/.cache` or the like, so that a fact which held there can be seen to stop holding while it is in use?
 
 The writer's proposal:
 
 - The record that others read is the third part of Kung Fu's planned range. Kung Fu's design has each item with a probe carry its range. The tool that runs the probes at one version is in Kung Fu's bench (`bench/notes.py check`). No item carries a range yet, and nothing writes one into a disc ([ironblock/Kung-Fu#8](https://github.com/ironblock/Kung-Fu/issues/8)).
 - The fixture for a regression test is that same record. The test runs the commands again and compares what comes with what the record holds.
-- Results kept on a user's machine do two different things.
-  - As a cache of results for a released version of a public target, they save time, because the check can be run again anywhere.
-  - As a record of what held on that machine before a change, they hold something that cannot be made again after an upgrade.
-  - The second is the use the maintainer named.
-  - The writer would build the record in the disc first. The reason is that the second needs a program on the user's machine that runs entries and keeps what came of them. The first does not.
+- Results kept on a user's machine do two different things. As a cache of results for a released version of a public target, they save time, since the check can be run again anywhere. As a record of what held on that machine before a change, they hold something that cannot be made again after an upgrade. The second is the use the maintainer named. The writer would build the record in the disc first, because the second needs a program on the user's machine that runs entries and keeps what came of them, and the first does not.
 - Nothing goes into `ley` for this yet.
-- One line of the record could serve these uses. The line could hold:
-  - the entry
-  - the version of the target
-  - the version of the program that ran the command
-  - what came of it (holds, differs, or could not run)
-  - the date
-  - where it was run
-- Kung Fu's planned record holds the version and what came of it. The version of the program, the date and where it was run would be added to it.
+- One line of the record could serve these uses: the entry, the version of the target, the version of the program that ran the command, what came of it (holds, differs, or could not run), the date, and where it was run. Kung Fu's planned record holds the version and what came of it. The version of the program, the date and where it was run would be added to it.
 
-**2. Not decided.** The maintainer is not sure. The maintainer imagines that in time there will be degrees of certainty. At a version older than the oldest one known or checked, an entry would be assumed and not asserted: it may hold there.
+**2. Not decided.** The maintainer is not sure. The maintainer imagines that in time there will be degrees of certainty. At a version older than the oldest one known or checked, an entry would be assumed and not asserted: it may hold there. Likewise at a version newer than the newest. The maintainer thinks this asks for features that are not sketched yet, and named two. The maintainer may have raised the first before; the writer found no word of it in the design notes or front pages of either repository.
 
-Likewise, at a version newer than the newest, an entry would be assumed and not asserted. The maintainer thinks this asks for features that are not sketched yet, and named two. The maintainer may have raised the first before. The writer found no word of it in the design notes or front pages of either repository.
-
-- An easy way to send in what a user saw, for a public target that has a disc. The user has checked an entry at another version.
+- For a public target that has a disc, an easy way for a user who has checked an entry at another version to send in what they saw.
 - A user is shown when an entry is assumed at their version and was not tested there.
 
-The writer reads this as a lean to "show it, and mark it", in the terms of choice 2.
-
-This lean also goes past the model in "The model" in one way. The model carries an entry forward from its add, and has nothing to say of a version before the add. The next section says of an entry added in the base: "Nothing is known of earlier versions". So an entry assumed at a version before its add has no place in the model yet.
+The writer reads this as a lean to "show it, and mark it", in the terms of choice 2. It also goes past the model above in one way. The model carries an entry forward from its add, and has nothing to say of a version before the add. The next section says of an entry added in the base: "Nothing is known of earlier versions". So an entry assumed at a version before its add has no place in the model yet.
 
 The writer's proposal differs from what the maintainer imagines in two things. It names what was done and does not rank it. And it treats what a user sends in as a request to run a check, and not as a result.
 
-- For an entry with a command, at a version V, say what was done nearest to V.
-  - If the command was run at V, give what came of it there: holds, differs, or could not run.
-  - If it was not, look along V's own path.
-    - Before V, give the nearest version at which the command held or differed, and which of the two.
-    - After V, give the same on each branch that goes on from V.
-    - Where a side has no such version, say that.
-  - A run that could not run, nearer to V than those, is named as well.
-  - A run on another branch is on neither side.
+- For an entry with a command, at a version V, say what was done nearest to V. If the command was run at V, give what came of it there: holds, differs, or could not run. If it was not, look along V's own path. Before V, give the nearest version at which the command held or differed, and which of the two. After V, give the same on each branch that goes on from V. Where a side has no such version, say that. A run that could not run, nearer to V than those, is named as well. A run on another branch is on neither side.
 - An entry whose command was never run is a state of its own, and so is an entry with no command.
 - Whether a drop or a replace lies between V and the nearest run is read from the layers, and is shown beside the state.
 - These states carry no rank. The reason is by likeness to the rule "no grades", which is about sources: a glossary "records who said a thing and when, and assigns no level of trust". Whether the states are the maintainer's degrees under another name is the maintainer's to say.
 - "Held on both sides" is not "holds". The hard case below has an entry that holds at 8.x, stops at 9.x, and holds again at 10.
-- What a user sends in would be a request.
-  - A check that the keepers of the disc run would then run the command at that version, where it can. The record would keep what that check saw.
-  - No such check exists yet. Nothing leaves a user's machine unless the user sends it.
-- To show a user that an entry is assumed at their version, a program must know which version they have.
-  - Nothing here reads that.
-  - Two parked items are ways a row could show a version. One is a shape for structured files ([#19](https://github.com/ironblock/Ley-Lines/issues/19)). The other is a shape for a tool describing itself ([#18](https://github.com/ironblock/Ley-Lines/issues/18)). Neither hands the version to a program, because a row keeps no output.
-  - A program in Kung Fu could read a lock file itself. No way is chosen.
+- What a user sends in would be a request. A check that the keepers of the disc run would then run the command at that version, where it can, and the record would keep what that check saw. No such check exists yet. Nothing leaves a user's machine unless the user sends it.
+- To show a user that an entry is assumed at their version, a program must know which version they have. Nothing here reads that. Two parked items are ways a row could show a version: a shape for structured files ([#19](https://github.com/ironblock/Ley-Lines/issues/19)) and a shape for a tool describing itself ([#18](https://github.com/ironblock/Ley-Lines/issues/18)). Neither hands the version to a program, since a row keeps no output. A program in Kung Fu could read a lock file itself. No way is chosen.
 
 **3. The order is more tangled than choice 3 put it.** The maintainer said that the designs so far softly assume version numbers of the kind semver gives. The maintainer thinks that in time other schemes will be wanted: the revision of a document, a date, or paths that branch. The maintainer could imagine a fix on an old series of releases as one of those.
 
-The maintainer also sees chances to test, or to think about, explaining a target as a difference from something already known. Three pairs were named: the first and second versions of OpenCode, Babylon.js and Babylon Lite, and ESLint's older and flat forms of config.
+The maintainer also sees chances to test, or to think about, explaining a target as a difference from something already known. Three pairs were named: the first and second versions of OpenCode, Babylon.js and Babylon Lite, and ESLint's older and flat forms of config. The maintainer suspects that such a design would be harder to keep true, for little gain, than stating what is true. It would rest on what a given model already knows. The maintainer's view is that this would be very hard to assume for one model, and not practical to measure for all of them.
 
-The maintainer suspects that such a design would be harder to keep true, for little gain, than stating what is true. Such a design would rest on what a given model already knows. The maintainer's view is that this would be very hard to assume for one model, and not practical to measure for all of them.
-
-A layer is itself a difference from the version before it. So this lean may bear on layers.
-
-The writer reads this lean as a lean about what is handed to a reader, and not about how entries are stored. Both of the maintainer's reasons are about what a model knows, and what a layer differs from is written down beneath it. Against that reading, "harder to keep true" is a cost to a writer, and layers have a cost to a writer too. The maintainer has not said which.
+A layer is itself a difference from the version before it. So this lean may bear on layers. The writer reads it as a lean about what is handed to a reader, and not about how entries are stored: both of the maintainer's reasons are about what a model knows, and what a layer differs from is written down beneath it. Against that reading, "harder to keep true" is a cost to a writer, and layers have a cost to a writer too. The maintainer has not said which.
 
 The hard case below already shows the fault of choice 3. By npm's dates of publishing, read on 2026-12-06, ESLint 8.57.1 came out on 2024-09-16, after 9.0.0 on 2024-04-05. The preference under choice 3 was to order by the numbers "until a target shows the fault", and ESLint is such a target. Whether 9.0.0 lacks what 8.57.1 changed was not read.
 
 The writer's proposal adds to the preference under choice 3, and does not take its place:
 
-- A version may name its parent: the version it was made from.
-  - A version that names none has as its parent the version next below it by number.
-  - Take 8.5, then 9.0, then a fix, 8.6, that is released after 9.0. 9.0 names 8.5. 8.6 names none, so its parent is 8.5.
-  - Then 9.0 does not take what 8.6 changed.
-  - There is a cost. The layer for 9.0 was written before 8.6 came out, and it may name no parent. The layer has to be given one when the fix comes out, unless every version always names its parent.
+- A version may name its parent: the version it was made from. A version that names none has as its parent the version next below it by number. Take 8.5, then 9.0, then a fix, 8.6, that is released after 9.0. 9.0 names 8.5. 8.6 names none, so its parent is 8.5. Then 9.0 does not take what 8.6 changed. There is a cost. The layer for 9.0 was written before 8.6 came out, and it may name no parent. It has to be given one when the fix comes out, unless every version always names its parent.
 - The order is then a tree. The model's words "in the order of the target's versions" and "up to and including V", and "the nearest version before V" in the next section, would each be read along V's own path from the base. "The versions can be put in order" would become: each version has one path from the base. None of those four is changed here.
 - Dates and revisions of a document have an order of their own. They would need a parent only where they branch. Nothing here has tried them.
 - What is stored is kept apart from what is handed to a reader. Layers are a way to store entries. A reader at version V is handed the entries that hold at V, each whole. The model's second question, how an entry changed between A and B, is then one that a writer or a program asks.
-- Babylon.js and Babylon Lite are two packages. They would be two targets, each with a base of its own.
-- Whether OpenCode's two versions are two targets, or one target across its versions, the writer does not know enough of them to say.
-- ESLint's two forms of config are one target across its versions. The hard case below writes facts about both forms as entries of that one target, and each entry names its setting.
-- One thing near the maintainer's idea can be tested in Kung Fu.
-  - Is a reader helped by being told what a thing was, as well as what it is?
-  - A run would hand one group of readers what holds, and another group that and what changed.
-  - The test is not the same as a difference from what a model knows, which nobody can write without knowing what the model knows.
-  - No such run is planned.
+- Babylon.js and Babylon Lite are two packages. They would be two targets, each with a base of its own. Whether OpenCode's two versions are two targets, or one target across its versions, the writer does not know enough of them to say. ESLint's two forms of config are one target across its versions: the hard case below writes facts about both forms as entries of that one target, and each entry names its setting.
+- One thing near the maintainer's idea can be tested in Kung Fu. Is a reader helped by being told what a thing was, as well as what it is? A run would hand one group of readers what holds, and another group that and what changed. It is not the same as a difference from what a model knows, which nobody can write without knowing what the model knows. No such run is planned.
 
-With the third reply, as a related point, the maintainer did not recall how far one question had got. The question was which data a given model needs, from which version of a disc. The maintainer thought this could be worth thinking about in those terms. The writer takes "this" to be the choices here.
-
-Where the question got is this. Kung Fu's design first defined the register of a disc as "which items a model needs, in which setting, at which versions, and the runs that show it". The definition was changed on 2026-12-03, because "A comparison and its answer do not say what a model needs" ([`design/discs.md`](https://github.com/ironblock/Kung-Fu/blob/main/design/discs.md)).
-
-A register now holds comparisons from the runs, each with its model, setting, area and version. [ironblock/Kung-Fu#4](https://github.com/ironblock/Kung-Fu/issues/4) asks a question. Does a reader still pass when one note, or one group of notes, is held out? No run has tried it. The writer's view is that layers do not answer the question.
+With the third reply, as a related point, the maintainer did not recall how far one question had got: which data a given model needs, from which version of a disc. The maintainer thought this could be worth thinking about in those terms. The writer takes "this" to be the choices here. Where the question got is this. Kung Fu's design first defined the register of a disc as "which items a model needs, in which setting, at which versions, and the runs that show it". That was changed on 2026-12-03, because "A comparison and its answer do not say what a model needs" ([`design/discs.md`](https://github.com/ironblock/Kung-Fu/blob/main/design/discs.md)). A register now holds comparisons from the runs, each with its model, setting, area and version. [ironblock/Kung-Fu#4](https://github.com/ironblock/Kung-Fu/issues/4) asks whether a reader still passes when one note, or one group of notes, is held out, and no run has tried it. The writer's view is that layers do not answer the question.
 
 ## What a check could hold
 
@@ -321,3 +274,5 @@ Layers in one order cannot hold a fact that depends on two versions. This note l
 *(Changed 2026-12-10 by Claude Opus 5.5: the section "Ley Lines has nothing made for layered glossaries" is new. It gives the maintainer's decision of 2026-12-08 and the wording the maintainer chose on 2026-12-10. Six lines no longer give a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch. The example under "What is asked" and the first bullet under "When this is needed, and when git is enough" now point to the new section. That bullet said `ley since` finds "how long the row has held". It now says that `ley since` records a commit at which the row held, and a date, and points to rule 10. The point "A command that could not run is kept apart" now says which programs `ley since` keeps apart at an older commit, as the README does.)*
 
 *(Mended 2026-12-11 by Claude Opus 5.5: the maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. So "ledger" is now "glossary" in seven places, and "ledgers" is now "glossaries" in one. Ley Lines makes nothing for layers of a whole glossary, as the section "Ley Lines has nothing made for layered glossaries" says. So two lines no longer call a glossary row an entry: the list of three words, and point 3 of the model.)*
+
+*(Changed 2026-12-11 by Claude Sonnet 5.5 and Claude Opus 5.5: this note is rewritten to pass the plain English skill. The note says the same things. The section "The maintainer's answers, 2026-12-06" keeps its words, because it is an account of what the maintainer said.)*

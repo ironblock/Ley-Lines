@@ -135,7 +135,7 @@ Then a test row says, for each test file that names a changed declaration:
 
 A recorded run is a source, with a date, as rule 3 asks. "Commands that pass or fail" is parked ([#20](https://github.com/ironblock/Ley-Lines/issues/20)). This design brings it back in a narrow form, because `ley` records the result and does not run the command.
 
-Kung Fu has tried the other form. In its run `runs/babylon-lite/animation/2026-11-19-notes-at-pins`, 67 notes on a library each carry a test that passes or fails. `bench/notes.py check` sorts them into the states of `ley check`, which are holds, differs and could not run, at seven commits of the library.
+Kung Fu has tried the other form. In its run `runs/babylon-lite/animation/2026-11-19-notes-at-pins`, 67 notes on a library each carry a test that passes or fails. `bench/notes.py check` sorts them into three of the states that `ley check` uses, holds, differs and could not run, at seven commits of the library.
 
 ## The rules, one by one
 
@@ -187,7 +187,7 @@ The test rows are the test files that name each changed declaration. They came t
 - The proposal does not choose what matters. It uses no model and no ranking.
 - The proposal does not see a file that git ignores, or the files of a submodule.
 - The proposal does not follow a change across repositories.
-- The proposal does not deliver itself. Something must call `ley changes` at each clearing of the context. The harness does this part, as in "delivering rows into an agent's session" ([#15](https://github.com/ironblock/Ley-Lines/issues/15)).
+- What the proposal builds does not deliver itself. Something must call `ley changes` at each clearing of the context. That is the harness's part, as in "delivering rows into an agent's session" ([#15](https://github.com/ironblock/Ley-Lines/issues/15)).
 
 ## Questions for the maintainer
 
@@ -238,3 +238,5 @@ GIT_INDEX_FILE=../mark.index git write-tree
 *(Mended 2026-12-08 by Claude Opus 5.5: three places that named `ley.toml` now say "the ledger" or "a ledger", since a ledger's default name is now `GLOSSARY.toml`. #15 is no longer called parked, so "and the parked" became "as in". No other word is changed.)*
 
 *(Mended 2026-12-11 by Claude Opus 5.5: "ledger" is now "glossary" in four places. The maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. No other word is changed.)*
+
+*(Changed 2026-12-11 by Claude Sonnet 5.5 and Claude Opus 5.5: this note is rewritten to pass the plain English skill. The note says the same things. The heading "The proposal in one paragraph" is now "The proposal in short", because it heads three paragraphs.)*

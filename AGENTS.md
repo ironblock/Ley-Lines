@@ -39,16 +39,15 @@ Do what each "fix" line says, and read each "check" line. Then follow the rest o
 
 - **A refusal**, a reason `ley` refuses a glossary.
   - Add its name to `REFUSALS`.
-  - Add a file to `fixtures/invalid` that earns only that refusal.
-  - Its first line is `# refused: <refusal>`. Its second line says why, in plain words.
+  - Add a file to `fixtures/invalid` that earns only that refusal. The file's first line is `# refused: <refusal>`. Its second line says why, in plain words.
 - **A rule**, one of the rules a glossary follows.
   - Add it to `GLOSSARY.toml` and to the list in `README.md`. A test compares the two lists.
   - `ley rules` prints the rows of `GLOSSARY.toml` whose `is` starts with "the rule that".
-  - If a program can keep the rule, say in the README how.
-    - A refusal, when a glossary that breaks the rule cannot be read as its author meant.
-    - A state of `ley check`, when the rule is about what a row's command does.
+  - If a program can keep the rule, say in the README how. A program keeps a rule in one of two ways:
+    - by a refusal, when a glossary that breaks the rule cannot be read as its author meant.
+    - by a state of `ley check`, when the rule is about what a row's command does.
 - **A flag or a shape.** Add it to `src/shapes.toml` and add a case to `fixtures/commands.toml`. Leave out any flag that writes files, runs another program, or changes what one result means.
-- **A shape's `rejection`.** Add one only after you run the version of the program that CI installs. Run it on a command it rejects, and on one it fails for another reason. Add a test that runs each.
+- **A shape's `rejection`.** Add one only after two runs of the version of the program that CI installs. One run is on a command that it rejects, and one is on a command that it fails for another reason. Add a test that runs each.
 - **What `ley` prints.** `README.md` quotes real output, and a test compares it. Change the README in the same commit.
 - **What a user can see.** A change to what `ley` reads, does or prints, or to its docs, gets a line in `CHANGELOG.md`, under `## [Unreleased]`. `CONTRIBUTING.md` says how a release is made.
 - **Where something lives.** If you move or rename a thing that a row in `GLOSSARY.toml` points at, `ley check` will say so. Change the row. After that commit, run `target/debug/ley since` and commit what it records.

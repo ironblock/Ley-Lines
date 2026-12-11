@@ -83,7 +83,9 @@ GLOSSARY.toml:31: differs: "platform": the row says 3 results, the command showe
 
 A paragraph of documentation would still say three stages. A reader who runs the row's command sees two.
 
-Moving the file that holds `interface Stage` changes nothing. This is so as long as it stays under `services`, and neither the file nor a directory above it is hidden or ignored. The row that finds the interface runs `ast-grep outline`, which lists the interfaces that the files under `services` export. The row keeps the one named `Stage`.
+Moving the file that holds `interface Stage` changes nothing, with two limits. The file must stay under `services`. Neither the file nor a directory above it may be hidden or ignored.
+
+The row that finds the interface runs `ast-grep outline`, which lists the interfaces that the files under `services` export. The row keeps the one named `Stage`.
 
 For a row with `shows`, `ley check` compares one number: how many results a command shows. So `ley check` catches a thing that was removed, renamed or duplicated. `ley check` does not catch a thing that changed inside.
 
@@ -103,10 +105,10 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
 
     A value is such a word with a digit from 0 to 9, a capital letter, or one of `@ = / _` in it, such as `yarn@4.1.0`. A value is found only in the letter case it is written in. A phrase is two words in a row, each made only of letters and at least four long, and it is found in any case. A value or a phrase is found only where no letter or digit touches either end, so `Retry` is not found in `RetryPolicy`.
 
-    A value that is part of a word of the command or the name, in any letter case, does not count. Nor does a phrase count whose two words both are part of such a word. So `ley check` does not find one plain word, such as `yarn`, and it cannot find a paraphrase.
+    A value that is part of a word of the command or the name, in any letter case, does not count. Nor does a phrase count when each of its two words is part of a word of the command or the name. Here too, letter case does not matter. So `ley check` does not find one plain word, such as `yarn`, and it cannot find a paraphrase.
 
     `ley check` does not look for a value of fewer than four characters, such as `30` or `v2`. A short number is in every list of line numbers that a search prints.
-2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. These four are the first things to go out of date.
+2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. Those are the first things to go out of date.
 3. **a command or a source.** Every sentence in a glossary is either what a command shows, or what a named source said on a date. Some facts have no command: what a codename means, why a choice was made. Those rows say who said so, and when.
 4. **no grades.** A glossary records who said a thing and when. A glossary does not rank its sources or assign a level of trust.
 
@@ -119,7 +121,7 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
 7. **the same for every reader.** A command has no shell syntax and only relative paths, so it shows every reader the same thing. `rg Stage` breaks this rule: with no path, `rg` searches standard input when that is a pipe.
 8. **exact name, wide search.** A command names the thing exactly and searches as much of the place as it can. Then it still finds the thing after a file moves.
 9. **fail loud.** A row that could not be run is reported as such. The row is never counted as holding, and never passed over.
-10. **earliest known.** A row may carry a commit at which it held, and a date. `ley since` walks back through history from the current commit, along first parents. 
+10. **earliest known.** A row may carry a commit at which it held, and a date. `ley since` walks back through history from the current commit, along first parents.
 
     For each row, the walk stops at the newest commit at which the row did not hold. The oldest commit it reached at which the row held is the found commit.
 
@@ -199,7 +201,7 @@ The row holds too when the pattern or the rule is written wrong. `ley` does not 
 
 Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--glossary FILE` names the glossary, and then no search is made.
 
-In each directory, `ley` looks for an entry named `GLOSSARY.toml` and one named `ley.toml`. `GLOSSARY.toml` is the name to give a glossary. `ley.toml` is its older name, and `ley` still reads it. 
+In each directory, `ley` looks for an entry named `GLOSSARY.toml` and one named `ley.toml`. `GLOSSARY.toml` is the name to give a glossary. `ley.toml` is its older name, and `ley` still reads it.
 
 On a file system that ignores letter case, a file named `glossary.toml` or `Ley.toml` counts too. The reason is that `ley` asks for the name and the file system answers.
 
@@ -256,7 +258,7 @@ If you run
 it will show you the line that raises error QUILLON-409: 1 result.
 ```
 
-`ley terms` is for a hook: a command that a program runs at a set step. A harness, the program that runs an agent's session, can run a hook on each file the agent reads. The hook can pass what `ley terms` prints to the agent. Then a definition reaches the agent when its name appears in what the agent reads.
+`ley terms` is for a hook: a command that a program runs at a set step. A harness, the program that runs an agent's session, can run a hook on each file the agent reads. The harness can then pass what `ley terms` prints to the agent. Then a definition reaches the agent when its name appears in what the agent reads.
 
 `ley` comes with no hook. The harness's owner writes one.
 
@@ -333,7 +335,7 @@ If the hook runs `ley` outside any repository, `ley` looks for a glossary in tha
 
 On any code but 0, a hook should pass on nothing. The hook should say in one line of its own that it passed nothing, so that silence does not read as "no names here". The hook should not pass on standard error, which is written for a person. Standard error names files, and lists the problems of a refused glossary.
 
-With `--glossary`, 2 means that `ley` could not read the glossary or `<path>`, could not write, or was given a wrong command line. Without `--glossary`, 2 can also mean that the search found no glossary, as it most often does outside a repository. And 2 can mean that the search found both names in one directory. `ley` gives all of these the same code, and only the words on standard error tell them apart.
+With `--glossary`, 2 means that `ley` could not read the glossary or `<path>`, could not write, or was given a wrong command line. Without `--glossary`, 2 can also mean that the search found no glossary, as it most often does outside a repository. Without `--glossary`, 2 can also mean that the search found both names in one directory. `ley` gives all of these the same code, and only the words on standard error tell them apart.
 
 Two definitions may have the same "Said by" line. So a hook that passes only what it has not passed before should compare whole definitions, not lines.
 
@@ -361,7 +363,7 @@ Your files, your index and your HEAD stay as they were. If it is stopped half wa
 
 Git checks those files out the way it would for you. So it runs the filters that your git settings name for checking files out. It also fetches what a commit needs and the clone does not have. That means large files kept by git-lfs, and files that a partial clone left out.
 
-These two kinds are the only things a walk adds to the repository.
+Those fetched files are the only things a walk adds to the repository.
 
 `ley since` judges commits, and `ley check` judges the files in front of you. A row can be about a file that is in no commit, such as a file a build writes or a file inside a submodule. Such a row can hold for `ley check` and still cannot be dated. `ley since` says that such a row does not hold at the current commit.
 
@@ -477,7 +479,7 @@ What a rejection looks like is not in the row. The rejection is in the command's
 
 Blank lines and spaces before it do not count. Any other line does. The row holds when the program does exactly that, and differs when the command runs.
 
-Any other failure could not run. Such a failure is:
+Any other failure could not run. Some examples of such a failure:
 
 - a program too old for the command.
 - a flag it does not know.
@@ -485,15 +487,17 @@ Any other failure could not run. Such a failure is:
 
 Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
 
-So a warning before the rejection makes the row could not run. The warning comes from ast-grep, when an `sgconfig.yml` or `sgconfig.yaml` in the place or above it declares custom languages. These are languages that the user running it has not trusted at that path. A rule in such a language is then rejected for that user, and may run for one who trusts the place.
+So a warning before the rejection makes the row could not run. The program ast-grep prints such a warning for custom languages that the user running ast-grep has not trusted at that path. An `sgconfig.yml` or `sgconfig.yaml` in the place or above it declares those languages.
 
-So `ley` does not pass the warning. `ley` does not read the configuration, so it cannot tell which languages it declares. And `ley` does not pass the warning for a rule in any other language either. The message then quotes the rejection's line, not the warning, and says it is not a rejection as the shape describes one.
+A rule in such a language is rejected for that user, and may run for one who trusts the place. So `ley` does not pass the warning. `ley` does not read the configuration, so it cannot tell which languages it declares. And `ley` does not pass the warning for a rule in any other language either.
 
-Run the command to see the warning. `ley since` works in a fresh copy of the repository, at a path nobody has trusted. So `ley since` sees the warning from a configuration file in the repository even where `ley check` does not. `ley since` does not see a configuration file above the repository, and may date a row that `ley check` reports as could not run.
+The message then quotes the rejection's line, not the warning, and says it is not a rejection as the shape describes one. Run the command to see the warning.
 
-`ley` does not check the program's reason. The program ast-grep starts every rule it rejects with the same line, whatever is wrong with it. So a rule with a misspelled language holds as well as one made only of a position. The example has a second row for this reason: the nearest command that runs.
+`ley since` works in a fresh copy of the repository, at a path nobody has trusted. So `ley since` sees the warning from a configuration file in the repository even where `ley check` does not. `ley since` does not see a configuration file above the repository, and may date a row that `ley check` reports as could not run.
 
-The two together show the reason. `ley` does not check that the second row is there. For a row that holds, `ley check -v` prints every line the program said that is not blank.
+`ley` does not check the program's reason. The program ast-grep starts every rule it rejects with the same line, whatever is wrong with it. So a rule with a misspelled language holds as well as one made only of a position. That is why the example has a second row: the nearest command that runs.
+
+The two rows together show the program's reason. `ley` does not check that the second row is there. For a row that holds, `ley check -v` prints every line the program said that is not blank.
 
 `ley since` dates a row with `rejects` as rule 10 says for any row. The walk goes back, commit by commit, while the program rejects the command. The walk ends at the first commit that it reaches where that is not so. For example, the walk ends at a commit where:
 
