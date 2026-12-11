@@ -8,7 +8,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Documentation
 
-- The glossary has a row for `sha`. The row for `since` now says that only a row with a command records that date. ([#54](https://github.com/ironblock/Ley-Lines/pull/54))
+- The glossary has a row for `sha`. The row for `since` now says that only a row with a command records a `since` date. ([#54](https://github.com/ironblock/Ley-Lines/pull/54))
 - `AGENTS.md` asks that each issue and each page of docs pass the plain English skill before it is published. ([#54](https://github.com/ironblock/Ley-Lines/pull/54))
 
 ## [0.2.0] - 2026-12-11
