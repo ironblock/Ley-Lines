@@ -185,7 +185,7 @@ Text is one line. Text holds no control character, no space but the plain one, a
 
 The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that cannot be seen on its own. And many emoji are typed with a mark that asks for their coloured form. A glossary can hold neither yet.
 
-The refusal does not find letters that look alike across scripts.
+`ley` does not find letters that look alike across scripts.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
 
@@ -487,7 +487,7 @@ Any other failure could not run. Some examples of such a failure:
 
 Only `ast-grep scan` has a rejection in its shape so far, so a row with `rejects` on another command is not checked. Paths are checked before the program starts, as for any row.
 
-So a warning before the rejection makes the row could not run. An `sgconfig.yml` or `sgconfig.yaml` in the place or above it can declare custom languages. The program ast-grep prints such a warning when the user running it has not trusted those languages at the path of that file.
+So a warning before the rejection makes the row could not run. An `sgconfig.yml` or `sgconfig.yaml` in the place or above it can declare custom languages. The program ast-grep prints such a warning when the user running it has not trusted those languages at that place.
 
 A rule in such a language is rejected for that user, and may run for one who trusts the place. So `ley` does not pass the warning. `ley` does not read the configuration, so it cannot tell which languages it declares. And `ley` does not pass the warning for a rule in any other language either.
 
