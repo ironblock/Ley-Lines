@@ -4,6 +4,10 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+### Documentation
+
+- `README.md`, `AGENTS.md` and the proposals under `design/` are rewritten to pass the plain English skill. They say the same things, in shorter sentences. ([#55](https://github.com/ironblock/Ley-Lines/pull/55))
+
 ## [0.2.1] - 2026-12-11
 
 ### Documentation
