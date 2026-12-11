@@ -28,7 +28,7 @@ jobs:
         run: |
           awk -v head="## [$VERSION] - " '
             index($0, head) == 1 { found = 1; next }
-            found && (/^## \[/ || /^\[[^]]+\]: /) { exit }
+            found && (/^## \[/ || /^\[[A-Za-z0-9.]+\]: /) { exit }
             found { print }
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
