@@ -4,6 +4,21 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-11
+
+### Security
+
+- `ley` keeps every search out of `.git`, in any mix of capitals, whatever an ignore file in the repository says. Before, an ignore file could lead rg or ast-grep into `.git`. ([#57](https://github.com/ironblock/Ley-Lines/pull/57))
+- `ley check` and `ley since` read at most 16 MiB of each stream that a row's program prints. A program that prints more is stopped, and its row could not run. Before, `ley` kept all of it in memory. ([#59](https://github.com/ironblock/Ley-Lines/pull/59))
+- After a row's program ends, `ley` waits 2 seconds for its output to end. If it does not end, the row could not run. Before, a child that held the output open could make `ley` wait past its limit of 60 seconds. ([#59](https://github.com/ironblock/Ley-Lines/pull/59))
+- `ley` reads at most 1 MiB of a glossary, and reads none that holds more. Before, a glossary that was a link to a file without end made `ley` read until memory ran out. ([#59](https://github.com/ironblock/Ley-Lines/pull/59), [#41](https://github.com/ironblock/Ley-Lines/issues/41))
+- `ley since` writes a glossary only inside the repository that holds it, and never inside `.git`. `ley since` does not write through a link that leads anywhere else, also when `--glossary` names it, and it says why. It reads and writes the glossary through one open file, so a link put in its place during the walk is not followed. ([#58](https://github.com/ironblock/Ley-Lines/pull/58))
+
+### Fixed
+
+- Once a found glossary is open, `ley` reads it only if it is still a file. ([#59](https://github.com/ironblock/Ley-Lines/pull/59))
+- In a shallow clone, `ley since` may not find the commit that a row records, or the row may record none. `ley since` then leaves the row as it is. A full clone can then still move the date later. ([#58](https://github.com/ironblock/Ley-Lines/pull/58), [#46](https://github.com/ironblock/Ley-Lines/issues/46))
+
 ### Documentation
 
 - The row for `sha` now says "at which the row held", in place of "at which its command showed what the row says". The old words fit a row with `rejects` badly, because its command shows no results. ([#56](https://github.com/ironblock/Ley-Lines/pull/56))
@@ -64,7 +79,8 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 The first tagged version, at commit `9f4f525`. This version has the file format, the ten rules, and five commands: `show`, `check`, `since`, `shapes` and `rules`.
 
-[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/ironblock/Ley-Lines/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/ironblock/Ley-Lines/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/ironblock/Ley-Lines/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ironblock/Ley-Lines/compare/v0.1.0...v0.2.0
