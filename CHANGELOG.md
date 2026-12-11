@@ -21,7 +21,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 - An error from the file system, such as a denied permission, also stops the search, and the message gives the error. ([#40](https://github.com/ironblock/Ley-Lines/pull/40))
 - When a partial name matches several names, `ley show` prints the rows of each name together, under a line that gives the name. ([#10](https://github.com/ironblock/Ley-Lines/pull/10))
 - A reason that `ley` refuses a glossary is now called a refusal, and only the ten rules are called rules. `ley rules` ends by saying that `ley` refuses a glossary that breaks some of the rules, and that `ley check` reports a row that breaks others. ([#11](https://github.com/ironblock/Ley-Lines/pull/11))
-- What `ley` prints about `since` and `sha` says what the code records: a commit at which the row held, and a date. The new wording is in one line of `ley since`, two refusals, the rule "earliest known" and four help texts. ([#45](https://github.com/ironblock/Ley-Lines/pull/45))
+- What `ley` prints about `since` and `sha` says what the code records: a commit at which the row held, and a date. The new wording is in two lines of `ley since`, two refusals, the rule "earliest known" and four help texts. ([#45](https://github.com/ironblock/Ley-Lines/pull/45))
 - `ley` finds each row's line number in one pass. Before, on 5,000 rows, this took 0.65 s for every command. ([#43](https://github.com/ironblock/Ley-Lines/pull/43))
 - The library is not published, and some of its names changed. For example, the module `ledger` is now `glossary`, and `RULES` is now `REFUSALS`. ([#11](https://github.com/ironblock/Ley-Lines/pull/11), [#47](https://github.com/ironblock/Ley-Lines/pull/47))
 
