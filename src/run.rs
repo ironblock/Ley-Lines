@@ -1,6 +1,6 @@
 //! Run a command that fits a shape, and count what it shows.
 //!
-//! The program is started directly, with no shell, in the ledger's directory, with
+//! The program is started directly, with no shell, in the glossary's directory, with
 //! nothing on standard input.
 //!
 //! A row is judged by what its command shows, never by its exit status alone. The
@@ -235,7 +235,7 @@ fn path_fault(plan: &Plan, dir: &Path) -> Option<String> {
             Ok(real) => {
                 let Ok(below) = real.strip_prefix(&home) else {
                     return Some(format!(
-                        "`{}` leads out of the ledger's directory",
+                        "`{}` leads out of the glossary's directory",
                         shown(path)
                     ));
                 };

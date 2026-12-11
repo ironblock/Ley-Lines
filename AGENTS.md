@@ -2,13 +2,13 @@
 
 ## Read in first
 
-This repository keeps a ledger of its own words, rules and places, in `GLOSSARY.toml`.
+This repository keeps a glossary of its own words, rules and places, in `GLOSSARY.toml`.
 
 ```sh
 cargo build
 target/debug/ley show            # every name
 target/debug/ley show shape      # what one name means, and where it lives
-target/debug/ley rules           # the rules a ledger follows
+target/debug/ley rules           # the rules a glossary follows
 ```
 
 `README.md` says what the project is for. The issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked) say what is parked, and what would bring each back. Without a browser, `gh api 'repos/ironblock/Ley-Lines/issues?labels=parked&state=open&per_page=100' --jq '.[] | "\(.number) \(.title)"'` lists them. `design/` holds proposals that are not built yet.
@@ -26,8 +26,8 @@ The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program 
 
 ## When you change something
 
-- **A refusal**, a reason `ley` refuses a ledger. Add its name to `REFUSALS`. Add a file to `fixtures/invalid` that earns only that refusal. Its first line is `# refused: <refusal>`. Its second line says why, in plain words.
-- **A rule**, one of the rules a ledger follows. Add it to `GLOSSARY.toml` and to the list in `README.md`. A test compares the two lists. `ley rules` prints the rows of `GLOSSARY.toml` whose `is` starts with "the rule that". If a program can keep the rule, say in the README how: a refusal, when a ledger that breaks it cannot be read as its author meant, or a state of `ley check`, when it is about what a row's command does.
+- **A refusal**, a reason `ley` refuses a glossary. Add its name to `REFUSALS`. Add a file to `fixtures/invalid` that earns only that refusal. Its first line is `# refused: <refusal>`. Its second line says why, in plain words.
+- **A rule**, one of the rules a glossary follows. Add it to `GLOSSARY.toml` and to the list in `README.md`. A test compares the two lists. `ley rules` prints the rows of `GLOSSARY.toml` whose `is` starts with "the rule that". If a program can keep the rule, say in the README how: a refusal, when a glossary that breaks it cannot be read as its author meant, or a state of `ley check`, when it is about what a row's command does.
 - **A flag or a shape.** Add it to `src/shapes.toml` and add a case to `fixtures/commands.toml`. Leave out any flag that writes files, runs another program, or changes what one result means.
 - **A shape's `rejection`.** Add one only after running the version of the program that CI installs, on a command it rejects and on one it fails for another reason. Add a test that runs each.
 - **What `ley` prints.** `README.md` quotes real output, and a test compares it. Change the README in the same commit.
@@ -35,7 +35,7 @@ The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program 
 
 ## How to write here
 
-- Write for a reader who was never in the room. Use short sentences, one idea in each, and plain words. Use one term for one thing. A program rejects a command; `ley` refuses a ledger.
+- Write for a reader who was never in the room. Use short sentences, one idea in each, and plain words. Use one term for one thing. A program rejects a command; `ley` refuses a glossary.
 - Ley Lines is meant to be useful at your job. Nothing from your job goes into this repository, as an example or as something to test on: no code, codenames, stage names or error strings from it. A public project is fine: name it with its version or commit. Other examples use invented names.
 - A row says only what its command can show, or it names who said it. If you are the one saying it, name yourself in `said`.
 - A person's name in `said` means that person approved the row. Add your own name to what you write. Add another person's name only after they have told you they approve that row, and say in the commit that they did. Never add it because you think they would agree.

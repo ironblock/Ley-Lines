@@ -5,7 +5,7 @@
 # run, and `check` reports it as "not checked".
 #
 # `flags` take no value. `options` take one value. `path_options` are options whose
-# value is a path. Every path must be relative and stay inside the ledger's directory.
+# value is a path. Every path must be relative and stay inside the glossary's directory.
 # `only_excluding` are options whose value is a glob. Such a glob may only leave
 # files out. List every option that takes a glob there. A test catches `-g` and
 # any option with `glob` in its name. It cannot know one by another name.

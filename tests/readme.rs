@@ -88,8 +88,8 @@ fn console_blocks_show_what_ley_really_prints() {
 }
 
 #[test]
-fn rows_quoted_in_the_readme_are_rows_of_a_real_ledger() {
-    let ledgers = [
+fn rows_quoted_in_the_readme_are_rows_of_a_real_glossary() {
+    let glossaries = [
         "GLOSSARY.toml",
         "examples/pipeline/GLOSSARY.toml",
         "fixtures/rejection/ley.toml",
@@ -106,8 +106,8 @@ fn rows_quoted_in_the_readme_are_rows_of_a_real_ledger() {
             }
             let whole = format!("[[row]]\n{row}\n");
             assert!(
-                ledgers.contains(&whole),
-                "README.md quotes a row no ledger has:\n{whole}"
+                glossaries.contains(&whole),
+                "README.md quotes a row no glossary has:\n{whole}"
             );
             quoted += 1;
         }
@@ -116,7 +116,7 @@ fn rows_quoted_in_the_readme_are_rows_of_a_real_ledger() {
 }
 
 #[test]
-fn the_readme_and_the_ledger_name_the_same_rules() {
+fn the_readme_and_the_glossary_name_the_same_rules() {
     let text = readme();
     let section = text
         .split("\n## The rules\n")
@@ -133,14 +133,14 @@ fn the_readme_and_the_ledger_name_the_same_rules() {
         .collect();
 
     // `ley rules` prints these. They are read from GLOSSARY.toml when `ley` is built.
-    let in_ledger: BTreeSet<String> = rules::rules().into_iter().map(|(name, _)| name).collect();
+    let in_glossary: BTreeSet<String> = rules::rules().into_iter().map(|(name, _)| name).collect();
 
     assert!(in_readme.len() >= 5);
-    assert_eq!(in_readme, in_ledger);
+    assert_eq!(in_readme, in_glossary);
     assert!(
-        section.contains(&format!("follows {} rules", spell(in_ledger.len()))),
+        section.contains(&format!("follows {} rules", spell(in_glossary.len()))),
         "README.md should say how many rules there are: {}",
-        in_ledger.len()
+        in_glossary.len()
     );
 }
 

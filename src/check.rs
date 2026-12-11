@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::command;
-use crate::ledger::{Ledger, Pointer, Row, Says};
+use crate::glossary::{Glossary, Pointer, Row, Says};
 use crate::run::{self, Fault, Outcome};
 use crate::shape::{self, Plan};
 use crate::text;
@@ -212,17 +212,17 @@ fn results(n: u64) -> String {
 }
 
 /// Check every row. Returns the lines to print, and the tally.
-pub fn check(ledger: &Ledger, verbose: bool, limit: Duration) -> (Vec<String>, Tally) {
+pub fn check(glossary: &Glossary, verbose: bool, limit: Duration) -> (Vec<String>, Tally) {
     let mut lines = Vec::new();
     let mut tally = Tally {
-        rows: ledger.rows.len(),
+        rows: glossary.rows.len(),
         ..Tally::default()
     };
     // The path may come from the command line. A line break in it is written out, so it
     // cannot start a line of `ley`'s own.
-    let file = text::shown(&ledger.path.display().to_string());
-    let dir = ledger.dir();
-    for row in &ledger.rows {
+    let file = text::shown(&glossary.path.display().to_string());
+    let dir = glossary.dir();
+    for row in &glossary.rows {
         let Some(pointer) = row.pointer() else {
             tally.no_command += 1;
             continue;
@@ -329,9 +329,9 @@ pub fn check(ledger: &Ledger, verbose: bool, limit: Duration) -> (Vec<String>, T
     (lines, tally)
 }
 
-/// The rows that have a command, with their position in the ledger.
-pub fn pointers(ledger: &Ledger) -> impl Iterator<Item = (usize, &Row, &Pointer)> {
-    ledger
+/// The rows that have a command, with their position in the glossary.
+pub fn pointers(glossary: &Glossary) -> impl Iterator<Item = (usize, &Row, &Pointer)> {
+    glossary
         .rows
         .iter()
         .enumerate()
@@ -411,7 +411,7 @@ mod tests {
     fn a_phrase_copied_into_shows_is_found() {
         let row = pointer(
             "rg -n -F Larkspur docs/glossary.md",
-            "the glossary line that defines Larkspur as the streaming platform",
+            "the line of the glossary page that defines Larkspur as the streaming platform",
         );
         assert_eq!(
             restated(&row, "Larkspur", GLOSSARY).as_deref(),
@@ -429,7 +429,7 @@ mod tests {
             ),
             (
                 "rg -n -F Larkspur docs/glossary.md",
-                "the glossary line that defines Larkspur",
+                "the line of the glossary page that defines Larkspur",
                 GLOSSARY,
             ),
             // Words that are on the command line may be used freely.

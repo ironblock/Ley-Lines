@@ -1,4 +1,4 @@
-# A small place with a ledger and the file its commands run on. The first row's
+# A small place with a glossary and the file its commands run on. The first row's
 # command is one that ast-grep rejects; the second is the nearest one that runs.
 
 [[row]]

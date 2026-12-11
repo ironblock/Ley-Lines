@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use ley_lines::ledger::{self, Ledger, LoadError, Missing, Row, Stop};
+use ley_lines::glossary::{self, Glossary, LoadError, Missing, Row, Stop};
 use ley_lines::since::{Change, Found, Stopped};
 use ley_lines::text::{count, shown};
 use ley_lines::{check, rules, run, shape, show, since, terms};
@@ -36,11 +36,11 @@ A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
           command shows nothing
   since, sha    written by `ley since`
 
-A row has `is`, or `run`, or both. `ley rules` prints the rules a ledger follows.";
+A row has `is`, or `run`, or both. `ley rules` prints the rules a glossary follows.";
 
-/// A ledger of facts about one place, each with a command that shows it.
+/// A glossary of facts about one place, each from a named source or a command that shows it.
 ///
-/// The ledger is a file named GLOSSARY.toml, or ley.toml, made of rows. A row says
+/// The glossary is a file named GLOSSARY.toml, or ley.toml, made of rows. A row says
 /// what a thing is and who said so, or it gives a command: "If you run X, it
 /// will show you Y." The row stores the command and never its output, so a
 /// reader sees the place as it is now. `ley check` runs the commands and
@@ -48,16 +48,17 @@ A row has `is`, or `run`, or both. `ley rules` prints the rules a ledger follows
 #[derive(Parser)]
 #[command(name = "ley", version, max_term_width = 100, after_long_help = THE_FILE)]
 struct Cli {
-    /// The ledger to read. Without this, `ley` looks for GLOSSARY.toml, and for its
+    /// The glossary to read. Without this, `ley` looks for GLOSSARY.toml, and for its
     /// older name ley.toml, in the current directory, then in each directory above it
     /// up to the root of the git repository: the nearest directory with an entry named
     /// `.git`, of any kind. It never looks above the root. Where no directory at or above
     /// the current one holds `.git`, it looks in the current directory only. The nearest
     /// directory that holds either name stops the search. If it holds both, `ley` does
-    /// not choose between them, and reads no ledger. If the one it holds is neither
-    /// a file nor a link to a file, `ley` says what it is and reads no ledger.
-    #[arg(long, global = true, value_name = "FILE")]
-    ledger: Option<PathBuf>,
+    /// not choose between them, and reads no glossary. If the one it holds is neither
+    /// a file nor a link to a file, `ley` says what it is and reads no glossary.
+    // In 0.1.0 this flag was `--ledger`. That name still works, and the help does not show it.
+    #[arg(long, global = true, value_name = "FILE", alias = "ledger")]
+    glossary: Option<PathBuf>,
 
     #[command(subcommand)]
     command: Cmd,
@@ -65,13 +66,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Print what the ledger says about a name
+    /// Print what the glossary says about a name
     ///
-    /// With no name, lists every name in the ledger. With a name, prints each
+    /// With no name, lists every name in the glossary. With a name, prints each
     /// row that has that name. If no row has exactly that name, prints each row
     /// whose name contains it; when those rows carry more than one name, each
     /// name's rows come together under `Rows named "<name>":`, in the order the
-    /// names first appear in the ledger. Letter case is ignored. Nothing is run.
+    /// names first appear in the glossary. Letter case is ignored. Nothing is run.
     ///
     /// A name of several words needs no quotes: `ley show no stored output`.
     /// The words are always read as one name. To look up two names, run
@@ -83,7 +84,7 @@ enum Cmd {
     /// Print the definitions whose names appear in a text
     ///
     /// Reads the file at PATH, or standard input when PATH is `-`. For each row with
-    /// `is` whose name appears in the text, in the order of the ledger, prints what
+    /// `is` whose name appears in the text, in the order of the glossary, prints what
     /// `ley show` prints for it: "<name> is <is>.", then one line for each source. A
     /// blank line comes between two definitions. A row with only a command is left out,
     /// and so is the command of a row that has both. Nothing is run, and no word of the
@@ -120,22 +121,22 @@ enum Cmd {
     /// It is meant for a hook: a command that an agent's harness runs at a set step,
     /// such as each read of a file, and whose output it passes to the agent. It is not
     /// a check: a name is found in its plain sense too, and in code. A hook should run
-    /// `ley --ledger FILE terms -- PATH`, with the full path of each. Without `--ledger`,
-    /// the ledger is found as for every command, from the current directory, not from
+    /// `ley --glossary FILE terms -- PATH`, with the full path of each. Without `--glossary`,
+    /// the glossary is found as for every command, from the current directory, not from
     /// PATH. Without `--`, a PATH that starts with `-` is read as an option. A PATH of
     /// `-` means standard input even after `--`, so to read a file named `-`, give `./-`
     /// or its full path. `ley terms` reads all of PATH, so a pipe or a device can make it
-    /// wait or read without end. What it prints has no limit, and the ledger itself
+    /// wait or read without end. What it prints has no limit, and the glossary itself
     /// names every definition.
     ///
     /// `ley terms` exits with 0, also when no name appears in the text, and when
-    /// whatever reads its output stops reading. When `ley` refuses the ledger, it lists
+    /// whatever reads its output stops reading. When `ley` refuses the glossary, it lists
     /// each problem on standard error, prints nothing on standard output, and exits
-    /// with 1. It exits with 2 when it finds no ledger or cannot read it, or finds both
+    /// with 1. It exits with 2 when it finds no glossary or cannot read it, or finds both
     /// GLOSSARY.toml and ley.toml in one directory. It exits with 2 too when it cannot
     /// read PATH: when PATH is not there, is a directory, or may not be read. And it
     /// exits with 2 when it cannot write what it prints, as to a full disk, or when the
-    /// command line is wrong. The ledger is read first, so with no ledger, `ley terms -`
+    /// command line is wrong. The glossary is read first, so with no glossary, `ley terms -`
     /// does not wait for standard input.
     /// On any code but 0, a hook should pass on nothing, and say so in one line of its
     /// own. It should not pass on standard error, which is written for a person.
@@ -160,7 +161,7 @@ enum Cmd {
     /// or said it failed. Or it was stopped by a signal, or did not finish
     /// within 60 seconds and was stopped, or printed what `ley` cannot count.
     /// Or a path the row names is not there, or a link leads it out of the
-    /// ledger's directory or into `.git`. Then no program is started.
+    /// glossary's directory or into `.git`. Then no program is started.
     ///
     /// "not checked": the command fits no shape, so `ley` did not run it. See
     /// `ley shapes`.
@@ -176,11 +177,11 @@ enum Cmd {
     /// fails. A row with `shows` is judged by what its command shows, never by
     /// the command's exit status.
     ///
-    /// Commands run in the ledger's directory, with no shell. `ley check` exits
+    /// Commands run in the glossary's directory, with no shell. `ley check` exits
     /// with 0 when every command that ran holds. It exits with 1 when a row
     /// differs, restates or could not run, so a path that is not there gives 1.
-    /// It exits with 1 too when `ley` refuses the ledger, and then runs
-    /// nothing. It exits with 2 when it finds no ledger, or cannot read it. It
+    /// It exits with 1 too when `ley` refuses the glossary, and then runs
+    /// nothing. It exits with 2 when it finds no glossary, or cannot read it. It
     /// exits with 2 too when it finds both GLOSSARY.toml and ley.toml in one
     /// directory.
     Check {
@@ -199,8 +200,8 @@ enum Cmd {
     /// or at which its program could not start, did not run to its end, or
     /// printed what `ley` cannot count. At an older commit, a program that said
     /// it failed counts as a commit at which the row did not hold. So does a
-    /// path that is not there, or that leads out of the ledger's directory or
-    /// into `.git`, and so does a ledger's directory that is not there. The
+    /// path that is not there, or that leads out of the glossary's directory or
+    /// into `.git`, and so does a glossary's directory that is not there. The
     /// oldest commit the walk reached at which the row held is the one it
     /// found. A row with no date gets that commit and its day, as `sha` and
     /// `since`. The date is the day of the commit's committer date, in UTC, not
@@ -213,15 +214,15 @@ enum Cmd {
     ///
     /// Each commit's files are put into a temporary directory. No working tree
     /// is registered, none of the repository's hooks run, and your own files
-    /// are not touched, apart from the ledger. Git checks the files out as it
+    /// are not touched, apart from the glossary. Git checks the files out as it
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
     ///
     /// A row that `ley` does not check keeps what it records. A row that does
     /// not hold at the current commit loses its date and its commit. So does
-    /// every checked row when the ledger's directory is not in that commit.
+    /// every checked row when the glossary's directory is not in that commit.
     /// So does a row that names a path that is not in that commit, or a path
-    /// that leads, through a link, out of the ledger's directory or into
+    /// that leads, through a link, out of the glossary's directory or into
     /// `.git`. A program that fails there in any other way leaves the row as it
     /// is. For a row that already records a date, what is written turns on
     /// where its commit sits next to the found one, on their days, and on
@@ -234,7 +235,7 @@ enum Cmd {
     },
     /// List the commands `check` will run
     Shapes,
-    /// Print the rules a ledger follows
+    /// Print the rules a glossary follows
     Rules,
 }
 
@@ -264,12 +265,12 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         _ => {}
     }
 
-    // When a ledger that the search found cannot be read, no ledger above it is read in
+    // When a glossary that the search found cannot be read, no glossary above it is read in
     // its place. The message says so.
-    let found = cli.ledger.is_none();
-    let path = locate(cli.ledger)?;
-    let ledger = match ledger::load(&path) {
-        Ok(ledger) => ledger,
+    let found = cli.glossary.is_none();
+    let path = locate(cli.glossary)?;
+    let glossary = match glossary::load(&path) {
+        Ok(glossary) => glossary,
         Err(LoadError::Unreadable(why)) if found => {
             return Err(format!("{why}. {}", nearest()));
         }
@@ -283,10 +284,10 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 .map(|problem| format!("{file}:{}: {}", problem.line, problem.message))
                 .collect();
             lines.push(format!(
-                "{} in the ledger. Nothing was run.",
+                "{} in the glossary. Nothing was run.",
                 count(problems.len() as u64, "problem", "problems")
             ));
-            // A hook passes on what `ley terms` prints on standard output. From a ledger
+            // A hook passes on what `ley terms` prints on standard output. From a glossary
             // that `ley` refuses, it must pass nothing. So the problems go to standard error.
             let to_stderr = matches!(cli.command, Cmd::Terms { .. });
             for line in lines {
@@ -301,9 +302,9 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
 
     match cli.command {
         Cmd::Shapes | Cmd::Rules => unreachable!("handled above"),
-        Cmd::Show { name } => Ok(show_rows(&ledger, &name)),
+        Cmd::Show { name } => Ok(show_rows(&glossary, &name)),
         Cmd::Terms { path } => {
-            let rows = named_in(&ledger, &path)?;
+            let rows = named_in(&glossary, &path)?;
             let mut out = std::io::stdout().lock();
             match out
                 .write_all(terms::render(&rows).as_bytes())
@@ -317,7 +318,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
         }
         Cmd::Check { strict, verbose } => {
-            let (lines, tally) = check::check(&ledger, verbose, run::LIMIT);
+            let (lines, tally) = check::check(&glossary, verbose, run::LIMIT);
             for line in lines {
                 println!("{line}");
             }
@@ -328,17 +329,17 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 ExitCode::FAILURE
             })
         }
-        Cmd::Since { dry_run } => record_since(&ledger, dry_run),
+        Cmd::Since { dry_run } => record_since(&glossary, dry_run),
     }
 }
 
-/// The ledger named on the command line, or the nearest GLOSSARY.toml or ley.toml.
+/// The glossary named on the command line, or the nearest GLOSSARY.toml or ley.toml.
 fn locate(named: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(path) = named {
         return Ok(path);
     }
     let here = std::env::current_dir().map_err(|e| format!("no current directory: {e}"))?;
-    let found = ledger::find(&here).map_err(|missing| not_found(&here, missing))?;
+    let found = glossary::find(&here).map_err(|missing| not_found(&here, missing))?;
     Ok(as_seen(&here, &found).to_path_buf())
 }
 
@@ -352,7 +353,7 @@ fn as_seen<'a>(here: &Path, path: &'a Path) -> &'a Path {
     }
 }
 
-/// Where `ley` looked for a ledger and found none, and why it looked no higher.
+/// Where `ley` looked for a glossary and found none, and why it looked no higher.
 fn not_found(here: &Path, missing: Missing) -> String {
     let names = either();
     let shown_here = here.display();
@@ -363,10 +364,10 @@ fn not_found(here: &Path, missing: Missing) -> String {
             dir.display()
         )
     };
-    // `dir` was searched, and holds no ledger.
+    // `dir` was searched, and holds no glossary.
     let above = "no directory above it was searched";
-    // `dir` may hold a ledger under the other name, and that one is not read either.
-    let there = "ley reads no ledger in that directory or above it";
+    // `dir` may hold a glossary under the other name, and that one is not read either.
+    let there = "ley reads no glossary in that directory or above it";
     match missing {
         Missing::Nowhere(Stop::Root(root)) if root == here => {
             format!("no {names} in {shown_here}, the repository root")
@@ -399,8 +400,8 @@ fn not_found(here: &Path, missing: Missing) -> String {
             let both = format!(
                 "{} holds both {} and {}",
                 dir.display(),
-                ledger::NAME,
-                ledger::OLDER_NAME
+                glossary::NAME,
+                glossary::OLDER_NAME
             );
             let links = match links.as_slice() {
                 [] => None,
@@ -409,11 +410,11 @@ fn not_found(here: &Path, missing: Missing) -> String {
             };
             match links {
                 None => format!(
-                    "{both}. ley does not choose between them, so it reads no ledger. Keep one of them."
+                    "{both}. ley does not choose between them, so it reads no glossary. Keep one of them."
                 ),
                 // A link may lead to the other entry. Neither is read all the same.
                 Some(links) => format!(
-                    "{both}, and {links}. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
+                    "{both}, and {links}. ley does not choose between them, so it reads no glossary, even when both lead to one file. Keep one of them."
                 ),
             }
         }
@@ -453,13 +454,13 @@ fn not_found(here: &Path, missing: Missing) -> String {
 
 /// The two names `ley` looks for, as a message names them.
 fn either() -> String {
-    format!("{} or {}", ledger::NAME, ledger::OLDER_NAME)
+    format!("{} or {}", glossary::NAME, glossary::OLDER_NAME)
 }
 
 /// Why an entry that the search found and `ley` does not read still stops the search.
 fn nearest() -> String {
     format!(
-        "It is the nearest {}, so ley reads no ledger above it.",
+        "It is the nearest {}, so ley reads no glossary above it.",
         either()
     )
 }
@@ -471,29 +472,29 @@ fn link_text(link: &Path) -> String {
 }
 
 /// The definitions whose names appear in the file at `path`, or in standard input when
-/// `path` is `-`. The ledger is read first, so with no ledger `ley` does not wait on
+/// `path` is `-`. The glossary is read first, so with no glossary `ley` does not wait on
 /// standard input.
-fn named_in<'a>(ledger: &'a Ledger, path: &Path) -> Result<Vec<&'a Row>, String> {
+fn named_in<'a>(glossary: &'a Glossary, path: &Path) -> Result<Vec<&'a Row>, String> {
     if path.as_os_str() == "-" {
-        return terms::read(ledger, std::io::stdin().lock())
+        return terms::read(glossary, std::io::stdin().lock())
             .map_err(|e| format!("standard input: {e}"));
     }
     // A hook passes whatever path it is given. A line break in it is written out, so it
     // cannot start a line of `ley`'s own.
     let name = shown(&path.display().to_string());
     let file = std::fs::File::open(path).map_err(|e| format!("{name}: {e}"))?;
-    terms::read(ledger, file).map_err(|e| format!("{name}: {e}"))
+    terms::read(glossary, file).map_err(|e| format!("{name}: {e}"))
 }
 
-fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {
+fn show_rows(glossary: &Glossary, words: &[String]) -> ExitCode {
     if words.is_empty() {
-        print!("{}", show::index(ledger));
+        print!("{}", show::index(glossary));
         return ExitCode::SUCCESS;
     }
     // Most names are several words, and a reader types them without quotes. So the
     // words are one name, always: `ley` does not guess where one name ends.
     let name = words.join(" ");
-    let rows = show::select(ledger, &name);
+    let rows = show::select(glossary, &name);
     if rows.is_empty() {
         eprintln!("ley: no row has a name containing \"{}\"", shown(&name));
         return ExitCode::FAILURE;
@@ -502,16 +503,16 @@ fn show_rows(ledger: &Ledger, words: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
-    let walk = since::since(ledger, run::LIMIT)?;
+fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> {
+    let walk = since::since(glossary, run::LIMIT)?;
     // The path may come from the command line. A line break in it is written out, so it
     // cannot start a line of `ley`'s own.
-    let file = shown(&ledger.path.display().to_string());
+    let file = shown(&glossary.path.display().to_string());
     let mut updates = Vec::new();
     let mut could_not_run = 0;
     for entry in &walk.entries {
         let at = format!("{file}:{}: \"{}\"", entry.line, entry.name);
-        let recorded = ledger.rows[entry.index]
+        let recorded = glossary.rows[entry.index]
             .pointer()
             .and_then(|pointer| pointer.since.as_ref());
         let change = since::decide(recorded, &entry.found, walk.shallow);
@@ -595,7 +596,7 @@ fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
             count(updates.len() as u64, "row", "rows")
         );
     } else {
-        write(ledger, &updates)?;
+        write(glossary, &updates)?;
         println!(
             "Recorded {} in {file}.",
             count(updates.len() as u64, "row", "rows")
@@ -608,21 +609,21 @@ fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
     })
 }
 
-fn write(ledger: &Ledger, updates: &[(usize, Option<ledger::Since>)]) -> Result<(), String> {
-    let path = &ledger.path;
+fn write(glossary: &Glossary, updates: &[(usize, Option<glossary::Since>)]) -> Result<(), String> {
+    let path = &glossary.path;
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    // The updates name rows by their position in the ledger as it was when the walk began.
-    if text != ledger.text {
+    // The updates name rows by their position in the glossary as it was when the walk began.
+    if text != glossary.text {
         return Err(format!(
             "{} changed while `ley since` was reading history; nothing was written. Run it again",
             path.display()
         ));
     }
-    let text = ledger::record_since(&text, updates)?;
-    // Never write a ledger that `ley` itself would refuse.
-    if let Err(problems) = ledger::parse(&text) {
+    let text = glossary::record_since(&text, updates)?;
+    // Never write a glossary that `ley` itself would refuse.
+    if let Err(problems) = glossary::parse(&text) {
         return Err(format!(
-            "recording would break the ledger ({}); nothing was written",
+            "recording would break the glossary ({}); nothing was written",
             problems[0].message
         ));
     }
@@ -639,7 +640,7 @@ mod tests {
         let far = Path::new("/far");
         let error = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         let said = format!("The file system said: {}", error());
-        // Unsure whether a directory holds `.git`: it was searched, and has no ledger.
+        // Unsure whether a directory holds `.git`: it was searched, and has no glossary.
         assert_eq!(
             not_found(here, Missing::Nowhere(Stop::Unsure(here, error()))),
             format!(
@@ -652,19 +653,19 @@ mod tests {
                 "no GLOSSARY.toml or ley.toml in /far/down/here, in /far, or in any directory between them. The file system could not say whether /far holds .git, so no directory above it was searched. {said}"
             )
         );
-        // Unsure whether a directory holds a ledger: the message names the one it could
-        // not look for, and does not say there is none. It says that no ledger in that
+        // Unsure whether a directory holds a glossary: the message names the one it could
+        // not look for, and does not say there is none. It says that no glossary in that
         // directory is read, as one may be there under the other name.
         assert_eq!(
-            not_found(here, Missing::Unsure(here, ledger::NAME, error())),
+            not_found(here, Missing::Unsure(here, glossary::NAME, error())),
             format!(
-                "the file system could not say whether /far/down/here holds GLOSSARY.toml, so ley reads no ledger in that directory or above it. {said}"
+                "the file system could not say whether /far/down/here holds GLOSSARY.toml, so ley reads no glossary in that directory or above it. {said}"
             )
         );
         assert_eq!(
-            not_found(here, Missing::Unsure(far, ledger::OLDER_NAME, error())),
+            not_found(here, Missing::Unsure(far, glossary::OLDER_NAME, error())),
             format!(
-                "no GLOSSARY.toml or ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so ley reads no ledger in that directory or above it. {said}"
+                "no GLOSSARY.toml or ley.toml in /far/down/here, or in any directory between it and /far. The file system could not say whether /far holds ley.toml, so ley reads no glossary in that directory or above it. {said}"
             )
         );
     }
@@ -679,16 +680,16 @@ mod tests {
         };
         assert_eq!(
             both(vec![]),
-            "/far holds both GLOSSARY.toml and ley.toml. ley does not choose between them, so it reads no ledger. Keep one of them."
+            "/far holds both GLOSSARY.toml and ley.toml. ley does not choose between them, so it reads no glossary. Keep one of them."
         );
         // A link may lead to the other entry. The message then says which names are links.
         assert_eq!(
-            both(vec![ledger::OLDER_NAME]),
-            "/far holds both GLOSSARY.toml and ley.toml, and ley.toml is a link. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
+            both(vec![glossary::OLDER_NAME]),
+            "/far holds both GLOSSARY.toml and ley.toml, and ley.toml is a link. ley does not choose between them, so it reads no glossary, even when both lead to one file. Keep one of them."
         );
         assert_eq!(
-            both(vec![ledger::NAME, ledger::OLDER_NAME]),
-            "/far holds both GLOSSARY.toml and ley.toml, and each is a link. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them."
+            both(vec![glossary::NAME, glossary::OLDER_NAME]),
+            "/far holds both GLOSSARY.toml and ley.toml, and each is a link. ley does not choose between them, so it reads no glossary, even when both lead to one file. Keep one of them."
         );
     }
 }

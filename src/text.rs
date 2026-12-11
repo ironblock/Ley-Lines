@@ -2,7 +2,7 @@
 
 /// True for a character that does not show as itself on one line of text. It
 /// breaks the line, moves the cursor, changes the direction of what follows, looks
-/// like a space and is not one, or cannot be seen at all. A ledger's text may hold
+/// like a space and is not one, or cannot be seen at all. A glossary's text may hold
 /// none, and `ley` prints none raw.
 ///
 /// The list of what cannot be seen is the Unicode property
@@ -10,7 +10,7 @@
 /// which a person does not see and a model reads as letters.
 ///
 /// There is no exception. A few scripts need a joiner that cannot be seen on its
-/// own, and a ledger cannot hold one yet. An exception wide enough for those
+/// own, and a glossary cannot hold one yet. An exception wide enough for those
 /// scripts was tried, and it was wide enough to carry text that nobody sees.
 ///
 /// Characters that look alike across scripts, such as a Cyrillic "а" for a Latin
@@ -45,7 +45,7 @@ pub(crate) fn not_shown(c: char) -> bool {
 }
 
 /// `text` with every hidden character written out, as `\u{1b}`. Text that `ley` did
-/// not write itself goes through this before it is printed: a key of the ledger, a
+/// not write itself goes through this before it is printed: a key of the glossary, a
 /// file name, what another program said.
 pub fn shown(text: &str) -> String {
     let mut out = String::with_capacity(text.len());

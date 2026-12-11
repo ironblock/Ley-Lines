@@ -91,8 +91,8 @@ pub fn example() -> (tempfile::TempDir, PathBuf) {
     (holder, dir)
 }
 
-/// A private copy of the example with no ledger in it, for a test that writes its own.
-pub fn example_without_ledger() -> (tempfile::TempDir, PathBuf) {
+/// A private copy of the example with no glossary in it, for a test that writes its own.
+pub fn example_without_glossary() -> (tempfile::TempDir, PathBuf) {
     let (holder, dir) = example();
     fs::remove_file(dir.join("GLOSSARY.toml")).unwrap();
     (holder, dir)
