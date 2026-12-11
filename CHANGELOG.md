@@ -1,0 +1,51 @@
+# Changelog
+
+This file lists the changes in each version of `ley` that a user can see, newest first. Its form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and its versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0.0, a new minor version can change what `ley` reads or prints.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- `ley terms PATH` prints the definitions whose names appear in a text, worded as `ley show` words them. A hook can run it on each file that an agent reads. The README says what such a hook should do. ([#43](https://github.com/ironblock/Ley-Lines/pull/43))
+- A row may have `rejects` in place of `shows`. Such a row holds while its program rejects its command, and `ley show` says what kind of command the program rejects. ([#37](https://github.com/ironblock/Ley-Lines/pull/37))
+- `ley` reads a glossary named `GLOSSARY.toml`. It still reads `ley.toml`, the older name. A directory that holds both names is not read, and `ley` says why. ([#42](https://github.com/ironblock/Ley-Lines/pull/42))
+
+### Changed
+
+- The help, the messages and the docs say "glossary", not "ledger". The flag `--ledger` is now `--glossary`. ([#47](https://github.com/ironblock/Ley-Lines/pull/47))
+- The search for a glossary stops at the root of the git repository. Outside a repository, `ley` looks only in the current directory. Before, the search went up to `/`. ([#40](https://github.com/ironblock/Ley-Lines/pull/40))
+- When no glossary is found, the message says where `ley` looked. ([#40](https://github.com/ironblock/Ley-Lines/pull/40))
+- An entry named `GLOSSARY.toml` or `ley.toml` that is not a file, such as a directory or a broken link, now stops the search. `ley` says why, and exits with 2. Before, `ley` passed over such an entry and could read a glossary further up. ([#40](https://github.com/ironblock/Ley-Lines/pull/40), [#42](https://github.com/ironblock/Ley-Lines/pull/42))
+- An error from the file system, such as a denied permission, also stops the search, and the message gives the error. ([#40](https://github.com/ironblock/Ley-Lines/pull/40))
+- When a partial name matches several names, `ley show` prints the rows of each name together, under a line that gives the name. ([#10](https://github.com/ironblock/Ley-Lines/pull/10))
+- A reason that `ley` refuses a glossary is now called a refusal, and only the ten rules are called rules. `ley rules` ends by saying that `ley` refuses a glossary that breaks some of the rules, and that `ley check` reports a row that breaks others. ([#11](https://github.com/ironblock/Ley-Lines/pull/11))
+- What `ley` prints about `since` and `sha` says what the code records: a commit at which the row held, and a date. The new wording is in two lines of `ley since`, two refusals, the rule "earliest known" and four help texts. ([#45](https://github.com/ironblock/Ley-Lines/pull/45))
+- `ley` finds each row's line number in one pass. Before, on 5,000 rows, this took 0.65 s for every command. ([#43](https://github.com/ironblock/Ley-Lines/pull/43))
+- The library is not published, and some of its names changed. For example, the module `ledger` is now `glossary`, and `RULES` is now `REFUSALS`. ([#11](https://github.com/ironblock/Ley-Lines/pull/11), [#47](https://github.com/ironblock/Ley-Lines/pull/47))
+
+### Deprecated
+
+- `--ledger`. It still works, so a script written for 0.1.0 keeps working, but the help no longer shows it. Use `--glossary`. ([#47](https://github.com/ironblock/Ley-Lines/pull/47))
+
+### Fixed
+
+- `ley show`, `ley check` and `ley since` escape a hidden character, such as a line break or a tab, in the glossary's path. Before, such a character in the path could start a new line of the output. ([#43](https://github.com/ironblock/Ley-Lines/pull/43))
+
+### Documentation
+
+- The README says what `ley since` records, in a table of the cases of rule 10. It also states rule 1 as the code keeps it, and lists names that live in code. ([#45](https://github.com/ironblock/Ley-Lines/pull/45))
+- The README says when a row with `count = 0` holds, and what such a row cannot tell. ([#39](https://github.com/ironblock/Ley-Lines/pull/39))
+- `design/layers.md` describes a pattern for facts about several versions of a thing. Ley Lines makes nothing for layered glossaries. ([#14](https://github.com/ironblock/Ley-Lines/pull/14), [#36](https://github.com/ironblock/Ley-Lines/pull/36), [#45](https://github.com/ironblock/Ley-Lines/pull/45))
+- The links to Kung Fu point to where its runs moved. ([#13](https://github.com/ironblock/Ley-Lines/pull/13))
+- Ideas that wait for a condition are issues with the label `parked`, not lines in `LATER.md`. ([#35](https://github.com/ironblock/Ley-Lines/pull/35))
+- This changelog is new, and so is `CONTRIBUTING.md`, which says how to make a release. ([#48](https://github.com/ironblock/Ley-Lines/pull/48))
+
+## [0.1.0] - 2026-12-06
+
+The first tagged version, at commit `9f4f525`. This version has the file format, the ten rules, and five commands: `show`, `check`, `since`, `shapes` and `rules`.
+
+[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ironblock/Ley-Lines/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/ironblock/Ley-Lines/releases/tag/v0.1.0

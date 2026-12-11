@@ -1,0 +1,42 @@
+name: release
+
+# A pushed tag such as v0.2.0 becomes a GitHub release. Its notes are that
+# version's entry in CHANGELOG.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check that the tag names the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag $GITHUB_REF_NAME does not name the version in Cargo.toml, $version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Take the notes from CHANGELOG.md
+        run: |
+          awk -v head="## [$VERSION] - " '
+            index($0, head) == 1 { found = 1; next }
+            found && (/^## \[/ || /^\[[A-Za-z0-9.]+\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "CHANGELOG.md has no entry for $VERSION."
+            exit 1
+          fi
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "ley $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

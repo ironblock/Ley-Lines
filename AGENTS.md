@@ -31,6 +31,7 @@ The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program 
 - **A flag or a shape.** Add it to `src/shapes.toml` and add a case to `fixtures/commands.toml`. Leave out any flag that writes files, runs another program, or changes what one result means.
 - **A shape's `rejection`.** Add one only after running the version of the program that CI installs, on a command it rejects and on one it fails for another reason. Add a test that runs each.
 - **What `ley` prints.** `README.md` quotes real output, and a test compares it. Change the README in the same commit.
+- **What a user can see.** A change to what `ley` reads, does or prints, or to its docs, gets a line in `CHANGELOG.md`, under `## [Unreleased]`. `CONTRIBUTING.md` says how a release is made.
 - **Where something lives.** If you move or rename a thing that a row in `GLOSSARY.toml` points at, `ley check` will say so. Change the row. After that commit, run `target/debug/ley since` and commit what it records.
 
 ## How to write here

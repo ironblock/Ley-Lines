@@ -1,5 +1,7 @@
 # Ley Lines
 
+[![ci](https://github.com/ironblock/Ley-Lines/actions/workflows/ci.yml/badge.svg)](https://github.com/ironblock/Ley-Lines/actions/workflows/ci.yml)
+
 Ley Lines is a glossary of facts about one place: a repository, an organization, a pipeline.
 
 It is written for a reader who was never in the room. That reader may be a new colleague. More often it is an agent that starts every session knowing nothing about the place.
