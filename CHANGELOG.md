@@ -4,6 +4,10 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+### Documentation
+
+- The row for `sha` now says "at which the row held", in place of "at which its command showed what the row says". The old words fit a row with `rejects` badly, because its command shows no results. ([#56](https://github.com/ironblock/Ley-Lines/pull/56))
+
 ## [0.2.2] - 2026-12-11
 
 ### Documentation
