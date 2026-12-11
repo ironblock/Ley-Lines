@@ -1276,6 +1276,39 @@ fn since_follows_no_directory_link_into_another_repository() {
 
 #[cfg(unix)]
 #[test]
+fn since_follows_no_link_in_a_folder_that_git_does_not_accept() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let other = History::new();
+    other.commit("src/words.txt", "alpha\n", "2026-01-01");
+    other.commit("GLOSSARY.toml", &alpha_glossary(""), "2026-01-02");
+    // A folder whose `.git` names a git directory that is not there, with a link in it.
+    let holder = tempfile::tempdir().unwrap();
+    let fake = holder.path().join("fake");
+    fs::create_dir(&fake).unwrap();
+    fs::write(fake.join(".git"), "gitdir: /nonexistent\n").unwrap();
+    std::os::unix::fs::symlink(&other.dir, fake.join("docs")).unwrap();
+    let output = ley(
+        holder.path(),
+        &["--glossary", "fake/docs/GLOSSARY.toml", "since"],
+    );
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "ley: fake/docs is a link in {}, which holds `.git`, but git does not accept that folder as a repository. `ley since` follows no link there, so nothing was written\n",
+            fake.canonicalize().unwrap().display()
+        )
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        fs::read_to_string(other.dir.join("GLOSSARY.toml")).unwrap(),
+        alpha_glossary("")
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn since_writes_no_file_that_git_counts_as_part_of_another_repository() {
     if !have(&["rg", "git"]) {
         return;
@@ -1333,7 +1366,8 @@ fn since_writes_only_a_file() {
     // thread is not joined: if `ley` never opened the pipe, a join would wait forever.
     let pipe = history.dir.join("glossary.pipe");
     std::thread::spawn(move || fs::write(pipe, alpha_glossary("")));
-    let output = ley(&history.dir, &["--glossary", "glossary.pipe", "since"]);
+    // Before `ley since` refused a pipe, it waited on it without end.
+    let output = ley_or_stop(&history.dir, &["--glossary", "glossary.pipe", "since"]);
     assert_eq!(
         stderr(&output),
         "ley: glossary.pipe is not a file. `ley since` writes only a file, so nothing was written\n"

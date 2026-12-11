@@ -25,7 +25,7 @@ use std::time::Duration;
 use toml::value::Date;
 
 use crate::check::{self, Status};
-use crate::glossary::{Glossary, Says, Since};
+use crate::glossary::{Glossary, Says, Since, Stop};
 use crate::run::Fault;
 use crate::text::shown;
 
@@ -263,8 +263,29 @@ pub fn target(glossary: &Glossary) -> Result<Target, String> {
             Some(parent) if !parent.as_os_str().is_empty() => parent,
             _ => Path::new("."),
         };
-        let Some(home) = parent.canonicalize().ok().and_then(|dir| toplevel(&dir)) else {
-            continue;
+        let parent = parent
+            .canonicalize()
+            .map_err(|e| format!("{}: {e}", shown(&parent.display().to_string())))?;
+        let home = match toplevel(&parent) {
+            Some(home) => home,
+            // Git gives no answer here. That is a work tree only when a `.git` is
+            // found, as the search for a glossary finds one. Git may refuse it, for
+            // one because another user owns it. Its links are then not followed.
+            None => match crate::glossary::stop(&parent) {
+                Stop::Outside => continue,
+                Stop::Root(dir) => {
+                    return Err(format!(
+                        "{link} is a link in {}, which holds `.git`, but git does not accept that folder as a repository. `ley since` follows no link there, so nothing was written",
+                        shown(&dir.display().to_string())
+                    ));
+                }
+                Stop::Unsure(dir, e) => {
+                    return Err(format!(
+                        "{link} is a link in {}, and the file system could not say whether that folder holds `.git`. `ley since` follows no link there, so nothing was written. The file system said: {e}",
+                        shown(&dir.display().to_string())
+                    ));
+                }
+            },
         };
         let lands = prefix.canonicalize().map_err(|e| format!("{link}: {e}"))?;
         stays(&link, &lands, &home)?;
