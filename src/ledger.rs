@@ -137,7 +137,8 @@ impl Pointer {
     }
 }
 
-/// The earliest date, and commit, at which the pointer is known to have held.
+/// A date, and a commit at which the pointer held if the row records one. `ley since`
+/// writes them by the rule "earliest known", and a person may write them too.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Since {
     pub date: Date,
@@ -728,13 +729,13 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
     if (has("since") || has("sha")) && !has("run") {
         problem(
             "since",
-            "`since` and `sha` need `run`: they say how long the command has shown this".into(),
+            "`since` and `sha` need `run`: they record a commit at which the command showed this, and a date".into(),
         );
     }
     if has("sha") && !has("since") {
         problem(
             "since",
-            "`sha` needs `since`: the date of that commit".into(),
+            "`sha` needs `since`: the date that goes with the commit".into(),
         );
     }
 

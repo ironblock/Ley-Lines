@@ -100,11 +100,11 @@ enum Cmd {
     /// word. So there a name is found only with no character of a word on either side,
     /// as between punctuation or white space.
     ///
-    /// A character with no shape of its own, such as a soft hyphen, a word joiner or a
-    /// byte order mark, is passed over, as if the text did not hold it. So "Quillon" is
-    /// found where a soft hyphen splits it in two. The joiners above are not passed
-    /// over, and nor is the zero-width space: it ends a word, as Thai writes it between
-    /// words, and it is not white space.
+    /// A character that Unicode lists as default-ignorable, such as a soft hyphen, a
+    /// word joiner or a byte order mark, is passed over, as if the text did not hold it.
+    /// So "Quillon" is found where a soft hyphen splits it in two. The joiners above are
+    /// not passed over, and nor is the zero-width space: it ends a word, as Thai writes
+    /// it between words, and it is not white space.
     ///
     /// A name with a capital letter is found only as written: "API" is not found in
     /// "api". A name in lower case is found in any case, one letter for one letter:
@@ -156,10 +156,11 @@ enum Cmd {
     /// part of what the command printed. A row says what kind of thing its
     /// command shows. It does not say the thing.
     ///
-    /// "could not run": the program is missing, too old, or said it failed, or
-    /// did not finish within 60 seconds and was stopped. Or a path the row
-    /// names is not there, or a link leads it out of the ledger's directory or
-    /// into `.git`. Then no program is started.
+    /// "could not run": the program is missing or could not start, is too old,
+    /// or said it failed. Or it was stopped by a signal, or did not finish
+    /// within 60 seconds and was stopped, or printed what `ley` cannot count.
+    /// Or a path the row names is not there, or a link leads it out of the
+    /// ledger's directory or into `.git`. Then no program is started.
     ///
     /// "not checked": the command fits no shape, so `ley` did not run it. See
     /// `ley shapes`.
@@ -190,16 +191,25 @@ enum Cmd {
         #[arg(short, long)]
         verbose: bool,
     },
-    /// Record the earliest commit at which each row held
+    /// Record, for each row, a commit at which it held, and a date
     ///
     /// Walks back through git history from the current commit, along first
-    /// parents only, running each row's command as it is written now, until
-    /// the row stops holding. Writes the date and commit of the oldest commit
-    /// at which it held into the ledger, as `since` and `sha`. The date is the
-    /// day of the commit's committer date, in UTC, not of its author date.
+    /// parents only, running each row's command as it is written now. For each
+    /// row, the walk stops at the newest commit at which the row did not hold,
+    /// or at which its program could not start, did not run to its end, or
+    /// printed what `ley` cannot count. At an older commit, a program that said
+    /// it failed counts as a commit at which the row did not hold. So does a
+    /// path that is not there, or that leads out of the ledger's directory or
+    /// into `.git`, and so does a ledger's directory that is not there. The
+    /// oldest commit the walk reached at which the row held is the one it
+    /// found. A row with no date gets that commit and its day, as `sha` and
+    /// `since`. The date is the day of the commit's committer date, in UTC, not
+    /// of its author date.
     ///
     /// The walk does not enter a branch that a merge commit brought in. So a
-    /// row that first held on such a branch is dated by the merge commit.
+    /// row that held on such a branch, and not on the main line just before
+    /// the merge, is dated by the merge commit. A row that already records a
+    /// commit on that branch then keeps it.
     ///
     /// Each commit's files are put into a temporary directory. No working tree
     /// is registered, none of the repository's hooks run, and your own files
@@ -207,11 +217,16 @@ enum Cmd {
     /// would for you: its checkout filters run, and it fetches files that the
     /// clone does not have.
     ///
-    /// A recorded date moves earlier when more history is read. It moves later
-    /// only when the history has the recorded commit and shows a commit after
-    /// it at which the row did not hold. A shallow clone or a squashed history
-    /// does not move it. A row that does not hold at the current commit loses
-    /// its date.
+    /// A row that `ley` does not check keeps what it records. A row that does
+    /// not hold at the current commit loses its date and its commit. So does
+    /// every checked row when the ledger's directory is not in that commit.
+    /// So does a row that names a path that is not in that commit, or a path
+    /// that leads, through a link, out of the ledger's directory or into
+    /// `.git`. A program that fails there in any other way leaves the row as it
+    /// is. For a row that already records a date, what is written turns on
+    /// where its commit sits next to the found one, on their days, and on
+    /// whether the clone is shallow. Rule 10 in the README gives each case. A
+    /// date kept from before can be older than a break that the history shows.
     Since {
         /// Print what would be recorded, and write nothing
         #[arg(long)]
@@ -545,7 +560,7 @@ fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
                         recorded.map_or(since.date, |recorded| recorded.date)
                     ),
                     Change::Commit(kept) => println!(
-                        "{at}: true since at least {}: the date is kept, and the commit is now {sha}, the earliest one here at which the row is known to hold",
+                        "{at}: true since at least {}: the date is kept, and the commit is now {sha}, the oldest at which the walk found the row to hold",
                         kept.date
                     ),
                     Change::Kept => println!(
@@ -553,7 +568,7 @@ fn record_since(ledger: &Ledger, dry_run: bool) -> Result<ExitCode, String> {
                         match stopped {
                             Stopped::NoOlderCommit => "this clone holds only part of the history",
                             Stopped::Broke(_) =>
-                                "the row is not seen to break after the commit it records",
+                                "the row is not seen to break at or after the commit it records",
                             Stopped::CouldNotRun { .. } => "the walk could not go further back",
                         }
                     ),

@@ -9,7 +9,7 @@
 /// Default_Ignorable_Code_Point, as of Unicode 18. It includes the tag characters,
 /// which a person does not see and a model reads as letters.
 ///
-/// There is no exception. A few scripts need a joiner that has no shape of its
+/// There is no exception. A few scripts need a joiner that cannot be seen on its
 /// own, and a ledger cannot hold one yet. An exception wide enough for those
 /// scripts was tried, and it was wide enough to carry text that nobody sees.
 ///
@@ -32,7 +32,7 @@ pub fn hidden(c: char) -> bool {
         || (c as u32) & 0xFFFE == 0xFFFE
 }
 
-/// Default_Ignorable_Code_Point: a character with no shape of its own.
+/// True for a character that Unicode lists as Default_Ignorable_Code_Point.
 pub(crate) fn not_shown(c: char) -> bool {
     matches!(
         c,
@@ -144,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mark_with_no_shape_is_hidden_wherever_it_is() {
+    fn a_mark_that_cannot_be_seen_is_hidden_wherever_it_is() {
         // A joiner in a word of Persian, a mark that asks for the coloured form of a
         // sign, a mark that picks one form of an ideograph. Each is honest text, and
         // each is refused for now: nobody can see it.

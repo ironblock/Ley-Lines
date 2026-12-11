@@ -9,11 +9,11 @@
 //! A name is found as a whole word: with no character of a word just before it or just
 //! after it. A character of a word is a letter, a digit or other number, a mark, `_` or
 //! another connector, or a joiner (see `in_word`). So in a script that puts no spaces
-//! between words, a run of letters is one word. A character with no shape of its own,
-//! such as a soft hyphen, is passed over (see `passed_over`). A name with a capital
-//! letter is found only as written. A name with none is found in any case, one letter
-//! for one letter (see `fold`). Each run of white space counts as one space, in the text
-//! and in the name. There is no rule for plurals.
+//! between words, a run of letters is one word. A default-ignorable character,
+//! such as a soft hyphen, is passed over, but for three (see `passed_over`). A name
+//! with a capital letter is found only as written. A name with none is found in any
+//! case, one letter for one letter (see `fold`). Each run of white space counts as one
+//! space, in the text and in the name. There is no rule for plurals.
 //!
 //! The ledger may hold thousands of names, and the text may be megabytes long. So both
 //! are read as tokens: a run of characters of a word, or one other character, with a run
@@ -142,7 +142,7 @@ fn in_word(c: char) -> bool {
         )
 }
 
-/// True for a character with no shape of its own, such as a soft hyphen, a word joiner,
+/// True for a default-ignorable character, such as a soft hyphen, a word joiner,
 /// a direction mark or a byte order mark, other than the zero-width space, which ends a
 /// word, and the joiners, which are part of one. `ley terms` passes over it, as if the
 /// text did not hold it. Text copied from a web page or a word processor may hold one
@@ -658,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn a_character_with_no_shape_of_its_own_is_passed_over() {
+    fn a_default_ignorable_character_is_passed_over() {
         // A soft hyphen, a word joiner, a byte order mark, a direction mark, a variation
         // selector, a Hangul filler. Text copied from a web page or a word processor may
         // hold them inside a word, and a reader sees the word whole. The last two are
@@ -672,7 +672,7 @@ mod tests {
         assert!(finds("Quillon", "Qu\u{ad}il\u{ad}\u{2060}lon"));
         // A byte order mark at the start of a file does not touch the first name.
         assert!(finds("Quillon", "\u{feff}Quillon run"));
-        // A character with no shape does not end a word either.
+        // A character that is passed over does not end a word either.
         assert!(!finds("task", "task\u{ad}id"));
         // The zero-width space ends a word, as Thai writes it between words.
         assert_eq!(

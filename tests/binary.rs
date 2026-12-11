@@ -32,7 +32,7 @@ fn the_example_holds() {
     let (_holder, dir) = example();
     let output = ley(&dir, &["check", "--strict"]);
     assert!(output.status.success(), "{}", stdout(&output));
-    assert_eq!(stdout(&output), "8 rows: 6 hold, 2 have no command.\n");
+    assert_eq!(stdout(&output), "9 rows: 7 hold, 2 have no command.\n");
 }
 
 #[test]
@@ -71,7 +71,7 @@ GLOSSARY.toml:20: differs: \"stage\": the row says 3 results, the command showed
     rg -n -F '[stage.' pipeline.toml
 GLOSSARY.toml:31: differs: \"platform\": the row says 3 results, the command showed 2
     rg -n '^platform' pipeline.toml
-8 rows: 4 hold, 2 differ, 2 have no command.
+9 rows: 5 hold, 2 differ, 2 have no command.
 ";
     assert_eq!(printed, expected);
 
@@ -133,7 +133,7 @@ fn a_row_that_repeats_what_its_command_printed_is_reported() {
         "{printed}"
     );
     assert!(
-        printed.ends_with("10 rows: 6 hold, 2 restate, 2 have no command.\n"),
+        printed.ends_with("11 rows: 7 hold, 2 restate, 2 have no command.\n"),
         "{printed}"
     );
 }
@@ -170,7 +170,7 @@ fn a_missing_program_is_reported_and_never_passed_over() {
     let printed = stdout(&output);
     assert!(printed.contains("could not run: \"Quillon\": `rg` was not found on PATH"));
     assert!(printed.contains("could not run: \"stage\": `ast-grep` was not found on PATH"));
-    assert!(printed.ends_with("8 rows: 6 could not run, 2 have no command.\n"));
+    assert!(printed.ends_with("9 rows: 7 could not run, 2 have no command.\n"));
 }
 
 #[test]
@@ -1108,7 +1108,7 @@ fn since_keeps_the_date_when_the_recorded_commit_is_gone() {
     assert_eq!(
         printed,
         format!(
-            "ley.toml:1: \"alpha\": true since at least 2026-01-15: the date is kept, and the commit is now {}, the earliest one here at which the row is known to hold\nRecorded 1 row in ley.toml.\n",
+            "ley.toml:1: \"alpha\": true since at least 2026-01-15: the date is kept, and the commit is now {}, the oldest at which the walk found the row to hold\nRecorded 1 row in ley.toml.\n",
             &squashed[..12]
         )
     );
@@ -1439,7 +1439,7 @@ fn since_gives_one_answer_whether_or_not_the_old_commit_is_still_there() {
     // A fresh clone does not have it. Both must say the same thing: the commit
     // before the squash is no sign that the row broke after it was recorded.
     let expected = format!(
-        "ley.toml:1: \"alpha\": true since at least 2026-01-02: the date is kept, and the commit is now {}, the earliest one here at which the row is known to hold\n1 row would change.\n",
+        "ley.toml:1: \"alpha\": true since at least 2026-01-02: the date is kept, and the commit is now {}, the oldest at which the walk found the row to hold\n1 row would change.\n",
         &squashed[..12]
     );
     assert_eq!(
@@ -1483,7 +1483,7 @@ fn since_keeps_a_commit_that_was_merged_in() {
     let output = ley(&history.dir, &["since"]);
     assert_eq!(
         stdout(&output),
-        "ley.toml:1: \"alpha\": the recorded date is kept: the row is not seen to break after the commit it records\nNothing to record.\n"
+        "ley.toml:1: \"alpha\": the recorded date is kept: the row is not seen to break at or after the commit it records\nNothing to record.\n"
     );
     assert!(output.status.success());
     assert_eq!(
@@ -1539,8 +1539,8 @@ fn since_takes_a_path_that_was_not_there_yet_for_a_break() {
     if !have(&["rg", "git"]) {
         return;
     }
-    // Before `src/deep` existed, rg says the path is not there. The program ran and
-    // said so: at that commit the row did not hold.
+    // Before `src/deep` existed, the path the row names is not there, so `ley` does not
+    // start the program. At that commit the row did not hold.
     let history = History::new();
     history.commit("src/words.txt", "other\n", "2026-01-01");
     fs::create_dir_all(history.dir.join("src/deep")).unwrap();
