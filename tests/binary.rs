@@ -2043,6 +2043,52 @@ fn no_search_reaches_git_whatever_an_ignore_file_says() {
         .map(|(ignore, _)| (*ignore, "8 rows: 8 hold.\n".to_string()))
         .collect();
     assert_eq!(checked, all_hold);
+
+    // The glob matches `.git` in any mix of capitals, and nothing else whose name
+    // starts with `.git`. Where the file system does not tell capitals apart, git
+    // still uses its directory when it is named `.GIT`.
+    let history = History::new();
+    fs::create_dir_all(history.dir.join(".github")).unwrap();
+    for (file, text) in [
+        ("src/a.js", code),
+        (".github/ci.js", code),
+        (".gitignore", "# needle\n"),
+        (".gitmodules", "# needle\n"),
+    ] {
+        fs::write(history.dir.join(file), text).unwrap();
+    }
+    history.commit(
+        ".ignore",
+        "!.GIT\n!.github\n!.gitignore\n!.gitmodules\n",
+        "2026-01-01",
+    );
+    fs::rename(history.dir.join(".git"), history.dir.join(".GIT")).unwrap();
+    if history.dir.join(".git").is_dir() {
+        history.git(&["rev-parse", "--git-dir"], "");
+        fs::write(history.dir.join(".GIT/extra.js"), code).unwrap();
+    } else {
+        eprintln!(
+            "skipped: the file system tells `.GIT` from `.git`, so git does not use a directory named `.GIT`"
+        );
+        fs::rename(history.dir.join(".GIT"), history.dir.join(".git")).unwrap();
+    }
+    // `.github`, `.gitignore` and `.gitmodules` are still searched.
+    let rows: Vec<String> = [
+        ("rg -l -F needle -g '!ley.toml' .", 4),
+        ("rg --files -g '!ley.toml' .", 4),
+        ("ast-grep run -p 'needle($A)' .", 2),
+        ("ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}}' .", 2),
+        ("ast-grep outline --match '^needle$' .", 2),
+    ]
+    .iter()
+    .map(|(run, count)| {
+        format!(
+            "[[row]]\nname = \"needle\"\nrun = \"{run}\"\nshows = \"each use of the function in a file the search reads\"\ncount = {count}\n"
+        )
+    })
+    .collect();
+    fs::write(history.dir.join("ley.toml"), rows.join("\n")).unwrap();
+    assert_eq!(stdout(&ley(&history.dir, &["check"])), "5 rows: 5 hold.\n");
 }
 
 #[test]

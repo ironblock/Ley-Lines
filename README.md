@@ -382,7 +382,8 @@ $ ley shapes
 rg
     search text; each line printed is one result
     needs a path
-    `ley` adds: --no-config --no-ignore-global --no-ignore-exclude --glob=!.git
+    `ley` adds: --no-config --no-ignore-global --no-ignore-exclude
+        --glob=![.][gG][iI][tT]
     flags: -n --line-number -N --no-line-number -i --ignore-case -s
         --case-sensitive -S --smart-case -w --word-regexp -x --line-regexp -F
         --fixed-strings -o --only-matching -l --files-with-matches --files
@@ -391,7 +392,7 @@ rg
 
 ast-grep run
     match a code pattern; each match is one result
-    `ley` adds: --no-ignore global --no-ignore exclude --globs=!.git
+    `ley` adds: --no-ignore global --no-ignore exclude --globs=![.][gG][iI][tT]
         --json=stream
     needs one of: -p --pattern -k --kind
     options, each with a value: -p --pattern -k --kind -l --lang --selector
@@ -400,7 +401,7 @@ ast-grep run
 
 ast-grep scan
     match a rule; each match is one result
-    `ley` adds: --no-ignore global --no-ignore exclude --globs=!.git
+    `ley` adds: --no-ignore global --no-ignore exclude --globs=![.][gG][iI][tT]
         --json=stream
     needs one of: --inline-rules -r --rule
     options, each with a value: --inline-rules -r --rule --globs
@@ -410,7 +411,7 @@ ast-grep scan
 
 ast-grep outline
     list the symbols in files; each top-level symbol is one result
-    `ley` adds: --no-ignore global --no-ignore exclude --globs=!.git
+    `ley` adds: --no-ignore global --no-ignore exclude --globs=![.][gG][iI][tT]
         --json=stream
     options, each with a value: -l --lang --items --type --match --view --globs
     a glob may only leave files out, as '!*.md': --globs
@@ -433,7 +434,7 @@ Before it starts a program, `ley` looks at each path the row names. A path that 
 
 `ley` keeps a row out of `.git` for the same reason. A row may not name a path inside it, and a link may not lead into it. The same holds in any mix of capitals: on many machines `.GIT` is `.git`.
 
-A search does not enter `.git` either, at any depth. An ignore file, such as `.ignore`, can name `.git` as a path to search. `ley` adds a glob that leaves out each entry named `.git`, and that glob outranks every ignore file.
+A search does not enter `.git` either, at any depth. An ignore file, such as `.ignore`, can name `.git` as a path to search. `ley` adds a glob that leaves out each entry named `.git`, in any mix of capitals. That glob outranks every ignore file.
 
 The glob leaves out nothing else. Where an ignore file names `.git`, the row's command, run by hand, may find more than `ley` counts.
 

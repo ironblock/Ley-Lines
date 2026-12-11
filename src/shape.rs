@@ -404,7 +404,7 @@ mod tests {
                 "--no-config",
                 "--no-ignore-global",
                 "--no-ignore-exclude",
-                "--glob=!.git"
+                "--glob=![.][gG][iI][tT]"
             ]
         );
         assert_eq!(plan.argv[5..], ["-n", "interface Stage", "src"]);
@@ -448,6 +448,7 @@ mod tests {
         assert!(fit("ast-grep run -p x --globs '!*.test.js' src").is_ok());
         // `ley` adds one glob of its own, and it leaves out `.git` and nothing else.
         // An ignore file can name `.git` as a path to search. A glob outranks it.
+        // The glob matches `.git` in any mix of capitals.
         for shape in shapes() {
             let globs = ["-g", "--glob", "--globs", "--iglob"].map(String::from);
             let added: Vec<&String> = shape
@@ -460,7 +461,8 @@ mod tests {
                         .any(|name| *word == name || word.starts_with(&format!("{name}=")))
                 })
                 .collect();
-            let leaves_out_git = format!("{}=!.git", shape.only_excluding.last().unwrap());
+            let leaves_out_git =
+                format!("{}=![.][gG][iI][tT]", shape.only_excluding.last().unwrap());
             assert_eq!(added, [&leaves_out_git], "{}", shape.title());
         }
     }
