@@ -336,10 +336,13 @@ fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
     None
 }
 
-/// The most bytes `ley` reads of a glossary: 16 MiB. People write a glossary, and this
-/// is far more than one holds. Some files never end, such as /proc/self/pagemap on
-/// Linux, which the file system calls an empty file. `ley` reads no more of them.
-pub const MOST: u64 = 16 << 20;
+/// The most bytes `ley` reads of a glossary: 1 MiB. People write a glossary, and this
+/// repository's own holds about 10 KB. Parsing TOML can take some hundreds of times the
+/// bytes it reads, and a hook may run `ley terms` on every file that an agent reads.
+///
+/// Some files never end, such as /proc/self/pagemap on Linux, which the file system
+/// calls an empty file. `ley` reads no more of them.
+pub const MOST: u64 = 1 << 20;
 
 /// Read the glossary at `path`, whatever kind of entry it is. `ley` reads what
 /// `--glossary` names with `load`. So a pipe, or a device that gives nothing, can make

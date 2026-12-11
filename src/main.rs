@@ -56,7 +56,7 @@ struct Cli {
     /// directory that holds either name stops the search. If it holds both, `ley` does
     /// not choose between them, and reads no glossary. If the one it holds is neither
     /// a file nor a link to a file, `ley` says what it is and reads no glossary. `ley`
-    /// reads at most 16 MiB of a glossary, and reads no glossary that holds more.
+    /// reads at most 1 MiB of a glossary, and reads no glossary that holds more.
     // In 0.1.0 this flag was `--ledger`. That name still works, and the help does not show it.
     #[arg(long, global = true, value_name = "FILE", alias = "ledger")]
     glossary: Option<PathBuf>,

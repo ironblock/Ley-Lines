@@ -506,14 +506,20 @@ fn a_ley_toml_that_cannot_be_read_stops_the_search() {
 fn a_glossary_larger_than_ley_reads_is_not_read() {
     let holder = tempfile::tempdir().unwrap();
     let (_repo, sub) = a_repository_with_a_glossary(&holder);
-    // A row after a comment that holds one byte more than `ley` reads of a glossary.
-    let comment = "x".repeat(glossary::MOST as usize - 1);
-    fs::write(
-        sub.join("ley.toml"),
-        format!("#{comment}\n[[row]]\n{ANOTHER_DEFINITION}\n"),
-    )
-    .unwrap();
-    let too_large = "ley.toml holds more than 16 MiB, the most that ley reads of a glossary";
+    // A row after a comment, in a file of `size` bytes.
+    let glossary_of = |size: usize| {
+        let row = format!("\n[[row]]\n{ANOTHER_DEFINITION}\n");
+        format!("#{}{row}", "x".repeat(size - 1 - row.len()))
+    };
+    // `ley` reads a glossary of 1 MiB.
+    fs::write(sub.join("ley.toml"), glossary_of(1 << 20)).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Larkspur  what it is\n");
+
+    // And not one of a byte more.
+    fs::write(sub.join("ley.toml"), glossary_of((1 << 20) + 1)).unwrap();
+    let too_large = "ley.toml holds more than 1 MiB, the most that ley reads of a glossary";
 
     let output = ley(&sub, &["show"]);
     assert_eq!(output.status.code(), Some(2));
@@ -532,7 +538,7 @@ fn a_glossary_larger_than_ley_reads_is_not_read() {
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(
             stderr(&output),
-            "ley: /dev/zero holds more than 16 MiB, the most that ley reads of a glossary\n"
+            "ley: /dev/zero holds more than 1 MiB, the most that ley reads of a glossary\n"
         );
     }
 }
@@ -575,7 +581,7 @@ fn a_ley_toml_that_is_a_link_to_a_file_with_no_end_is_not_read_to_its_end() {
     assert_eq!(stdout(&output), "");
     assert_eq!(
         stderr(&output),
-        not_read("ley.toml holds more than 16 MiB, the most that ley reads of a glossary")
+        not_read("ley.toml holds more than 1 MiB, the most that ley reads of a glossary")
     );
 }
 

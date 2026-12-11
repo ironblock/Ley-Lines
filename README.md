@@ -215,13 +215,13 @@ The entry that stops the search may be of any kind. The entry is the glossary wh
 
 A directory is one such kind, and so is a link that leads nowhere. When `ley` cannot read the file, it says so, and reads no other.
 
-Even a file can have no end. Some files under `/proc` on Linux never end, such as `/proc/self/pagemap`. So `ley` reads at most 16 MiB of a glossary. When a glossary holds more, `ley` says so, reads no other, and exits with 2.
+Even a file can have no end. Some files under `/proc` on Linux never end, such as `/proc/self/pagemap`. So `ley` reads at most 1 MiB of a glossary. When a glossary holds more, `ley` says so, reads no other, and exits with 2.
 
 The search looks at the entry before `ley` opens it, and the entry may change in between. So once the entry is open, `ley` reads it only if it is still a file. Otherwise `ley` says that it changed.
 
 Some things can still make `ley` wait. Opening a pipe that was put in place of the entry waits for something to write to it. Reading some files waits too, as reading `/proc/kmsg` on Linux does when root runs `ley`. `ley` does not guard against these waits ([#41](https://github.com/ironblock/Ley-Lines/issues/41)).
 
-`ley` reads what `--glossary` names, whatever kind of entry it is, up to the same 16 MiB. So a pipe or a device can make `ley` wait, but not read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, the search stops there, and `ley` says why. This happens, for example, when the user running `ley` may not look inside that directory.
+`ley` reads what `--glossary` names, whatever kind of entry it is, up to the same 1 MiB. So a pipe or a device can make `ley` wait, but not read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, the search stops there, and `ley` says why. This happens, for example, when the user running `ley` may not look inside that directory.
 
 `ley show` and `ley terms` print a glossary's text to whoever runs them, often an agent, and a glossary is read as the project's own words. A file above the repository is not the project's. Anyone who can write there could put words in front of every reader. Places like that include a shared directory, a parent checkout or a home directory.
 
