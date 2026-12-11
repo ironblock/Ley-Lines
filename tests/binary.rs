@@ -502,6 +502,83 @@ fn a_ley_toml_that_cannot_be_read_stops_the_search() {
     );
 }
 
+#[test]
+fn a_glossary_larger_than_ley_reads_is_not_read() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
+    // A row after a comment that holds one byte more than `ley` reads of a glossary.
+    let comment = "x".repeat(glossary::MOST as usize - 1);
+    fs::write(
+        sub.join("ley.toml"),
+        format!("#{comment}\n[[row]]\n{ANOTHER_DEFINITION}\n"),
+    )
+    .unwrap();
+    let too_large = "ley.toml holds more than 16 MiB, the most that ley reads of a glossary";
+
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), not_read(too_large));
+
+    // Named with --glossary, it was not found by a search, and nothing is said of one.
+    let output = ley(&sub, &["--glossary", "ley.toml", "show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stderr(&output), format!("ley: {too_large}\n"));
+
+    // A file that never ends.
+    #[cfg(unix)]
+    {
+        let output = ley_or_stop(&sub, &["--glossary", "/dev/zero", "show"]);
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(
+            stderr(&output),
+            "ley: /dev/zero holds more than 16 MiB, the most that ley reads of a glossary\n"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_found_glossary_that_is_not_a_file_once_open_is_not_read() {
+    // As if the entry changed after the search looked at it. `ley` opens it, sees that
+    // it is a device now, and does not read it. Read as a glossary, /dev/null would have
+    // no rows, and `check --strict` would pass with nothing checked.
+    let null = Path::new("/dev/null");
+    match glossary::load_found(null) {
+        Err(glossary::LoadError::Unreadable(why)) => assert_eq!(
+            why,
+            "/dev/null changed after ley looked at it, and is not a file now"
+        ),
+        Err(glossary::LoadError::Problems(problems)) => panic!("refused: {problems:?}"),
+        Ok(read) => panic!("read {} rows from /dev/null", read.rows.len()),
+    }
+    // What `--glossary` names is read whatever kind of entry it is.
+    assert!(glossary::load(null).unwrap().rows.is_empty());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_ley_toml_that_is_a_link_to_a_file_with_no_end_is_not_read_to_its_end() {
+    // The file system calls this an empty file, but reading it gives far more than any
+    // glossary holds.
+    let endless = Path::new("/proc/self/pagemap");
+    if !endless.exists() {
+        common::skip(&format!("this system has no {}", endless.display()));
+        return;
+    }
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
+    std::os::unix::fs::symlink(endless, sub.join("ley.toml")).unwrap();
+
+    let output = ley_or_stop(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml holds more than 16 MiB, the most that ley reads of a glossary")
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {

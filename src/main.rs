@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -55,7 +55,8 @@ struct Cli {
     /// the current one holds `.git`, it looks in the current directory only. The nearest
     /// directory that holds either name stops the search. If it holds both, `ley` does
     /// not choose between them, and reads no glossary. If the one it holds is neither
-    /// a file nor a link to a file, `ley` says what it is and reads no glossary.
+    /// a file nor a link to a file, `ley` says what it is and reads no glossary. `ley`
+    /// reads at most 16 MiB of a glossary, and reads no glossary that holds more.
     // In 0.1.0 this flag was `--ledger`. That name still works, and the help does not show it.
     #[arg(long, global = true, value_name = "FILE", alias = "ledger")]
     glossary: Option<PathBuf>,
@@ -268,10 +269,15 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     }
 
     // When a glossary that the search found cannot be read, no glossary above it is read in
-    // its place. The message says so.
+    // its place. The message says so. `ley` reads a glossary it found only if it is still a
+    // file once open.
     let found = cli.glossary.is_none();
     let path = locate(cli.glossary)?;
-    let glossary = match glossary::load(&path) {
+    let loaded = match found {
+        true => glossary::load_found(&path),
+        false => glossary::load(&path),
+    };
+    let glossary = match loaded {
         Ok(glossary) => glossary,
         Err(LoadError::Unreadable(why)) if found => {
             return Err(format!("{why}. {}", nearest()));
@@ -613,15 +619,23 @@ fn record_since(glossary: &Glossary, dry_run: bool) -> Result<ExitCode, String> 
 
 fn write(glossary: &Glossary, updates: &[(usize, Option<glossary::Since>)]) -> Result<(), String> {
     let path = &glossary.path;
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     // The updates name rows by their position in the glossary as it was when the walk began.
-    if text != glossary.text {
+    // One byte more than that text is enough to see whether the file changed, so `ley`
+    // reads no more than that.
+    let mut now = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| {
+            file.take(glossary.text.len() as u64 + 1)
+                .read_to_end(&mut now)
+        })
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    if now != glossary.text.as_bytes() {
         return Err(format!(
             "{} changed while `ley since` was reading history; nothing was written. Run it again",
             path.display()
         ));
     }
-    let text = glossary::record_since(&text, updates)?;
+    let text = glossary::record_since(&glossary.text, updates)?;
     // Never write a glossary that `ley` itself would refuse.
     if let Err(problems) = glossary::parse(&text) {
         return Err(format!(
@@ -635,6 +649,51 @@ fn write(glossary: &Glossary, updates: &[(usize, Option<glossary::Since>)]) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn since_reads_no_more_of_the_glossary_than_it_needs_before_it_writes() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+        // As if the glossary changed while `ley since` read history. The glossary is now
+        // a pipe that gives the same text and one line more, and then waits for ever.
+        let holder = tempfile::tempdir().unwrap();
+        let path = holder.path().join("ley.toml");
+        std::fs::write(
+            &path,
+            "[[row]]\nname = \"Quillon\"\nis = \"the codename for the nightly billing run\"\nsaid = [{ by = \"maintainer\", on = 2026-11-10 }]\n",
+        )
+        .unwrap();
+        let glossary = glossary::load(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success());
+
+        // The writer keeps the pipe open until the test ends.
+        let (end, ended) = mpsc::channel::<()>();
+        let (to, text) = (path.clone(), format!("{}\n", glossary.text));
+        std::thread::spawn(move || {
+            let mut pipe = std::fs::OpenOptions::new().write(true).open(to).unwrap();
+            pipe.write_all(text.as_bytes()).unwrap();
+            let _ = ended.recv();
+        });
+        let (send, answer) = mpsc::channel();
+        std::thread::spawn(move || send.send(write(&glossary, &[])).unwrap());
+        let said = answer
+            .recv_timeout(Duration::from_secs(60))
+            .expect("`ley since` read the glossary for over a minute before it wrote");
+        assert_eq!(
+            said,
+            Err(format!(
+                "{} changed while `ley since` was reading history; nothing was written. Run it again",
+                path.display()
+            ))
+        );
+        drop(end);
+    }
 
     #[test]
     fn when_the_file_system_cannot_say_the_message_says_why() {

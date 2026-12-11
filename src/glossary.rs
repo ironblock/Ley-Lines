@@ -5,6 +5,7 @@
 //! `parse`. What kind of row it is follows from the keys it carries. It is never
 //! declared.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use toml::value::{Date, Datetime};
@@ -335,11 +336,55 @@ fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
     None
 }
 
-/// Read the glossary at `path` to its end. Some files can make that wait, or never end,
-/// as some files in /proc on Linux do. `ley` does not guard against that.
+/// The most bytes `ley` reads of a glossary: 16 MiB. People write a glossary, and this
+/// is far more than one holds. Some files never end, such as /proc/self/pagemap on
+/// Linux, which the file system calls an empty file. `ley` reads no more of them.
+pub const MOST: u64 = 16 << 20;
+
+/// Read the glossary at `path`, whatever kind of entry it is. `ley` reads what
+/// `--glossary` names with `load`. So a pipe, or a device that gives nothing, can make
+/// it wait.
 pub fn load(path: &Path) -> Result<Glossary, LoadError> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| LoadError::Unreadable(format!("{}: {e}", path.display())))?;
+    let file = std::fs::File::open(path).map_err(|e| unreadable(path, e))?;
+    read(path, file)
+}
+
+/// Read the glossary that `find` gives. `find` looked at the entry before this opens it,
+/// and the entry may have changed in between. So `ley` reads it only if it is still a
+/// file. Opening a pipe that was put in its place can still make `ley` wait.
+pub fn load_found(path: &Path) -> Result<Glossary, LoadError> {
+    let file = std::fs::File::open(path).map_err(|e| unreadable(path, e))?;
+    if !file.metadata().map_err(|e| unreadable(path, e))?.is_file() {
+        return Err(LoadError::Unreadable(format!(
+            "{} changed after ley looked at it, and is not a file now",
+            path.display()
+        )));
+    }
+    read(path, file)
+}
+
+fn unreadable(path: &Path, e: std::io::Error) -> LoadError {
+    LoadError::Unreadable(format!("{}: {e}", path.display()))
+}
+
+/// Read the glossary in `file`, which was opened at `path`, if it holds no more than
+/// `MOST` bytes.
+fn read(path: &Path, file: std::fs::File) -> Result<Glossary, LoadError> {
+    // Eight bytes more than `MOST`, not one: /proc/self/pagemap refuses a read whose
+    // size is not a multiple of eight.
+    let mut bytes = Vec::new();
+    file.take(MOST + 8)
+        .read_to_end(&mut bytes)
+        .map_err(|e| unreadable(path, e))?;
+    if bytes.len() as u64 > MOST {
+        return Err(LoadError::Unreadable(format!(
+            "{} holds more than {} MiB, the most that ley reads of a glossary",
+            path.display(),
+            MOST >> 20
+        )));
+    }
+    // Text that is not UTF-8 gets the words that `std::fs::read_to_string` gives it.
+    let text = std::io::read_to_string(bytes.as_slice()).map_err(|e| unreadable(path, e))?;
     let rows = parse(&text).map_err(LoadError::Problems)?;
     Ok(Glossary {
         path: path.to_path_buf(),
