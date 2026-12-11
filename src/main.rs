@@ -160,6 +160,8 @@ enum Cmd {
     /// "could not run": the program is missing or could not start, is too old,
     /// or said it failed. Or it was stopped by a signal, or did not finish
     /// within 60 seconds and was stopped, or printed what `ley` cannot count.
+    /// Or it printed more than 16 MiB on standard output or on standard error, and
+    /// was stopped.
     /// Or a path the row names is not there, or a link leads it out of the
     /// glossary's directory or into `.git`. Then no program is started.
     ///

@@ -348,10 +348,12 @@ Each definition ends with a line break, and a blank line comes between two. So t
 | holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
 | differs | The command showed a different number. For `rejects`, the command ran. |
 | restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
-| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
+| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed more than 16 MiB, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
 | not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
+
+`ley` keeps what a command prints in memory, to count it and to compare it with the row. So `ley` reads at most 16 MiB of what the command prints on standard output, and 16 MiB of what it prints on standard error. When the command prints more, `ley` stops it, and reports that the program printed more than 16 MiB. A person checks a row by reading what its command prints, and 16 MiB is more than 150,000 lines of 100 characters.
 
 `ley check` exits with 0 when every command that ran holds. `ley check` exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails.
 

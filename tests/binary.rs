@@ -414,8 +414,14 @@ fn not_read(what: &str) -> String {
 /// Run `ley` in `dir`, and stop it if it has not finished within a minute. A test of
 /// something that could make `ley` wait must not wait for ever itself.
 fn ley_or_stop(dir: &Path, args: &[&str]) -> std::process::Output {
-    let mut child = ley_command(dir)
-        .args(args)
+    let mut command = ley_command(dir);
+    command.args(args);
+    finish_or_stop(command)
+}
+
+/// Run a command that runs `ley`, and stop it if it has not finished within a minute.
+fn finish_or_stop(mut command: Command) -> std::process::Output {
+    let mut child = command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -426,7 +432,7 @@ fn ley_or_stop(dir: &Path, args: &[&str]) -> std::process::Output {
         if started.elapsed().as_secs() > 60 {
             let _ = child.kill();
             let _ = child.wait();
-            panic!("`ley {}` took over a minute", args.join(" "));
+            panic!("{command:?} took over a minute");
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -1412,6 +1418,65 @@ fn a_second_run_that_fails_is_reported_and_not_passed_over() {
         "ley.toml:1: could not run: \"stage\": ast-grep said: Error: no plain text today\n    ast-grep outline --type interface --match '^Stage$' services\n1 row: 1 could not run.\n"
     );
     assert_eq!(output.status.code(), Some(1));
+}
+
+/// `ley` keeps what a program prints in memory. So it reads at most 16 MiB of each
+/// stream. A program that prints more is stopped at once, not after 60 seconds, and its
+/// row could not run.
+#[cfg(unix)]
+#[test]
+fn a_program_that_prints_too_much_is_stopped() {
+    if !have(&["git"]) {
+        return;
+    }
+    let most = ley_lines::run::MOST_PRINTED;
+    let row = "name = \"Quillon\"\nrun = \"rg -n -F Quillon docs/glossary.md\"\nshows = \"the line of the glossary page that defines Quillon\"";
+    let stopped = "ley.toml:1: could not run: \"Quillon\": `rg` printed more than 16 MiB, so ley stopped it\n    rg -n -F Quillon docs/glossary.md\n1 row: 1 could not run.\n";
+    // What the program does, and what `ley check` then says. After it prints, each
+    // program but the first waits until something stops it. The last one never stops
+    // printing.
+    let cases = [
+        (format!("head -c {most} /dev/zero"), "1 row: 1 holds.\n"),
+        (
+            format!("head -c {} /dev/zero\nexec sleep 600", most + 1),
+            stopped,
+        ),
+        (
+            format!("head -c {} /dev/zero >&2\nexec sleep 600", most + 1),
+            stopped,
+        ),
+        ("exec cat /dev/zero".to_string(), stopped),
+    ];
+    for (print, expected) in cases {
+        let (holder, dir) = example_without_glossary();
+        let bin = holder.path().join("bin");
+        let started = holder.path().join("started");
+        // The script finds `head`, `sleep` and `cat` where the test does.
+        let script = format!(
+            "#!/bin/sh\nPATH='{}'\necho $$ > '{}'\n{print}\n",
+            std::env::var("PATH").unwrap(),
+            started.display(),
+        );
+        common::path_with_git_and(&bin, &[("rg", &script)]);
+        one_row(&dir, row);
+        let mut command = ley_command(&dir);
+        command.arg("check").env("PATH", &bin);
+        let output = finish_or_stop(command);
+        assert_eq!(stdout(&output), expected, "{print}");
+
+        // The program is not left running.
+        let process = fs::read_to_string(&started).unwrap();
+        let running = Command::new("kill")
+            .args(["-0", process.trim()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+        if running {
+            let _ = Command::new("kill").args(["-9", process.trim()]).status();
+        }
+        assert!(!running, "{print}: the program was left running");
+    }
 }
 
 #[test]
