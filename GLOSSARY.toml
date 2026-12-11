@@ -115,8 +115,11 @@ sha = "e605d06fb4f4"
 
 [[row]]
 name = "since"
-is = "the date that a row records, as the rule named earliest known chooses it, alone or beside a commit at which its command showed what the row says"
-said = [{ by = "Claude Opus 5.5", on = 2026-12-10 }]
+is = "the date that a row records, as the rule named earliest known sets it"
+said = [
+  { by = "Claude Opus 5.5", on = 2026-12-11 },
+  { by = "Corey Vixie", on = 2026-12-11 },
+]
 
 [[row]]
 name = "since"
@@ -301,5 +304,8 @@ said = [
 
 [[row]]
 name = "earliest known"
-is = "the rule that a row's date and commit are what `ley since` chooses for it, case by case, as rule 10 in the README sets out"
-said = [{ by = "Claude Opus 5.5", on = 2026-12-10 }]
+is = "the rule that a row's date and commit come from `ley since`, by the cases that rule 10 in the README gives"
+said = [
+  { by = "Claude Opus 5.5", on = 2026-12-11 },
+  { by = "Corey Vixie", on = 2026-12-11 },
+]
