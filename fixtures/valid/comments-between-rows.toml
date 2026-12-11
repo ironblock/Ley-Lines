@@ -11,4 +11,4 @@ said = [{ by = "maintainer", on = 2026-11-10 }]
 [[row]]
 name = "Quillon"
 run = "rg -n -F Quillon docs/glossary.md"
-shows = "the glossary line that defines Quillon"
+shows = "the line of the glossary page that defines Quillon"

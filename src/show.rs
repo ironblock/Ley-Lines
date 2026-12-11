@@ -1,4 +1,4 @@
-//! `ley show`: print what the ledger says about a name.
+//! `ley show`: print what the glossary says about a name.
 //!
 //! The author of a row supplies the parts. `ley` supplies the sentence, and the
 //! sentence is always a statement of fact: "If you run X, it will show you Y." Or,
@@ -6,14 +6,14 @@
 //! It never tells the reader to run anything.
 
 use crate::command;
-use crate::ledger::{Ledger, Row, Says};
+use crate::glossary::{Glossary, Row, Says};
 use crate::text;
 
 /// The rows a query selects: every row with that name, or, if there is none,
 /// every row whose name contains it. Letter case is ignored.
-pub fn select<'a>(ledger: &'a Ledger, query: &str) -> Vec<&'a Row> {
+pub fn select<'a>(glossary: &'a Glossary, query: &str) -> Vec<&'a Row> {
     let query = query.to_lowercase();
-    let exact: Vec<&Row> = ledger
+    let exact: Vec<&Row> = glossary
         .rows
         .iter()
         .filter(|row| row.name.to_lowercase() == query)
@@ -21,7 +21,7 @@ pub fn select<'a>(ledger: &'a Ledger, query: &str) -> Vec<&'a Row> {
     if !exact.is_empty() {
         return exact;
     }
-    ledger
+    glossary
         .rows
         .iter()
         .filter(|row| row.name.to_lowercase().contains(&query))
@@ -35,7 +35,7 @@ pub fn defined(row: &Row) -> Option<String> {
     let definition = row.definition()?;
     let mut out = format!("{} is {}.\n", row.name, definition.is);
     // One source, one line. A name is still free text, and can be worded to read
-    // as two people. What stops that is a reader of the ledger itself, where
+    // as two people. What stops that is a reader of the glossary itself, where
     // the name sits between its own quotes.
     for source in &definition.said {
         out.push_str(&format!("  Said by {} on {}.\n", source.by, source.on));
@@ -94,7 +94,7 @@ fn same_name(a: &str, b: &str) -> bool {
 /// never says its name. So when the rows carry more than one name, each name's rows
 /// are kept together, under a sentence `ley` writes: `Rows named "<name>":`. The
 /// name stays inside quotes, as `ley check` prints it, so that a name cannot read as
-/// a line of its own. The names come in the order each first appears in the ledger.
+/// a line of its own. The names come in the order each first appears in the glossary.
 /// Rows of one name print as they always have.
 pub fn render(rows: &[&Row]) -> String {
     let mut groups: Vec<(&str, Vec<&Row>)> = Vec::new();
@@ -124,10 +124,10 @@ pub fn render(rows: &[&Row]) -> String {
         .join("\n")
 }
 
-/// Every name in the ledger, once each, with what the ledger holds for it.
-pub fn index(ledger: &Ledger) -> String {
+/// Every name in the glossary, once each, with what the glossary holds for it.
+pub fn index(glossary: &Glossary) -> String {
     let mut names: Vec<(&str, bool, bool)> = Vec::new();
-    for row in &ledger.rows {
+    for row in &glossary.rows {
         let what = row.definition().is_some();
         let how = row.pointer().is_some();
         match names

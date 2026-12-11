@@ -5,7 +5,7 @@ Written by Claude Fable 5.2 on 2026-12-06, from the maintainer's idea in convers
 Three words are used throughout.
 
 - The **target** is the thing the facts are about: a library, a tool, a file format. It has versions.
-- An **entry** is one fact as it is written down: a row of a ledger, or a note about a library. An entry may have a **command**, which can be run to see whether the entry holds.
+- An **entry** is one fact as it is written down: a row of a glossary, or a note about a library. An entry may have a **command**, which can be run to see whether the entry holds.
 - A **change** is what a layer says of one entry: add it, replace it, or drop it.
 
 ## What is asked
@@ -24,15 +24,15 @@ Suppose an entry says "the config file is `config.json`". At a later version, a 
 
 ## When this is needed, and when git is enough
 
-Most ledgers do not need this.
+Most glossaries do not need this.
 
-- **A ledger in the repository it describes needs nothing beyond git.** The ledger at a commit describes the code at that commit, and git keeps every version of the ledger. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit, and records a commit at which the row held, and a date (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file. Ley Lines has nothing made for layered glossaries in any case: see [Ley Lines has nothing made for layered glossaries](#ley-lines-has-nothing-made-for-layered-glossaries).
+- **A glossary in the repository it describes needs nothing beyond git.** The glossary at a commit describes the code at that commit, and git keeps every version of the glossary. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit, and records a commit at which the row held, and a date (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file. Ley Lines has nothing made for layered glossaries in any case: see [Ley Lines has nothing made for layered glossaries](#ley-lines-has-nothing-made-for-layered-glossaries).
 - **Something more is needed when one commit of facts must serve several versions of a target at once.** Git then keeps the history of what was written, and not the history of the target. Three cases:
   - Kung Fu's discs. A disc holds what Kung Fu keeps about one target, and notes about it are a part of that. Today each area of a disc is written for one version of its target, and the design plans for more.
   - A plugin that supports two major versions of its host.
   - Documents that cover several releases of one product.
 
-So this pattern is for facts about another project's releases. A project that pins one version of each thing it uses can edit its ledger and let git keep the rest.
+So this pattern is for facts about another project's releases. A project that pins one version of each thing it uses can edit its glossary and let git keep the rest.
 
 ## Ley Lines has nothing made for layered glossaries
 
@@ -68,11 +68,11 @@ So neither can be computed from the other. Layers lack the record of checks. A r
 
 1. **The layers are in the order of the target's versions.** The first is the base.
 2. **A layer holds three kinds of change:** add, replace and drop.
-3. **Each entry has a key,** and no two entries at one version share a key. A Kung Fu note has an id. A `ley` ledger has no such key today: "Several rows may share a name", as the README says.
+3. **Each entry has a key,** and no two entries at one version share a key. A Kung Fu note has an id. A `ley` glossary has no such key today: "Several rows may share a name", as the README says.
 4. **A drop is written.** TOML has no null, which [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) uses to take a key away. A layer in TOML needs a change that says "this is gone".
 5. **Laying one layer over another works on whole entries.** A replaced entry is written out whole in its layer, and no change edits one field of an entry. So each change can be read without the entry it follows.
 6. **A replace is a drop, an add, and a link from the new entry to the old one.** Where the two share a key, as the two entries for the config file do in the sketch below, the key is the link. Where the new entry has a new key, it names the old key. A changed note in Kung Fu would be such an entry, since a note there is known by its words. Kung Fu has no such link today.
-7. **A replace is not a rewrite by the writer.** A replace says that the target changed. A rewrite says that the writer changed the words, to correct them or to say more. The link of a replace must not be used for a rewrite. If it is, the question "how did this change between A and B?" returns the writer's own rewrites as changes in the target. Kung Fu has a link of its own for a rewrite: `mends` names the note that a note rewrites. A ledger in git has the history of its own text.
+7. **A replace is not a rewrite by the writer.** A replace says that the target changed. A rewrite says that the writer changed the words, to correct them or to say more. The link of a replace must not be used for a rewrite. If it is, the question "how did this change between A and B?" returns the writer's own rewrites as changes in the target. Kung Fu has a link of its own for a rewrite: `mends` names the note that a note rewrites. A glossary in git has the history of its own text.
 8. **Two questions are answered by reading the layers:**
    - What holds at version V: lay each layer over the base, up to and including V.
    - How X changed between A and B: the changes to X in the layers after A, up to and including B. Where a change replaced X, the changes to the entry that replaced it are read too, and so on along the links.
@@ -163,7 +163,7 @@ The writer's proposal differs from what the maintainer imagines in two things. I
 - For an entry with a command, at a version V, say what was done nearest to V. If the command was run at V, give what came of it there: holds, differs, or could not run. If it was not, look along V's own path. Before V, give the nearest version at which the command held or differed, and which of the two. After V, give the same on each branch that goes on from V. Where a side has no such version, say that. A run that could not run, nearer to V than those, is named as well. A run on another branch is on neither side.
 - An entry whose command was never run is a state of its own, and so is an entry with no command.
 - Whether a drop or a replace lies between V and the nearest run is read from the layers, and is shown beside the state.
-- These states carry no rank. The reason is by likeness to the rule "no grades", which is about sources: a ledger "records who said a thing and when, and assigns no level of trust". Whether the states are the maintainer's degrees under another name is the maintainer's to say.
+- These states carry no rank. The reason is by likeness to the rule "no grades", which is about sources: a glossary "records who said a thing and when, and assigns no level of trust". Whether the states are the maintainer's degrees under another name is the maintainer's to say.
 - "Held on both sides" is not "holds". The hard case below has an entry that holds at 8.x, stops at 9.x, and holds again at 10.
 - What a user sends in would be a request. A check that the keepers of the disc run would then run the command at that version, where it can, and the record would keep what that check saw. No such check exists yet. Nothing leaves a user's machine unless the user sends it.
 - To show a user that an entry is assumed at their version, a program must know which version they have. Nothing here reads that. Two parked items are ways a row could show a version: a shape for structured files ([#19](https://github.com/ironblock/Ley-Lines/issues/19)) and a shape for a tool describing itself ([#18](https://github.com/ironblock/Ley-Lines/issues/18)). Neither hands the version to a program, since a row keeps no output. A program in Kung Fu could read a lock file itself. No way is chosen.
@@ -225,7 +225,7 @@ One thing the model cannot hold is not in the pages above. A shared config or a 
 
 ## What this note does not do
 
-- It adds nothing to `ley`. A ledger about its own repository does not need it.
+- It adds nothing to `ley`. A glossary about its own repository does not need it.
 - It does not settle the three choices. The maintainer said yes to the first, with questions about where results are kept, was not sure of the second, and said that the third is more tangled than it was put. What the writer proposes from the answers is a proposal.
 - It does not show that layers help a reader or a writer. Nothing here has been tried on either. Where it says that one form is less to write, or reads alone, that is a guess.
 - Its part about ESLint was read from documents. A command would have to be run at each version before any of it went into a disc.
@@ -233,3 +233,5 @@ One thing the model cannot hold is not in the pages above. A shared config or a 
 *(Changed 2026-12-06 by Claude Fable 5.2: the section "The maintainer's answers, 2026-12-06" is new. The heading of the three choices said "Three choices, not made here", and two sentences were added under it, from "The maintainer replied to them" on. The last section said "It does not choose among the three choices.")*
 
 *(Changed 2026-12-10 by Claude Opus 5.5: the section "Ley Lines has nothing made for layered glossaries" is new. It gives the maintainer's decision of 2026-12-08 and the wording the maintainer chose on 2026-12-10. Six lines no longer give a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch. The example under "What is asked" and the first bullet under "When this is needed, and when git is enough" now point to the new section. That bullet said `ley since` finds "how long the row has held". It now says that `ley since` records a commit at which the row held, and a date, and points to rule 10. The point "A command that could not run is kept apart" now says which programs `ley since` keeps apart at an older commit, as the README does.)*
+
+*(Mended 2026-12-11 by Claude Opus 5.5: "ledger" is now "glossary" in nine places, and "ledgers" is now "glossaries" in one. The maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. No other word is changed.)*

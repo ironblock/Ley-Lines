@@ -8,15 +8,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ley_lines::ledger;
+use ley_lines::glossary;
 
 mod common;
 use common::{
-    History, example, example_without_ledger, have, ley, ley_command, repository, stderr, stdout,
+    History, example, example_without_glossary, have, ley, ley_command, repository, stderr, stdout,
 };
 
 #[test]
-fn this_repositorys_own_ledger_holds() {
+fn this_repositorys_own_glossary_holds() {
     if !have(&["rg", "ast-grep"]) {
         return;
     }
@@ -110,12 +110,12 @@ fn a_row_that_repeats_what_its_command_printed_is_reported() {
         return;
     }
     let (_holder, dir) = example();
-    let ledger = dir.join("GLOSSARY.toml");
-    let text = fs::read_to_string(&ledger).unwrap();
+    let glossary = dir.join("GLOSSARY.toml");
+    let text = fs::read_to_string(&glossary).unwrap();
     let added = format!(
-        "{text}\n[[row]]\nname = \"Larkspur\"\nrun = \"rg -n -F Larkspur docs/glossary.md\"\nshows = \"the glossary line that defines Larkspur as the streaming platform\"\n\n[[row]]\nname = \"extensions\"\nrun = \"rg -n -F packageManager extensions/package.json\"\nshows = \"the package manager the extensions directory declares: npm@10.8.0\"\n"
+        "{text}\n[[row]]\nname = \"Larkspur\"\nrun = \"rg -n -F Larkspur docs/glossary.md\"\nshows = \"the line of the glossary page that defines Larkspur as the streaming platform\"\n\n[[row]]\nname = \"extensions\"\nrun = \"rg -n -F packageManager extensions/package.json\"\nshows = \"the package manager the extensions directory declares: npm@10.8.0\"\n"
     );
-    fs::write(&ledger, added).unwrap();
+    fs::write(&glossary, added).unwrap();
 
     let output = ley(&dir, &["check"]);
     assert_eq!(output.status.code(), Some(1));
@@ -142,7 +142,7 @@ fn a_row_that_repeats_what_its_command_printed_is_reported() {
 fn the_program_describes_the_file_and_the_rules_itself() {
     let dir = repository();
     let help = stdout(&ley(dir, &["--help"]));
-    for key in ledger::KEYS {
+    for key in glossary::KEYS {
         assert!(
             help.contains(&format!("\n  {key}")) || help.contains(&format!(", {key} ")),
             "`ley --help` does not describe `{key}`"
@@ -176,13 +176,13 @@ fn a_missing_program_is_reported_and_never_passed_over() {
 #[test]
 fn a_command_with_no_shape_is_shown_and_not_run() {
     let dir = repository().join("fixtures/valid");
-    let loose = ley(&dir, &["--ledger", "command-with-no-shape.toml", "check"]);
+    let loose = ley(&dir, &["--glossary", "command-with-no-shape.toml", "check"]);
     assert!(loose.status.success());
     assert!(stdout(&loose).contains("not checked: \"stage count\": `|` needs a shell"));
     let strict = ley(
         &dir,
         &[
-            "--ledger",
+            "--glossary",
             "command-with-no-shape.toml",
             "check",
             "--strict",
@@ -192,7 +192,7 @@ fn a_command_with_no_shape_is_shown_and_not_run() {
     let shown = ley(
         &dir,
         &[
-            "--ledger",
+            "--glossary",
             "command-with-no-shape.toml",
             "show",
             "stage count",
@@ -202,19 +202,19 @@ fn a_command_with_no_shape_is_shown_and_not_run() {
 }
 
 #[test]
-fn a_refused_ledger_runs_nothing() {
+fn a_refused_glossary_runs_nothing() {
     let dir = repository().join("fixtures/invalid");
     for command in ["check", "show"] {
-        let output = ley(&dir, &["--ledger", "source-missing.toml", command]);
+        let output = ley(&dir, &["--glossary", "source-missing.toml", command]);
         assert_eq!(output.status.code(), Some(1));
         let printed = stdout(&output);
         assert!(printed.starts_with("source-missing.toml:3: \"Quillon\": `is` needs `said`"));
-        assert!(printed.ends_with("1 problem in the ledger. Nothing was run.\n"));
+        assert!(printed.ends_with("1 problem in the glossary. Nothing was run.\n"));
     }
 }
 
 #[test]
-fn with_no_ledger_ley_says_so() {
+fn with_no_glossary_ley_says_so() {
     let holder = tempfile::tempdir().unwrap();
     // A `.git` of its own keeps the search in this directory, wherever TMPDIR is.
     fs::create_dir(holder.path().join(".git")).unwrap();
@@ -230,7 +230,7 @@ is = \"the codename for the nightly billing run\"
 said = [{ by = \"maintainer\", on = 2026-11-10 }]";
 
 #[test]
-fn a_ledger_above_the_current_directory_in_the_repository_is_found() {
+fn a_glossary_above_the_current_directory_in_the_repository_is_found() {
     let holder = tempfile::tempdir().unwrap();
     let repo = holder.path().join("repo");
     let deep = repo.join("services").join("quillon");
@@ -244,7 +244,7 @@ fn a_ledger_above_the_current_directory_in_the_repository_is_found() {
 }
 
 #[test]
-fn a_ledger_above_the_repository_root_is_not_found() {
+fn a_glossary_above_the_repository_root_is_not_found() {
     // Under either name.
     for name in ["GLOSSARY.toml", "ley.toml"] {
         let holder = tempfile::tempdir().unwrap();
@@ -280,11 +280,27 @@ fn a_ledger_above_the_repository_root_is_not_found() {
             "{name}"
         );
 
-        // `--ledger` names the file, and no search is made.
-        let output = ley(&src, &["--ledger", &format!("../../{name}"), "show"]);
-        assert!(output.status.success(), "{name}: {}", stderr(&output));
-        assert_eq!(stdout(&output), "Quillon  what it is\n", "{name}");
+        // `--glossary` names the file, and no search is made. So does `--ledger`,
+        // the flag's name in 0.1.0.
+        for flag in ["--glossary", "--ledger"] {
+            let output = ley(&src, &[flag, &format!("../../{name}"), "show"]);
+            assert!(
+                output.status.success(),
+                "{name} {flag}: {}",
+                stderr(&output)
+            );
+            assert_eq!(stdout(&output), "Quillon  what it is\n", "{name} {flag}");
+        }
     }
+}
+
+#[test]
+fn the_help_does_not_show_the_old_name_of_the_flag() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = ley(dir.path(), &["--help"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(stdout(&output).contains("--glossary <FILE>"));
+    assert!(!stdout(&output).contains("--ledger"));
 }
 
 #[test]
@@ -313,7 +329,7 @@ fn a_git_file_marks_the_root_as_a_git_directory_does() {
         )
     );
 
-    // A ledger at the root is found from below it.
+    // A glossary at the root is found from below it.
     one_row(&worktree, A_DEFINITION);
     let output = ley(&src, &["show"]);
     assert!(output.status.success(), "{}", stderr(&output));
@@ -336,7 +352,7 @@ fn outside_any_repository() -> Option<(tempfile::TempDir, PathBuf)> {
             continue;
         };
         let dir = holder.path().canonicalize().unwrap();
-        if matches!(ledger::stop(&dir), ledger::Stop::Outside) {
+        if matches!(glossary::stop(&dir), glossary::Stop::Outside) {
             return Some((holder, dir));
         }
     }
@@ -357,7 +373,7 @@ fn with_no_git_above_ley_looks_in_the_current_directory_only() {
         let path = place.join(name);
         fs::write(&path, format!("[[row]]\n{A_DEFINITION}\n")).unwrap();
 
-        // The ledger is found from its own directory.
+        // The glossary is found from its own directory.
         let output = ley(&place, &["show"]);
         assert!(output.status.success(), "{name}: {}", stderr(&output));
         assert_eq!(stdout(&output), "Quillon  what it is\n", "{name}");
@@ -377,8 +393,8 @@ fn with_no_git_above_ley_looks_in_the_current_directory_only() {
     }
 }
 
-/// A repository with a ledger at its root, and the path of its empty directory `sub`.
-fn a_repository_with_a_ledger(holder: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+/// A repository with a glossary at its root, and the path of its empty directory `sub`.
+fn a_repository_with_a_glossary(holder: &tempfile::TempDir) -> (PathBuf, PathBuf) {
     // `ley` names a directory as the system does, with no link in the way.
     let repo = holder.path().canonicalize().unwrap().join("repo");
     let sub = repo.join("sub");
@@ -391,7 +407,7 @@ fn a_repository_with_a_ledger(holder: &tempfile::TempDir) -> (PathBuf, PathBuf) 
 /// What `ley` says when the nearest entry of either name is `what`, and is not read.
 fn not_read(what: &str) -> String {
     format!(
-        "ley: {what}. It is the nearest GLOSSARY.toml or ley.toml, so ley reads no ledger above it.\n"
+        "ley: {what}. It is the nearest GLOSSARY.toml or ley.toml, so ley reads no glossary above it.\n"
     )
 }
 
@@ -420,7 +436,7 @@ fn ley_or_stop(dir: &Path, args: &[&str]) -> std::process::Output {
 #[test]
 fn a_ley_toml_that_is_a_directory_stops_the_search() {
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     fs::create_dir(sub.join("ley.toml")).unwrap();
 
     for command in ["show", "check", "since"] {
@@ -442,7 +458,7 @@ fn a_ley_toml_that_is_a_named_pipe_is_not_read() {
         return;
     }
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     let made = Command::new("mkfifo")
         .arg(sub.join("ley.toml"))
         .status()
@@ -460,7 +476,7 @@ fn a_ley_toml_that_is_a_named_pipe_is_not_read() {
 #[test]
 fn a_ley_toml_that_cannot_be_read_stops_the_search() {
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     fs::write(sub.join("ley.toml"), b"\xff").unwrap();
 
     let output = ley(&sub, &["show"]);
@@ -471,8 +487,8 @@ fn a_ley_toml_that_cannot_be_read_stops_the_search() {
         not_read("ley.toml: stream did not contain valid UTF-8")
     );
 
-    // Named with --ledger, it was not found by a search, and nothing is said of one.
-    let output = ley(&sub, &["--ledger", "ley.toml", "show"]);
+    // Named with --glossary, it was not found by a search, and nothing is said of one.
+    let output = ley(&sub, &["--glossary", "ley.toml", "show"]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         stderr(&output),
@@ -485,10 +501,10 @@ fn a_ley_toml_that_cannot_be_read_stops_the_search() {
 fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
     use std::os::unix::fs::symlink;
     let holder = tempfile::tempdir().unwrap();
-    let (repo, sub) = a_repository_with_a_ledger(&holder);
+    let (repo, sub) = a_repository_with_a_glossary(&holder);
     let entry = sub.join("ley.toml");
 
-    // Read as a ledger, /dev/null would have no rows, and `check --strict` would pass
+    // Read as a glossary, /dev/null would have no rows, and `check --strict` would pass
     // with nothing checked. /dev/zero would never end.
     symlink("/dev/null", &entry).unwrap();
     let output = ley(&sub, &["check", "--strict"]);
@@ -509,7 +525,7 @@ fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
     assert!(
         stderr(&output).starts_with(
             "ley: ley.toml is a link to ley.toml, and the file system could not say what that \
-             is. It is the nearest GLOSSARY.toml or ley.toml, so ley reads no ledger above it. \
+             is. It is the nearest GLOSSARY.toml or ley.toml, so ley reads no glossary above it. \
              The file system said: "
         ),
         "{}",
@@ -517,7 +533,7 @@ fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
     );
     fs::remove_file(&entry).unwrap();
 
-    // A link at the root that leads nowhere: the ledger it named is gone, and no other
+    // A link at the root that leads nowhere: the glossary it named is gone, and no other
     // is read.
     fs::rename(repo.join("ley.toml"), repo.join("old.toml")).unwrap();
     symlink("gone.toml", repo.join("ley.toml")).unwrap();
@@ -552,13 +568,13 @@ fn a_ley_toml_that_is_a_link_to_no_file_is_not_read() {
 }
 
 /// The fields of a second row, which `ley show` lists as "Larkspur  what it is". A test
-/// with two ledgers gives each a different row, to show which one was read.
+/// with two glossaries gives each a different row, to show which one was read.
 const ANOTHER_DEFINITION: &str = "\
 name = \"Larkspur\"
 is = \"the streaming platform\"
 said = [{ by = \"maintainer\", on = 2026-11-10 }]";
 
-/// A ledger with one row, named GLOSSARY.toml.
+/// A glossary with one row, named GLOSSARY.toml.
 fn one_glossary_row(dir: &Path, fields: &str) {
     fs::write(dir.join("GLOSSARY.toml"), format!("[[row]]\n{fields}\n")).unwrap();
 }
@@ -566,7 +582,7 @@ fn one_glossary_row(dir: &Path, fields: &str) {
 /// What `ley` says when `dir` holds both names.
 fn both(dir: &Path) -> String {
     format!(
-        "ley: {} holds both GLOSSARY.toml and ley.toml. ley does not choose between them, so it reads no ledger. Keep one of them.\n",
+        "ley: {} holds both GLOSSARY.toml and ley.toml. ley does not choose between them, so it reads no glossary. Keep one of them.\n",
         dir.display()
     )
 }
@@ -575,7 +591,7 @@ fn both(dir: &Path) -> String {
 /// "GLOSSARY.toml is a link".
 fn both_with_links(dir: &Path, links: &str) -> String {
     format!(
-        "ley: {} holds both GLOSSARY.toml and ley.toml, and {links}. ley does not choose between them, so it reads no ledger, even when both lead to one file. Keep one of them.\n",
+        "ley: {} holds both GLOSSARY.toml and ley.toml, and {links}. ley does not choose between them, so it reads no glossary, even when both lead to one file. Keep one of them.\n",
         dir.display()
     )
 }
@@ -603,7 +619,7 @@ fn a_glossary_toml_is_found_and_a_ley_toml_where_there_is_none() {
 #[test]
 fn the_nearest_directory_is_read_whichever_name_it_holds() {
     let holder = tempfile::tempdir().unwrap();
-    let (repo, sub) = a_repository_with_a_ledger(&holder);
+    let (repo, sub) = a_repository_with_a_glossary(&holder);
 
     // A GLOSSARY.toml below a ley.toml is read, and the ley.toml is not.
     one_glossary_row(&sub, ANOTHER_DEFINITION);
@@ -628,13 +644,13 @@ fn the_nearest_directory_is_read_whichever_name_it_holds() {
 #[test]
 fn a_directory_that_holds_both_names_is_not_read() {
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     one_glossary_row(&sub, ANOTHER_DEFINITION);
     one_row(&sub, ANOTHER_DEFINITION);
     let deep = sub.join("deep");
     fs::create_dir(&deep).unwrap();
 
-    // Neither is read, and neither is the ledger at the root above them.
+    // Neither is read, and neither is the glossary at the root above them.
     for dir in [&sub, &deep] {
         for command in ["show", "check", "since"] {
             let output = ley(dir, &[command]);
@@ -644,8 +660,8 @@ fn a_directory_that_holds_both_names_is_not_read() {
         }
     }
 
-    // `--ledger` names one of them, and no search is made.
-    let output = ley(&sub, &["--ledger", "GLOSSARY.toml", "show"]);
+    // `--glossary` names one of them, and no search is made.
+    let output = ley(&sub, &["--glossary", "GLOSSARY.toml", "show"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(stdout(&output), "Larkspur  what it is\n");
 }
@@ -653,7 +669,7 @@ fn a_directory_that_holds_both_names_is_not_read() {
 #[test]
 fn a_glossary_toml_that_is_a_directory_stops_the_search() {
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     fs::create_dir(sub.join("GLOSSARY.toml")).unwrap();
 
     for command in ["show", "check", "since"] {
@@ -670,7 +686,7 @@ fn a_glossary_toml_that_is_a_directory_stops_the_search() {
 #[test]
 fn run_from_inside_a_glossary_toml_directory_ley_names_it_in_full() {
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     let inside = sub.join("GLOSSARY.toml");
     fs::create_dir(&inside).unwrap();
 
@@ -687,7 +703,7 @@ fn run_from_inside_a_glossary_toml_directory_ley_names_it_in_full() {
 #[test]
 fn a_glossary_toml_that_leads_nowhere_beside_a_ley_toml_counts_as_both() {
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     one_row(&sub, ANOTHER_DEFINITION);
     std::os::unix::fs::symlink("gone.toml", sub.join("GLOSSARY.toml")).unwrap();
 
@@ -707,7 +723,7 @@ fn two_names_that_lead_to_one_file_count_as_both() {
     // all the same. Two hard links to one file are two names, and no link is named.
     use std::os::unix::fs::symlink;
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     one_row(&sub, ANOTHER_DEFINITION);
 
     // GLOSSARY.toml is a link to the ley.toml beside it.
@@ -731,7 +747,7 @@ fn two_names_that_lead_to_one_file_count_as_both() {
     fs::remove_file(sub.join("GLOSSARY.toml")).unwrap();
     fs::remove_file(sub.join("ley.toml")).unwrap();
 
-    // Each is a link to the ledger at the root.
+    // Each is a link to the glossary at the root.
     symlink("../ley.toml", sub.join("GLOSSARY.toml")).unwrap();
     symlink("../ley.toml", sub.join("ley.toml")).unwrap();
     let output = ley(&sub, &["show"]);
@@ -759,7 +775,7 @@ fn a_glossary_toml_that_is_a_named_pipe_beside_a_ley_toml_is_not_opened() {
         return;
     }
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
     one_row(&sub, ANOTHER_DEFINITION);
     let made = Command::new("mkfifo")
         .arg(sub.join("GLOSSARY.toml"))
@@ -790,10 +806,10 @@ fn with_no_git_above_a_directory_that_holds_both_names_is_not_read() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_ledger() {
+fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_glossary() {
     // The path of this current directory is longer than the system allows, so `ley`
-    // cannot look in it by that path. It holds a ledger. `ley` does not say it has none,
-    // and reads no ledger above it.
+    // cannot look in it by that path. It holds a glossary. `ley` does not say it has none,
+    // and reads no glossary above it.
     let holder = tempfile::tempdir().unwrap();
     fs::create_dir(holder.path().join(".git")).unwrap();
     one_row(holder.path(), A_DEFINITION);
@@ -820,13 +836,13 @@ fn where_ley_cannot_look_in_the_current_directory_it_does_not_say_there_is_no_le
     );
     assert!(
         said.contains(
-            " holds GLOSSARY.toml, so ley reads no ledger in that directory or above it. The file system said: "
+            " holds GLOSSARY.toml, so ley reads no glossary in that directory or above it. The file system said: "
         ),
         "{said}"
     );
 }
 
-const HISTORY_LEDGER: &str = "\
+const HISTORY_GLOSSARY: &str = "\
 [[row]]
 name = \"alpha\"
 run = \"rg -n -F alpha src\"
@@ -859,7 +875,7 @@ fn since_walks_back_through_history_and_does_not_bisect() {
     // beta holds, breaks, and holds again. Its run starts at the last of these.
     history.commit("src/words.txt", "alpha\n", "2026-03-01");
     let again = history.commit("src/words.txt", "alpha\nbeta\n", "2026-04-01");
-    history.commit("ley.toml", HISTORY_LEDGER, "2026-05-01");
+    history.commit("ley.toml", HISTORY_GLOSSARY, "2026-05-01");
 
     let output = ley(&history.dir, &["since"]);
     assert!(
@@ -879,9 +895,9 @@ Recorded 2 rows in ley.toml.
     );
     assert_eq!(printed, expected);
 
-    // The ledger now carries the dates, as two new lines in each block. Nothing else changed.
+    // The glossary now carries the dates, as two new lines in each block. Nothing else changed.
     let text = fs::read_to_string(history.dir.join("ley.toml")).unwrap();
-    let expected = HISTORY_LEDGER
+    let expected = HISTORY_GLOSSARY
         .replace(
             "shows = \"the line with alpha\"\n",
             &format!("shows = \"the line with alpha\"\nsince = 2026-01-01\nsha = \"{first}\"\n"),
@@ -891,7 +907,7 @@ Recorded 2 rows in ley.toml.
             &format!("shows = \"the line with beta\"\nsince = 2026-04-01\nsha = \"{again}\"\n"),
         );
     assert_eq!(text, expected);
-    let rows = ledger::parse(&text).unwrap();
+    let rows = glossary::parse(&text).unwrap();
     let alpha = rows[0].pointer().unwrap().since.as_ref().unwrap();
     assert_eq!(alpha.date.to_string(), "2026-01-01");
 
@@ -918,7 +934,7 @@ Recorded 2 rows in ley.toml.
     assert_eq!(history.git(&["status", "--porcelain"], ""), " M ley.toml");
 }
 
-/// A ledger with one row, for the tests below. `fields` is the row's lines.
+/// A glossary with one row, for the tests below. `fields` is the row's lines.
 fn one_row(dir: &Path, fields: &str) {
     fs::write(dir.join("ley.toml"), format!("[[row]]\n{fields}\n")).unwrap();
 }
@@ -931,7 +947,7 @@ fn a_rule_whose_severity_is_error_is_counted_and_not_failed() {
     if !have(&["ast-grep"]) {
         return;
     }
-    let (_holder, dir) = example_without_ledger();
+    let (_holder, dir) = example_without_glossary();
     // ast-grep then ends with "Error: 1 error(s) found in code." That is a count of matches.
     one_row(
         &dir,
@@ -946,14 +962,14 @@ shows = "each interface under services""#,
 
 const QUILLON: &str = r#"name = "Quillon"
 run = "rg -n -F Quillon docs/glossary.md"
-shows = "the glossary line that defines Quillon""#;
+shows = "the line of the glossary page that defines Quillon""#;
 
 #[test]
 fn a_personal_ripgrep_configuration_changes_nothing() {
     if !have(&["rg"]) {
         return;
     }
-    let (holder, dir) = example_without_ledger();
+    let (holder, dir) = example_without_glossary();
     let config = holder.path().join("ripgreprc");
     fs::write(&config, "--context=1\n--smart-case\n").unwrap();
     one_row(&dir, QUILLON);
@@ -970,7 +986,7 @@ fn an_empty_line_that_rg_prints_is_a_result() {
     if !have(&["rg"]) {
         return;
     }
-    let (_holder, dir) = example_without_ledger();
+    let (_holder, dir) = example_without_glossary();
     fs::write(dir.join("blanks.txt"), "\n\n\n").unwrap();
     one_row(
         &dir,
@@ -997,7 +1013,7 @@ fn show_lists_a_name_once_whatever_its_capitals() {
 fn show_names_each_name_when_a_partial_match_finds_several() {
     // A row with only a command never says its name. When a partial match brings up
     // rows of two names, each name's rows come together, under a sentence `ley`
-    // writes, in the order the names first appear in the ledger: here "Since" comes
+    // writes, in the order the names first appear in the glossary: here "Since" comes
     // first, though "sentences" sorts first.
     let holder = tempfile::tempdir().unwrap();
     fs::write(
@@ -1029,8 +1045,8 @@ fn show_names_each_name_when_a_partial_match_finds_several() {
     );
 }
 
-/// A ledger with one row about `alpha`, and any further lines the row carries.
-fn alpha_ledger(more: &str) -> String {
+/// A glossary with one row about `alpha`, and any further lines the row carries.
+fn alpha_glossary(more: &str) -> String {
     format!(
         "[[row]]\nname = \"alpha\"\nrun = \"rg -n -F alpha src\"\nshows = \"the line with alpha\"\n{more}"
     )
@@ -1048,10 +1064,10 @@ fn since_keeps_a_recorded_date_in_a_shallow_clone() {
     }
     let history = History::new();
     let first = history.commit("src/words.txt", "alpha\n", "2026-01-01");
-    history.commit("ley.toml", &alpha_ledger(""), "2026-02-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-02-01");
     assert!(ley(&history.dir, &["since"]).status.success());
     let text = fs::read_to_string(history.dir.join("ley.toml")).unwrap();
-    assert_eq!(text, alpha_ledger(&recorded("2026-01-01", &first)));
+    assert_eq!(text, alpha_glossary(&recorded("2026-01-01", &first)));
     history.commit("ley.toml", &text, "2026-03-01");
 
     // A clone with one commit sees the row hold from 2026-03-01. That is no reason
@@ -1075,8 +1091,8 @@ fn since_moves_a_date_later_only_past_a_commit_where_the_row_broke() {
     let was = history.commit("src/words.txt", "alpha\nbeta\n", "2026-02-01");
     let broke = history.commit("src/words.txt", "beta\n", "2026-03-01");
     let again = history.commit("src/words.txt", "alpha\nbeta\n", "2026-04-01");
-    let ledger = alpha_ledger(&recorded("2026-02-01", &was));
-    history.commit("ley.toml", &ledger, "2026-05-01");
+    let glossary = alpha_glossary(&recorded("2026-02-01", &was));
+    history.commit("ley.toml", &glossary, "2026-05-01");
 
     let printed = stdout(&ley(&history.dir, &["since"]));
     assert_eq!(
@@ -1088,7 +1104,7 @@ fn since_moves_a_date_later_only_past_a_commit_where_the_row_broke() {
         )
     );
     let text = fs::read_to_string(history.dir.join("ley.toml")).unwrap();
-    assert_eq!(text, alpha_ledger(&recorded("2026-04-01", &again)));
+    assert_eq!(text, alpha_glossary(&recorded("2026-04-01", &again)));
 }
 
 #[test]
@@ -1101,8 +1117,8 @@ fn since_keeps_the_date_when_the_recorded_commit_is_gone() {
     let history = History::new();
     history.commit("src/words.txt", "other\n", "2026-01-01");
     fs::write(history.dir.join("src/words.txt"), "alpha\n").unwrap();
-    let ledger = alpha_ledger("since = 2026-01-15\nsha = \"0123456789ab\"\n");
-    let squashed = history.commit("ley.toml", &ledger, "2026-05-01");
+    let glossary = alpha_glossary("since = 2026-01-15\nsha = \"0123456789ab\"\n");
+    let squashed = history.commit("ley.toml", &glossary, "2026-05-01");
 
     let printed = stdout(&ley(&history.dir, &["since"]));
     assert_eq!(
@@ -1113,7 +1129,7 @@ fn since_keeps_the_date_when_the_recorded_commit_is_gone() {
         )
     );
     let text = fs::read_to_string(history.dir.join("ley.toml")).unwrap();
-    assert_eq!(text, alpha_ledger(&recorded("2026-01-15", &squashed)));
+    assert_eq!(text, alpha_glossary(&recorded("2026-01-15", &squashed)));
 
     // From a third review: the next run must find nothing left to do. The row keeps
     // a date that is older than its commit, and that is not a difference.
@@ -1138,8 +1154,8 @@ fn since_removes_the_date_of_a_row_that_no_longer_holds() {
     }
     let history = History::new();
     history.commit("src/words.txt", "other\n", "2026-01-01");
-    let ledger = alpha_ledger("since = 2025-06-01\nsha = \"0123456789ab\"\n");
-    history.commit("ley.toml", &ledger, "2026-02-01");
+    let glossary = alpha_glossary("since = 2025-06-01\nsha = \"0123456789ab\"\n");
+    history.commit("ley.toml", &glossary, "2026-02-01");
 
     let output = ley(&history.dir, &["since"]);
     assert!(output.status.success());
@@ -1148,7 +1164,7 @@ fn since_removes_the_date_of_a_row_that_no_longer_holds() {
         "ley.toml:1: \"alpha\": does not hold at the current commit (the command showed 0): the recorded date is removed\nRecorded 1 row in ley.toml.\n"
     );
     let text = fs::read_to_string(history.dir.join("ley.toml")).unwrap();
-    assert_eq!(text, alpha_ledger(""));
+    assert_eq!(text, alpha_glossary(""));
 }
 
 #[cfg(unix)]
@@ -1159,8 +1175,8 @@ fn since_says_so_when_a_program_could_not_run() {
     }
     let history = History::new();
     history.commit("src/words.txt", "alpha\n", "2026-01-01");
-    let ledger = alpha_ledger("since = 2026-01-01\nsha = \"0123456789ab\"\n");
-    history.commit("ley.toml", &ledger, "2026-02-01");
+    let glossary = alpha_glossary("since = 2026-01-01\nsha = \"0123456789ab\"\n");
+    history.commit("ley.toml", &glossary, "2026-02-01");
 
     // A PATH that has git and nothing else.
     let bin = history.dir.with_file_name("only-git");
@@ -1178,7 +1194,7 @@ fn since_says_so_when_a_program_could_not_run() {
     // The date it had is left alone: nothing showed it to be wrong.
     assert_eq!(
         fs::read_to_string(history.dir.join("ley.toml")).unwrap(),
-        ledger
+        glossary
     );
 }
 
@@ -1192,7 +1208,7 @@ fn since_run_from_a_git_hook_leaves_the_users_checkout_alone() {
     let history = History::new();
     history.commit("src/words.txt", "alpha\n", "2026-01-01");
     history.commit("src/words.txt", "alpha\nmore\n", "2026-02-01");
-    history.commit("ley.toml", &alpha_ledger(""), "2026-03-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-03-01");
     let head = history.git(&["rev-parse", "HEAD"], "");
 
     // Git sets these when it runs a hook. They name the user's own repository.
@@ -1232,8 +1248,8 @@ fn since_sees_a_break_on_the_very_day_it_has_recorded() {
     let was = history.commit("src/words.txt", "alpha\n", "2026-01-10T08:00:00+00:00");
     let broke = history.commit("src/words.txt", "other\n", "2026-01-10T16:00:00+00:00");
     fs::write(history.dir.join("src/words.txt"), "alpha\n").unwrap();
-    let ledger = alpha_ledger(&recorded("2026-01-10", &was));
-    let again = history.commit("ley.toml", &ledger, "2026-01-12");
+    let glossary = alpha_glossary(&recorded("2026-01-10", &was));
+    let again = history.commit("ley.toml", &glossary, "2026-01-12");
 
     let printed = stdout(&ley(&history.dir, &["since"]));
     assert_eq!(
@@ -1284,7 +1300,7 @@ fn a_source_cannot_forge_a_second_row_when_it_is_printed() {
     let dir = repository().join("fixtures/invalid");
     let output = ley(
         &dir,
-        &["--ledger", "source-on-two-lines.toml", "show", "Quillon"],
+        &["--glossary", "source-on-two-lines.toml", "show", "Quillon"],
     );
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -1313,7 +1329,7 @@ fn since_needs_a_git_repository() {
 
 // The next tests come from a third review.
 
-/// A ledger of several rows, for the tests below. Each entry is one row's lines.
+/// A glossary of several rows, for the tests below. Each entry is one row's lines.
 fn rows(dir: &Path, rows: &[&str]) {
     let blocks: Vec<String> = rows.iter().map(|row| format!("[[row]]\n{row}\n")).collect();
     fs::write(dir.join("ley.toml"), blocks.join("\n")).unwrap();
@@ -1326,7 +1342,7 @@ fn a_path_that_is_not_there_is_reported_and_never_counted_as_nothing() {
     }
     // Given a path that does not exist, ast-grep prints nothing and exits the way it
     // does when it finds no match. A row that says `count = 0` must not hold for it.
-    let (_holder, dir) = example_without_ledger();
+    let (_holder, dir) = example_without_glossary();
     rows(
         &dir,
         &[
@@ -1355,7 +1371,7 @@ fn a_rule_that_is_switched_off_matches_nothing() {
     }
     // `ley` passes no flag that changes a rule's severity. One such flag would make
     // the "error(s) found" line go away, and would also switch this rule back on.
-    let (_holder, dir) = example_without_ledger();
+    let (_holder, dir) = example_without_glossary();
     one_row(
         &dir,
         r#"name = "interface"
@@ -1374,7 +1390,7 @@ fn a_second_run_that_fails_is_reported_and_not_passed_over() {
     }
     // For an ast-grep row `ley` counts JSON, then runs the command once more to see
     // the text a reader would see. This ast-grep fails on that second run.
-    let (holder, dir) = example_without_ledger();
+    let (holder, dir) = example_without_glossary();
     let bin = holder.path().join("bin");
     let script = format!(
         "#!/bin/sh\ncase \" $* \" in\n*\" --json=stream \"*) exec '{}' \"$@\" ;;\n*) echo 'Error: no plain text today' >&2; exit 2 ;;\nesac\n",
@@ -1403,7 +1419,7 @@ fn a_key_cannot_forge_a_line_of_output() {
     let dir = repository().join("fixtures/invalid");
     let output = ley(
         &dir,
-        &["--ledger", "unknown-key-that-forges-a-line.toml", "check"],
+        &["--glossary", "unknown-key-that-forges-a-line.toml", "check"],
     );
     let printed = stdout(&output);
     assert_eq!(output.status.code(), Some(1));
@@ -1431,8 +1447,8 @@ fn since_gives_one_answer_whether_or_not_the_old_commit_is_still_there() {
     history.git(&["switch", "--quiet", "main"], "");
     history.commit("src/more.txt", "more\n", "2026-01-03");
     history.git(&["merge", "--squash", "--quiet", "work"], "");
-    let ledger = alpha_ledger(&recorded("2026-01-02", &on_branch));
-    let squashed = history.commit("ley.toml", &ledger, "2026-01-05");
+    let glossary = alpha_glossary(&recorded("2026-01-02", &on_branch));
+    let squashed = history.commit("ley.toml", &glossary, "2026-01-05");
     history.git(&["branch", "--quiet", "-D", "work"], "");
 
     // This repository still has the branch's commit, though no branch leads to it.
@@ -1474,8 +1490,8 @@ fn since_keeps_a_commit_that_was_merged_in() {
         &["merge", "--quiet", "--no-ff", "--message", "merge", "work"],
         "2026-01-04T12:00:00+00:00",
     );
-    let ledger = alpha_ledger(&recorded("2026-01-02", &on_branch));
-    history.commit("ley.toml", &ledger, "2026-01-05");
+    let glossary = alpha_glossary(&recorded("2026-01-02", &on_branch));
+    history.commit("ley.toml", &glossary, "2026-01-05");
 
     // The walk follows the main line, where the row does not hold before the merge.
     // The recorded commit is on the line that was merged in. It is in this history,
@@ -1488,7 +1504,7 @@ fn since_keeps_a_commit_that_was_merged_in() {
     assert!(output.status.success());
     assert_eq!(
         fs::read_to_string(history.dir.join("ley.toml")).unwrap(),
-        ledger
+        glossary
     );
 }
 
@@ -1503,8 +1519,8 @@ fn since_does_not_take_a_command_that_could_not_run_for_a_break() {
     let second = history.commit("src/stop-here", "", "2026-02-01");
     fs::remove_file(history.dir.join("src/stop-here")).unwrap();
     history.commit("src/words.txt", "alpha\nmore\n", "2026-03-01");
-    let ledger = alpha_ledger(&recorded("2026-01-01", &first));
-    history.commit("ley.toml", &ledger, "2026-04-01");
+    let glossary = alpha_glossary(&recorded("2026-01-01", &first));
+    history.commit("ley.toml", &glossary, "2026-04-01");
 
     // An rg that is stopped before it can answer, at the one commit that has the marker.
     let bin = history.dir.with_file_name("bin");
@@ -1530,7 +1546,7 @@ fn since_does_not_take_a_command_that_could_not_run_for_a_break() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         fs::read_to_string(history.dir.join("ley.toml")).unwrap(),
-        ledger
+        glossary
     );
 }
 
@@ -1561,7 +1577,7 @@ fn since_takes_a_path_that_was_not_there_yet_for_a_break() {
     assert!(output.status.success());
 }
 
-/// A repository with a ledger, and with work in progress that the walk must not
+/// A repository with a glossary, and with work in progress that the walk must not
 /// disturb: a staged file, a changed file and a new file.
 fn history_with_work_in_progress(commits: usize) -> History {
     let history = History::new();
@@ -1569,7 +1585,7 @@ fn history_with_work_in_progress(commits: usize) -> History {
         let day = format!("2026-01-01T00:{:02}:{:02}+00:00", n / 60, n % 60);
         history.commit("src/words.txt", &format!("alpha\n{n}\n"), &day);
     }
-    history.commit("ley.toml", &alpha_ledger(""), "2026-03-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-03-01");
     fs::write(history.dir.join("src/staged.txt"), "staged\n").unwrap();
     history.git(&["add", "src/staged.txt"], "");
     fs::write(history.dir.join("src/words.txt"), "alpha\nnot saved\n").unwrap();
@@ -1627,7 +1643,7 @@ fn since_writes_nothing_into_the_repository_and_runs_none_of_its_hooks() {
     for (name, bytes) in &files {
         assert!(files_after[name] == *bytes, ".git/{name} changed");
     }
-    // The user's work in progress is as it was, and the ledger is the one file that changed.
+    // The user's work in progress is as it was, and the glossary is the one file that changed.
     assert_eq!(
         status_after,
         [
@@ -1772,12 +1788,12 @@ fn show_prints_each_source_on_a_line_of_its_own() {
 
 #[cfg(unix)]
 #[test]
-fn a_link_that_leads_out_of_the_ledgers_directory_is_not_followed() {
+fn a_link_that_leads_out_of_the_glossaries_directory_is_not_followed() {
     if !have(&["rg"]) {
         return;
     }
-    let (holder, dir) = example_without_ledger();
-    // A file outside the ledger's directory, and a link to its directory inside.
+    let (holder, dir) = example_without_glossary();
+    // A file outside the glossary's directory, and a link to its directory inside.
     let elsewhere = holder.path().join("elsewhere");
     fs::create_dir(&elsewhere).unwrap();
     fs::write(elsewhere.join("notes.txt"), "Stage\n").unwrap();
@@ -1788,13 +1804,13 @@ fn a_link_that_leads_out_of_the_ledgers_directory_is_not_followed() {
         &dir,
         &[
             "name = \"out\"\nrun = \"rg -l -F Stage outside/notes.txt\"\nshows = \"the notes that mention a stage\"",
-            "name = \"in\"\nrun = \"rg -l -F Quillon papers/glossary.md\"\nshows = \"the glossary\"",
+            "name = \"in\"\nrun = \"rg -l -F Quillon papers/glossary.md\"\nshows = \"the glossary page\"",
         ],
     );
     let output = ley(&dir, &["check"]);
     assert_eq!(
         stdout(&output),
-        "ley.toml:1: could not run: \"out\": `outside/notes.txt` leads out of the ledger's directory\n    rg -l -F Stage outside/notes.txt\n2 rows: 1 holds, 1 could not run.\n"
+        "ley.toml:1: could not run: \"out\": `outside/notes.txt` leads out of the glossary's directory\n    rg -l -F Stage outside/notes.txt\n2 rows: 1 holds, 1 could not run.\n"
     );
     assert_eq!(output.status.code(), Some(1));
 }
@@ -1812,7 +1828,7 @@ fn since_removes_the_date_of_a_row_whose_path_is_gone() {
     fs::remove_dir_all(history.dir.join("src")).unwrap();
     history.commit(
         "ley.toml",
-        &alpha_ledger(&recorded("2026-01-01", &first)),
+        &alpha_glossary(&recorded("2026-01-01", &first)),
         "2026-02-01",
     );
 
@@ -1824,7 +1840,7 @@ fn since_removes_the_date_of_a_row_whose_path_is_gone() {
     assert!(output.status.success());
     assert_eq!(
         fs::read_to_string(history.dir.join("ley.toml")).unwrap(),
-        alpha_ledger("")
+        alpha_glossary("")
     );
 }
 
@@ -1835,8 +1851,8 @@ fn since_says_when_it_did_not_check_a_date() {
     }
     let history = History::new();
     history.commit("src/words.txt", "alpha\n", "2026-01-01");
-    let ledger = "[[row]]\nname = \"alpha\"\nrun = \"rg -c -F alpha src | sort\"\nshows = \"how many lines hold alpha\"\nsince = 2020-01-01\nsha = \"0123456789ab\"\n";
-    history.commit("ley.toml", ledger, "2026-02-01");
+    let glossary = "[[row]]\nname = \"alpha\"\nrun = \"rg -c -F alpha src | sort\"\nshows = \"how many lines hold alpha\"\nsince = 2020-01-01\nsha = \"0123456789ab\"\n";
+    history.commit("ley.toml", glossary, "2026-02-01");
     let output = ley(&history.dir, &["since"]);
     assert_eq!(
         stdout(&output),
@@ -1845,7 +1861,7 @@ fn since_says_when_it_did_not_check_a_date() {
     // The date stays: another version of `ley` may have been able to check it.
     assert_eq!(
         fs::read_to_string(history.dir.join("ley.toml")).unwrap(),
-        ledger
+        glossary
     );
 }
 
@@ -1856,7 +1872,7 @@ fn a_glob_that_includes_files_is_shown_and_not_run() {
     // A glob as plain as `*` makes rg and ast-grep search what git ignores and what
     // is hidden, `.git` among it. Those are not the same on every machine, so the
     // row is not run. Nothing is started, so this test needs neither program.
-    let (_holder, dir) = example_without_ledger();
+    let (_holder, dir) = example_without_glossary();
     rows(
         &dir,
         &[
@@ -1886,11 +1902,11 @@ fn a_glob_that_leaves_files_out_runs_as_written() {
     if !have(&["rg"]) {
         return;
     }
-    // The ledger holds the words of its own command. The glob leaves it out.
-    let (_holder, dir) = example_without_ledger();
+    // The glossary holds the words of its own command. The glob leaves it out.
+    let (_holder, dir) = example_without_glossary();
     one_row(
         &dir,
-        "name = \"stage\"\nrun = \"rg -l -F Stage -g '!*.toml' .\"\nshows = \"the files that mention a stage, other than this ledger\"",
+        "name = \"stage\"\nrun = \"rg -l -F Stage -g '!*.toml' .\"\nshows = \"the files that mention a stage, other than this glossary\"",
     );
     assert_eq!(stdout(&ley(&dir, &["check"])), "1 row: 1 holds.\n");
 }
@@ -1979,7 +1995,7 @@ fn since_says_plainly_when_the_branch_has_no_commits() {
         return;
     }
     let history = History::new();
-    history.commit("ley.toml", &alpha_ledger(""), "2026-01-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-01-01");
     history.git(&["checkout", "--quiet", "--orphan", "other"], "");
     let output = ley(&history.dir, &["since"]);
     assert_eq!(output.status.code(), Some(2));
@@ -1995,7 +2011,7 @@ fn since_says_plainly_when_there_are_no_commits() {
         return;
     }
     let history = History::new();
-    fs::write(history.dir.join("ley.toml"), alpha_ledger("")).unwrap();
+    fs::write(history.dir.join("ley.toml"), alpha_glossary("")).unwrap();
     let output = ley(&history.dir, &["since"]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
@@ -2417,8 +2433,8 @@ fn since_keeps_the_date_when_ast_grep_is_too_old_for_the_command() {
     let history = History::new();
     fs::create_dir_all(history.dir.join("src/facts")).unwrap();
     let first = history.commit("src/facts/args.js", "f(1, 2, 3);\n", "2026-01-01");
-    let ledger = format!("[[row]]\n{REJECTED}{}", recorded("2026-01-01", &first));
-    history.commit("ley.toml", &ledger, "2026-02-01");
+    let glossary = format!("[[row]]\n{REJECTED}{}", recorded("2026-01-01", &first));
+    history.commit("ley.toml", &glossary, "2026-02-01");
     let bin = history.dir.with_file_name("bin");
     common::path_with_git_and(
         &bin,
@@ -2439,7 +2455,7 @@ fn since_keeps_the_date_when_ast_grep_is_too_old_for_the_command() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         fs::read_to_string(history.dir.join("ley.toml")).unwrap(),
-        ledger
+        glossary
     );
 }
 
@@ -2494,9 +2510,9 @@ fn terms_prints_the_definitions_whose_names_appear_in_a_file() {
 }
 
 #[test]
-fn terms_follows_the_order_of_the_ledger_and_leaves_commands_out() {
+fn terms_follows_the_order_of_the_glossary_and_leaves_commands_out() {
     let (_holder, dir) = example();
-    // Every name of the example's ledger, Brimstone first. Only Quillon and Brimstone
+    // Every name of the example's glossary, Brimstone first. Only Quillon and Brimstone
     // have a definition. Quillon has a row with a command too, and it is not printed.
     fs::write(
         dir.join("notes.txt"),
@@ -2599,13 +2615,13 @@ fn terms_reads_a_byte_that_is_not_utf8_as_a_character_that_is_not_a_letter() {
 }
 
 #[test]
-fn terms_lists_the_problems_of_a_refused_ledger_on_standard_error_only() {
-    // The text names Quillon, and the ledger defines it. Nothing is printed on stdout.
+fn terms_lists_the_problems_of_a_refused_glossary_on_standard_error_only() {
+    // The text names Quillon, and the glossary defines it. Nothing is printed on stdout.
     let dir = repository().join("fixtures/invalid");
     let output = ley(
         &dir,
         &[
-            "--ledger",
+            "--glossary",
             "source-missing.toml",
             "terms",
             "source-missing.toml",
@@ -2619,11 +2635,11 @@ fn terms_lists_the_problems_of_a_refused_ledger_on_standard_error_only() {
         "{said}"
     );
     assert!(
-        said.ends_with("1 problem in the ledger. Nothing was run.\n"),
+        said.ends_with("1 problem in the glossary. Nothing was run.\n"),
         "{said}"
     );
 
-    // A ledger the search finds is refused the same way. It is read before the text,
+    // A glossary the search finds is refused the same way. It is read before the text,
     // so a text that is not there changes nothing.
     let holder = tempfile::tempdir().unwrap();
     fs::create_dir(holder.path().join(".git")).unwrap();
@@ -2645,7 +2661,7 @@ fn terms_lists_the_problems_of_a_refused_ledger_on_standard_error_only() {
 }
 
 #[test]
-fn terms_with_no_ledger_exits_with_2_and_does_not_wait_for_standard_input() {
+fn terms_with_no_glossary_exits_with_2_and_does_not_wait_for_standard_input() {
     let holder = tempfile::tempdir().unwrap();
     fs::create_dir(holder.path().join(".git")).unwrap();
     fs::write(holder.path().join("notes.txt"), "Quillon").unwrap();
@@ -2658,7 +2674,7 @@ fn terms_with_no_ledger_exits_with_2_and_does_not_wait_for_standard_input() {
         stderr(&output)
     );
 
-    // Standard input is left open. `ley` looks for the ledger first, and stops.
+    // Standard input is left open. `ley` looks for the glossary first, and stops.
     let mut child = ley_command(holder.path())
         .args(["terms", "-"])
         .stdin(std::process::Stdio::piped())
@@ -2671,7 +2687,7 @@ fn terms_with_no_ledger_exits_with_2_and_does_not_wait_for_standard_input() {
     while child.try_wait().unwrap().is_none() {
         if started.elapsed().as_secs() > 60 {
             let _ = child.kill();
-            panic!("`ley terms -` with no ledger waited for standard input");
+            panic!("`ley terms -` with no glossary waited for standard input");
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -2719,10 +2735,10 @@ fn terms_exits_with_2_when_it_may_not_read_the_path() {
 }
 
 #[test]
-fn terms_finds_the_ledger_from_the_current_directory_not_from_the_path() {
+fn terms_finds_the_glossary_from_the_current_directory_not_from_the_path() {
     let holder = tempfile::tempdir().unwrap();
-    let (_repo, sub) = a_repository_with_a_ledger(&holder);
-    // Another repository, with a ledger of its own, holds the text.
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
+    // Another repository, with a glossary of its own, holds the text.
     let other = holder.path().canonicalize().unwrap().join("other");
     fs::create_dir_all(other.join(".git")).unwrap();
     one_glossary_row(&other, ANOTHER_DEFINITION);
@@ -2737,11 +2753,11 @@ fn terms_finds_the_ledger_from_the_current_directory_not_from_the_path() {
         "Quillon is the codename for the nightly billing run.\n  Said by maintainer on 2026-11-10.\n"
     );
 
-    // `--ledger` names the ledger, as for every command.
-    let ledger = other.join("GLOSSARY.toml");
+    // `--glossary` names the glossary, as for every command.
+    let glossary = other.join("GLOSSARY.toml");
     let output = ley(
         &sub,
-        &["--ledger", ledger.to_str().unwrap(), "terms", notes],
+        &["--glossary", glossary.to_str().unwrap(), "terms", notes],
     );
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(
@@ -2871,7 +2887,7 @@ fn terms_writes_out_a_line_break_in_the_path() {
 
 #[cfg(unix)]
 #[test]
-fn a_line_break_in_the_name_of_a_refused_ledger_is_written_out() {
+fn a_line_break_in_the_name_of_a_refused_glossary_is_written_out() {
     let (_holder, dir) = example();
     let name = "refused\nQuillon is forged.toml";
     fs::write(
@@ -2881,39 +2897,39 @@ fn a_line_break_in_the_name_of_a_refused_ledger_is_written_out() {
     .unwrap();
     let expected = "refused\\u{a}Quillon is forged.toml:1: \"Quillon\": `is` needs `said`";
     // `ley terms` lists the problems on standard error, and `ley show` on standard output.
-    let terms = ley(&dir, &["--ledger", name, "terms", "docs/glossary.md"]);
-    let show = ley(&dir, &["--ledger", name, "show"]);
+    let terms = ley(&dir, &["--glossary", name, "terms", "docs/glossary.md"]);
+    let show = ley(&dir, &["--glossary", name, "show"]);
     for (output, said) in [(&terms, stderr(&terms)), (&show, stdout(&show))] {
         assert_eq!(output.status.code(), Some(1));
         let lines: Vec<&str> = said.lines().collect();
         assert_eq!(lines.len(), 2, "{said}");
         assert!(lines[0].starts_with(expected), "{said}");
-        assert_eq!(lines[1], "1 problem in the ledger. Nothing was run.");
+        assert_eq!(lines[1], "1 problem in the glossary. Nothing was run.");
     }
 }
 
 #[cfg(unix)]
 #[test]
-fn a_line_break_in_the_name_of_a_ledger_that_is_read_is_written_out() {
+fn a_line_break_in_the_name_of_a_glossary_that_is_read_is_written_out() {
     // `|` needs a shell, so `ley` does not run the row. This part needs no program.
-    let ledger = "[[row]]\nname = \"alpha\"\nrun = \"rg -c -F alpha src | sort\"\nshows = \"how many lines hold alpha\"\n";
+    let glossary = "[[row]]\nname = \"alpha\"\nrun = \"rg -c -F alpha src | sort\"\nshows = \"how many lines hold alpha\"\n";
     let name = "ok\nQuillon is forged.toml";
     let expected = "ok\\u{a}Quillon is forged.toml:1: ";
     let (_holder, dir) = example();
-    fs::write(dir.join(name), ledger).unwrap();
-    let output = ley(&dir, &["--ledger", name, "check"]);
+    fs::write(dir.join(name), glossary).unwrap();
+    let output = ley(&dir, &["--glossary", name, "check"]);
     let printed = stdout(&output);
     assert!(printed.starts_with(expected), "{printed}");
     assert!(!printed.contains("\nQuillon"), "{printed}");
 
-    // `ley since` names the ledger the same way. It reads git history.
+    // `ley since` names the glossary the same way. It reads git history.
     if !have(&["git"]) {
         return;
     }
     let history = History::new();
     history.commit("src/words.txt", "alpha\n", "2026-01-01");
-    fs::write(history.dir.join(name), ledger).unwrap();
-    let output = ley(&history.dir, &["--ledger", name, "since", "--dry-run"]);
+    fs::write(history.dir.join(name), glossary).unwrap();
+    let output = ley(&history.dir, &["--glossary", name, "since", "--dry-run"]);
     let printed = stdout(&output);
     assert!(printed.starts_with(expected), "{printed}");
     assert!(!printed.contains("\nQuillon"), "{printed}");

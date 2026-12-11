@@ -1,4 +1,4 @@
 # refused: top-level
-# A ledger has one top-level key, `row`. Anything else is probably a mistake.
+# A glossary has one top-level key, `row`. Anything else is probably a mistake.
 title = "billing"
 row = []

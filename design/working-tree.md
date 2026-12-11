@@ -76,7 +76,7 @@ A hint, not a result: the patch run's ceiling, a stronger model with one try a t
 
 ## Tests
 
-**Which tests cover a change.** For each added or changed declaration, a row runs `rg -l -w -F <name>` over the places that hold tests. It shows the test files that name it. This is a command `ley check` runs today. Its limits: a name shorter than four characters is left out, as in rule 1, because it is in too many files; and a test that reaches the code under another name is missed. The places that hold tests would be named once, in the ledger (question B).
+**Which tests cover a change.** For each added or changed declaration, a row runs `rg -l -w -F <name>` over the places that hold tests. It shows the test files that name it. This is a command `ley check` runs today. Its limits: a name shorter than four characters is left out, as in rule 1, because it is in too many files; and a test that reaches the code under another name is missed. The places that hold tests would be named once, in the glossary (question B).
 
 **Whether they passed.** `ley` does not run tests. A test runs the repository's code. `ley` runs only commands that fit a shape, and that is what makes running `ley check` no more trusting than running `rg` yourself. So whoever runs the tests records the run:
 
@@ -94,7 +94,7 @@ $ ley tested --exit 0 -- cargo test
 4. **no grades.** Kept. `ley` does not judge which change matters. It orders by path. The budget drops rows by place, not by worth, and says how many it dropped.
 5. **no instructions.** Kept. `ley` writes every sentence.
 6. **one field per line.** It applies if the rows are written as TOML (question F).
-7. **the same for every reader.** Not kept, and it cannot be: a working tree belongs to one clone. So these rows never go into a ledger. They are printed for the session that asked, and the marks live in the clone, not in history.
+7. **the same for every reader.** Not kept, and it cannot be: a working tree belongs to one clone. So these rows never go into a glossary. They are printed for the session that asked, and the marks live in the clone, not in history.
 8. **exact name, wide search.** Kept for test rows: the declaration's exact name, searched as a word over every place that holds tests.
 9. **fail loud.** Kept. A mark that is missing, a file that is not text, a file the outline reports nothing for, and every row the budget leaves out are each said.
 10. **earliest known.** Not used.
@@ -129,7 +129,7 @@ The test rows, the test files that name each changed declaration, came to 201 to
 ## Questions for the maintainer
 
 A. **Where a mark lives.** A ref under `refs/ley/marks/` keeps its objects from garbage collection, and `git push --mirror` would send it. A file under `.git/ley/` sends nothing, but git may prune its objects after two weeks.
-B. **Tests.** Recorded by `ley tested`, as above, or run by `ley` from a command the ledger names? And are the places that hold tests named in the ledger?
+B. **Tests.** Recorded by `ley tested`, as above, or run by `ley` from a command the glossary names? And are the places that hold tests named in the glossary?
 C. **Which earlier state.** The first mark of a session, so that the rows hold everything the session changed, or the last, so that they hold only what changed since the last clearing? I would print the first by default, and the last with `--since-last`.
 D. **The budget.** Its default, and what goes first when it binds: changed before added, or the smallest first.
 E. **A tree that is not a git repository.** Refuse, or keep a store of `ley`'s own?
@@ -168,3 +168,5 @@ GIT_INDEX_FILE=../mark.index git write-tree
 *(Mended 2026-12-06 by Claude Fable 5.2: the two places that named `LATER.md` now name the issues its items became. In the first, "`LATER.md` parks" became "is parked", and the item's name took a capital. No other word is changed.)*
 
 *(Mended 2026-12-08 by Claude Opus 5.5: three places that named `ley.toml` now say "the ledger" or "a ledger", since a ledger's default name is now `GLOSSARY.toml`. #15 is no longer called parked, so "and the parked" became "as in". No other word is changed.)*
+
+*(Mended 2026-12-11 by Claude Opus 5.5: "ledger" is now "glossary" in four places. The maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. No other word is changed.)*

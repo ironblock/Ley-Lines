@@ -23,7 +23,7 @@ use std::time::Duration;
 use toml::value::Date;
 
 use crate::check::{self, Status};
-use crate::ledger::{Ledger, Says, Since};
+use crate::glossary::{Glossary, Says, Since};
 use crate::run::Fault;
 use crate::text::shown;
 
@@ -41,8 +41,8 @@ pub enum Found {
         recorded: Recorded,
     },
     /// The row does not hold at the current commit: its command showed something else,
-    /// or a path it names, or the ledger's directory, is not there, or the path leads
-    /// out of the ledger's directory or into `.git`.
+    /// or a path it names, or the glossary's directory, is not there, or the path leads
+    /// out of the glossary's directory or into `.git`.
     NotNow(String),
     /// The row's command could not run at the current commit.
     CouldNotRun(String),
@@ -90,7 +90,7 @@ pub struct Commit {
 
 #[derive(Debug, Clone)]
 pub struct Entry {
-    /// The row's position in the ledger.
+    /// The row's position in the glossary.
     pub index: usize,
     pub line: usize,
     pub name: String,
@@ -137,7 +137,7 @@ pub enum Change {
 }
 
 impl Change {
-    /// What to write into the ledger: `None` leaves the row as it is, and `Some(None)`
+    /// What to write into the glossary: `None` leaves the row as it is, and `Some(None)`
     /// removes its date and its commit.
     pub fn update(&self) -> Option<Option<Since>> {
         match self {
@@ -197,11 +197,11 @@ pub fn decide(recorded: Option<&Since>, found: &Found, shallow: bool) -> Change 
 }
 
 /// Walk the history and say, for each row with a command, since when it has held.
-pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
-    let dir = ledger
+pub fn since(glossary: &Glossary, limit: Duration) -> Result<Walk, String> {
+    let dir = glossary
         .dir()
         .canonicalize()
-        .map_err(|e| format!("{}: {e}", ledger.dir().display()))?;
+        .map_err(|e| format!("{}: {e}", glossary.dir().display()))?;
     let root = git(&dir, &["rev-parse", "--show-toplevel"]).map_err(|said| {
         format!(
             "`ley since` reads git history, and git could not read any in {}\n{said}",
@@ -213,7 +213,7 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
         .map_err(|e| format!("{e}"))?;
     let below = dir
         .strip_prefix(&root)
-        .map_err(|_| "the ledger is outside its repository".to_string())?
+        .map_err(|_| "the glossary is outside its repository".to_string())?
         .to_path_buf();
     let commits = history(&root)?;
     let shallow = git(&root, &["rev-parse", "--is-shallow-repository"]).as_deref() == Ok("true");
@@ -221,7 +221,7 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
     let mut entries = Vec::new();
     // The rows still holding, with the oldest step each has held at so far.
     let mut holding: Vec<(usize, Option<usize>)> = Vec::new();
-    for (index, row, pointer) in check::pointers(ledger) {
+    for (index, row, pointer) in check::pointers(glossary) {
         match check::fit(pointer) {
             Ok(_) => holding.push((index, None)),
             Err(why) => entries.push(Entry {
@@ -245,14 +245,14 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
             let place = tree.path.join(&below);
             let mut still = Vec::new();
             for (index, oldest) in holding {
-                let pointer = ledger.rows[index]
+                let pointer = glossary.rows[index]
                     .pointer()
                     .expect("only rows with a command are walked");
                 let status = if place.is_dir() {
                     check::status(pointer, &place, limit)
                 } else {
                     Status::CouldNotRun {
-                        why: "the ledger's directory is not in this commit".into(),
+                        why: "the glossary's directory is not in this commit".into(),
                         fault: Fault::Path,
                     }
                 };
@@ -276,7 +276,7 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
         // Where the commit that row `index` records sits, next to the commit at
         // `found`, given the step at which the row did not hold, if there is one.
         let mut placed = |index: usize, found: usize, broke: Option<usize>| -> Recorded {
-            let recorded = ledger.rows[index]
+            let recorded = glossary.rows[index]
                 .pointer()
                 .and_then(|pointer| pointer.since.as_ref()?.sha.as_deref());
             let Some(recorded) = recorded.and_then(|sha| graph.commit(sha)) else {
@@ -301,8 +301,8 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
             let step = oldest.expect("a row that is still holding held at some step");
             entries.push(Entry {
                 index,
-                line: ledger.rows[index].line,
-                name: ledger.rows[index].name.clone(),
+                line: glossary.rows[index].line,
+                name: glossary.rows[index].name.clone(),
                 found: Found::Since {
                     since: held_since(step),
                     commits: step + 1,
@@ -339,7 +339,7 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
                     recorded: placed(index, step, Some(stopped_at)),
                 },
                 (None, Status::Differs { got, .. }) => {
-                    let rejects = ledger.rows[index]
+                    let rejects = glossary.rows[index]
                         .pointer()
                         .is_some_and(|pointer| matches!(pointer.says, Says::Rejects(_)));
                     Found::NotNow(if rejects {
@@ -367,8 +367,8 @@ pub fn since(ledger: &Ledger, limit: Duration) -> Result<Walk, String> {
             };
             entries.push(Entry {
                 index,
-                line: ledger.rows[index].line,
-                name: ledger.rows[index].name.clone(),
+                line: glossary.rows[index].line,
+                name: glossary.rows[index].name.clone(),
                 found,
             });
         }

@@ -1,6 +1,6 @@
 # Ley Lines
 
-Ley Lines is a ledger of facts about one place: a repository, an organization, a pipeline.
+Ley Lines is a glossary of facts about one place: a repository, an organization, a pipeline.
 
 It is written for a reader who was never in the room. That reader may be a new colleague. More often it is an agent that starts every session knowing nothing about the place.
 
@@ -12,11 +12,11 @@ Or the program rejects the command, and the row says so with `rejects` (see [A c
 
 The row stores the command. It never stores what the command printed. So what a reader sees is the place as it is now, not as it was when the row was written. When a command stops showing what its row says, `ley check` reports the row.
 
-To install `ley`, see [Building](#building). To start a ledger, write rows like the ones below in a file named `GLOSSARY.toml`, and run `ley check` in its directory. [The file](#the-file) says what a row may hold.
+To install `ley`, see [Building](#building). To start a glossary, write rows like the ones below in a file named `GLOSSARY.toml`, and run `ley check` in its directory. [The file](#the-file) says what a row may hold.
 
 ## An example
 
-[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages and the config keys it declares, a glossary page in `docs`, and two package manifests. Three rows of [its ledger](examples/pipeline/GLOSSARY.toml):
+[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages and the config keys it declares, a glossary page in `docs`, and two package manifests. Three rows of [its glossary](examples/pipeline/GLOSSARY.toml):
 
 ```toml
 [[row]]
@@ -27,7 +27,7 @@ said = [{ by = "maintainer", on = 2026-11-10 }]
 [[row]]
 name = "Quillon"
 run = "rg -n -F Quillon docs/glossary.md"
-shows = "the glossary line that defines Quillon"
+shows = "the line of the glossary page that defines Quillon"
 
 [[row]]
 name = "stage"
@@ -36,7 +36,7 @@ shows = "the name of each stage of the billing run, in the order they run"
 count = 3
 ```
 
-A reader asks what the ledger holds, then asks about one name:
+A reader asks what the glossary holds, then asks about one name:
 
 ```console
 $ cd examples/pipeline
@@ -55,7 +55,7 @@ Quillon is the codename for the nightly billing run.
 
 If you run
     rg -n -F Quillon docs/glossary.md
-it will show you the glossary line that defines Quillon: 1 result.
+it will show you the line of the glossary page that defines Quillon: 1 result.
 ```
 
 Nothing was run. The reader now knows what Quillon is, who said so, and where to look. Whether to look is the reader's decision.
@@ -89,12 +89,12 @@ A definition is different. No command stands behind "Quillon is the codename for
 
 ## The rules
 
-A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that breaks them, and `ley check` reports a row that breaks others: a row that restates, is not checked, or could not run. No program can keep some of them. Each reason `ley` refuses a ledger, a *refusal*, has a fixture in [`fixtures`](fixtures): a small file that earns that refusal and says why.
+A glossary follows ten rules. `ley` keeps some of them by refusing a glossary that breaks them, and `ley check` reports a row that breaks others: a row that restates, is not checked, or could not run. No program can keep some of them. Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`](fixtures): a small file that earns that refusal and says why.
 
 1. **show, do not state.** A row gives a command that shows the thing, and says only what kind of thing the command shows. "The package manager this directory declares" stays true when the version changes. A sentence that names the version does not, and the row would go on holding. `ley check` reports a row whose `shows` or `rejects` repeats a value or a phrase that its command printed or its program said. `ley check` reads a word as a run of characters between white space, less any character at either end that is not a letter or a digit. So it reads `@angular` as `angular`. A value is such a word with a digit from 0 to 9, a capital letter, or one of `@ = / _` in it, such as `yarn@4.1.0`. It is found only in the letter case it is written in. A phrase is two words in a row, each made only of letters and at least four long, and it is found in any case. Each is found only where no letter or digit touches either end, so `Retry` is not found in `RetryPolicy`. A value that is part of a word of the command or the name, in any letter case, does not count. Nor does a phrase whose two words both are. So `ley check` does not find one plain word, such as `yarn`, and it cannot find a paraphrase. It does not look for a value of fewer than four characters, such as `30` or `v2`: a short number is in every list of line numbers that a search prints.
 2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. Those are the first things to go out of date.
-3. **a command or a source.** Every sentence in a ledger is either what a command shows, or what a named source said on a date. Some facts have no command: what a codename means, why a choice was made. Those rows say who said so, and when.
-4. **no grades.** A ledger records who said a thing and when. It does not rank its sources or assign a level of trust. The reader can count the sources and weigh them. An agent is a source like any other, and is named as one.
+3. **a command or a source.** Every sentence in a glossary is either what a command shows, or what a named source said on a date. Some facts have no command: what a codename means, why a choice was made. Those rows say who said so, and when.
+4. **no grades.** A glossary records who said a thing and when. It does not rank its sources or assign a level of trust. The reader can count the sources and weigh them. An agent is a source like any other, and is named as one.
 5. **no instructions.** A row states a fact and leaves the reader to decide whether to run anything. The author writes the parts of a row and `ley` writes the sentence, so a row cannot become "check this first".
 6. **one field per line.** Each field of a row is on a line of its own. So a change to one field is one changed line, a review comment can sit on one field, and two people can change two fields of a row without a conflict.
 7. **the same for every reader.** A command has no shell syntax and only relative paths, so it shows every reader the same thing. `rg Stage` breaks this rule: with no path, `rg` searches standard input when that is a pipe.
@@ -107,7 +107,7 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
     | Case | The row then records |
     | --- | --- |
     | It is not checked: its command fits no shape, or it has `rejects` and its shape does not say what a rejection looks like. | what it recorded before |
-    | It does not hold at the current commit. Its command shows something else, or a path it names, or the ledger's directory, is not in that commit. Or that path, through a link, leads out of the ledger's directory or into `.git`. | no date and no commit |
+    | It does not hold at the current commit. Its command shows something else, or a path it names, or the glossary's directory, is not in that commit. Or that path, through a link, leads out of the glossary's directory or into `.git`. | no date and no commit |
     | Its program fails at the current commit in any other way. | what it recorded before |
     | It records no date. | the found commit and its day |
     | It records the found commit. | what it recorded before |
@@ -123,11 +123,11 @@ A ledger follows ten rules. `ley` keeps some of them by refusing a ledger that b
 
     Days are committer days, in UTC, and they need not grow along the history. The output's "moved earlier" and "moved later" name cases of the table, not what the dates did. With days out of order, or of the same day, the date can move the other way, or stay.
 
-    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. Nothing is then known of the row at that commit, so it is not a commit at which the row did not hold. A program that said it failed there counts as a commit at which the row did not hold. So does a path or a ledger's directory that was not there yet. So does a path that led out of the ledger's directory or into `.git`.
+    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. Nothing is then known of the row at that commit, so it is not a commit at which the row did not hold. A program that said it failed there counts as a commit at which the row did not hold. So does a path or a glossary's directory that was not there yet. So does a path that led out of the glossary's directory or into `.git`.
 
 ## The file
 
-A ledger is a TOML file named `GLOSSARY.toml`, or `ley.toml`, its older name. Its commands run in the directory that holds it.
+A glossary is a TOML file named `GLOSSARY.toml`, or `ley.toml`, its older name. Its commands run in the directory that holds it.
 
 ```toml
 [[row]]
@@ -156,7 +156,7 @@ A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, no
 
 A row is a `[[row]]` block, and every field of the row sits inside it, on a line of its own. TOML has other ways to write the same rows: all the fields on one line, or the sources in a `[[row.said]]` block of their own. `ley` refuses both, so a row is written one way only. The `=` signs may be lined up or not: `ley` does not mind, and `ley since` writes its two lines to match the block.
 
-Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that cannot be seen on its own, and many emoji are typed with a mark that asks for their coloured form. A ledger can hold neither yet. Letters that look alike across scripts are not found.
+Text is one line. It holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command. The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that cannot be seen on its own, and many emoji are typed with a mark that asks for their coloured form. A glossary can hold neither yet. Letters that look alike across scripts are not found.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
 
@@ -164,17 +164,17 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 
 A row with `count = 0` holds whenever its command runs and shows no result. That is so when the thing is truly not there. It is also so when the command searched no file: a glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches. And it is so when the pattern or the rule is written wrong. `ley` does not tell these apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
 
-### Where `ley` looks for the ledger
+### Where `ley` looks for the glossary
 
-`ley` looks for a ledger in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds an entry named `.git`. That entry is usually a directory. A linked worktree and a submodule have a `.git` file. Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--ledger FILE` names the ledger, and then no search is made.
+`ley` looks for a glossary in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds an entry named `.git`. That entry is usually a directory. A linked worktree and a submodule have a `.git` file. Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--glossary FILE` names the glossary, and then no search is made.
 
-In each directory, `ley` looks for an entry named `GLOSSARY.toml` and one named `ley.toml`. `GLOSSARY.toml` is the name to give a ledger. `ley.toml` is its older name, and `ley` still reads it. On a file system that ignores letter case, a file named `glossary.toml` or `Ley.toml` counts too, because `ley` asks for the name and the file system answers.
+In each directory, `ley` looks for an entry named `GLOSSARY.toml` and one named `ley.toml`. `GLOSSARY.toml` is the name to give a glossary. `ley.toml` is its older name, and `ley` still reads it. On a file system that ignores letter case, a file named `glossary.toml` or `Ley.toml` counts too, because `ley` asks for the name and the file system answers.
 
-The nearest directory that holds either name stops the search. So a `ley.toml` in the current directory is read, and a `GLOSSARY.toml` above it is not. The same holds the other way round. A directory that holds both is not read, whatever kind of entry each one is. `ley` does not choose between them. It names the directory and both names, and reads no ledger. When one or both are symbolic links, it says so, and calls each a link. Both may then lead to one file, and `ley` still reads neither. Two hard links to one file are two names as well, and neither is read.
+The nearest directory that holds either name stops the search. So a `ley.toml` in the current directory is read, and a `GLOSSARY.toml` above it is not. The same holds the other way round. A directory that holds both is not read, whatever kind of entry each one is. `ley` does not choose between them. It names the directory and both names, and reads no glossary. When one or both are symbolic links, it says so, and calls each a link. Both may then lead to one file, and `ley` still reads neither. Two hard links to one file are two names as well, and neither is read.
 
-The entry that stops the search may be of any kind. It is the ledger when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, such as a directory or a link that leads nowhere, `ley` says what it is and reads no ledger above it. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end, as some files under `/proc` on Linux do, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)). What `--ledger` names is read whatever kind of entry it is, so a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
+The entry that stops the search may be of any kind. It is the glossary when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, such as a directory or a link that leads nowhere, `ley` says what it is and reads no glossary above it. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end, as some files under `/proc` on Linux do, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)). What `--glossary` names is read whatever kind of entry it is, so a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, as when the user running `ley` may not look inside that directory, the search stops there, and `ley` says why.
 
-`ley show` and `ley terms` print a ledger's text to whoever runs them, often an agent, and a ledger is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
+`ley show` and `ley terms` print a glossary's text to whoever runs them, often an agent, and a glossary is read as the project's own words. A file above the repository is not the project's: anyone who can write there, as in a shared directory, a parent checkout or a home directory, could put words in front of every reader. So the search stops at the root. Three things can still lead it to a file that is not the project's:
 
 - Where no directory at or above the current one holds `.git`, anyone who can write to a directory above can put a `.git` there. `ley` cannot tell that from a real repository. So that directory becomes the root, and `ley` reads a `GLOSSARY.toml` or `ley.toml` there when it finds none nearer.
 - A `GLOSSARY.toml` or `ley.toml` in the repository may be a link that leads out of it.
@@ -184,17 +184,17 @@ The entry that stops the search may be of any kind. It is the ledger when it is 
 
 | command | what it does |
 |---|---|
-| `ley show` | Lists every name in the ledger. |
+| `ley show` | Lists every name in the glossary. |
 | `ley show <name>` | Prints the rows with that name. If no row has exactly that name, see below the table. Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
 | `ley terms <path>` | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. It is for a hook. Runs nothing. |
 | `ley check` | Runs each row's command and compares what it shows with what the row says. |
 | `ley since` | Walks back through git history and records, for each row, a commit at which it held, and a date, as rule 10 says. It removes the date of a row that does not hold now. |
 | `ley shapes` | Lists the commands `ley check` will run. |
-| `ley rules` | Prints the rules a ledger follows. |
+| `ley rules` | Prints the rules a glossary follows. |
 
 `ley --help` describes the file. So a reader who has only the program can still learn the format.
 
-When no row has exactly the name asked for, `ley show` prints each row whose name contains it. A row with only a command never says its name, so when the rows carry more than one name, `ley` puts each name's rows under a sentence that names it. The names come in the order they first appear in the ledger:
+When no row has exactly the name asked for, `ley show` prints each row whose name contains it. A row with only a command never says its name, so when the rows carry more than one name, `ley` puts each name's rows under a sentence that names it. The names come in the order they first appear in the glossary:
 
 ```console
 $ cd examples/pipeline
@@ -205,7 +205,7 @@ Quillon is the codename for the nightly billing run.
 
 If you run
     rg -n -F Quillon docs/glossary.md
-it will show you the glossary line that defines Quillon: 1 result.
+it will show you the line of the glossary page that defines Quillon: 1 result.
 
 Rows named "QUILLON-409":
 If you run
@@ -215,7 +215,7 @@ it will show you the line that raises error QUILLON-409: 1 result.
 
 `ley terms` is for a hook: a command that a program runs at a set step. A harness, the program that runs an agent's session, can run a hook on each file the agent reads, and pass what `ley terms` prints to the agent. Then a definition reaches the agent when its name appears in what the agent reads. `ley` comes with no hook. The harness's owner writes one.
 
-For each row with `is` whose name appears in the text, in the order of the ledger, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions:
+For each row with `is` whose name appears in the text, in the order of the glossary, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions:
 
 ```console
 $ cd examples/pipeline
@@ -240,21 +240,21 @@ A name is found as a whole word: with no character of a word just before it or j
 
 No other character is. So "task" is not found in `task_id`, "cafe" is not found in "café" when the accent is a mark of its own, and "stage" is found in `stage.ts`. A middle dot is not part of a word: Greek writes "·" as its semicolon, and Japanese writes "・" between words. So in Catalan, which writes "·" inside a word, "lecció" is found in "col·lecció". In a script that does not put spaces between words, such as Chinese, Japanese or Thai, a run of letters is one word. So there a name is found only with no character of a word on either side, as between punctuation or white space: "コーヒー" is found in "「コーヒー」を飲む", and not in "コーヒーを飲む". Each run of white space counts as one space, so a name of two words is found across a line break. A byte that is not UTF-8 is read as U+FFFD, a character that is not part of a word. So are the bytes of a character cut short: they are read as one U+FFFD.
 
-A character that Unicode lists as Default_Ignorable_Code_Point, such as a soft hyphen, a word joiner, a direction mark or a byte order mark, is passed over, as if the text did not hold it. Text copied from a web page or a word processor may hold one inside a word, and a reader sees the word whole. So "Quillon" is found where a soft hyphen splits it in two. Such a character is passed over before anything else is asked of it, so a variation selector or a Hangul filler is passed over too, though Unicode counts it as a mark or a letter. A row of a ledger may not hold one, as a reader cannot see it. Three such characters are not passed over. The zero-width space ends a word, as Thai writes it between words. It is not white space, so a name of two words is not found where a zero-width space stands between its words, in place of a space or beside one. The zero-width joiner and non-joiner are part of a word, as above: they change how the letters beside them are drawn.
+A character that Unicode lists as Default_Ignorable_Code_Point, such as a soft hyphen, a word joiner, a direction mark or a byte order mark, is passed over, as if the text did not hold it. Text copied from a web page or a word processor may hold one inside a word, and a reader sees the word whole. So "Quillon" is found where a soft hyphen splits it in two. Such a character is passed over before anything else is asked of it, so a variation selector or a Hangul filler is passed over too, though Unicode counts it as a mark or a letter. A row of a glossary may not hold one, as a reader cannot see it. Three such characters are not passed over. The zero-width space ends a word, as Thai writes it between words. It is not white space, so a name of two words is not found where a zero-width space stands between its words, in place of a space or beside one. The zero-width joiner and non-joiner are part of a word, as above: they change how the letters beside them are drawn.
 
 A name with a capital letter is found only as written: "Quillon" is not found in "QUILLON", and "API" is not found in "api". A name in lower case is found in any case, one letter for one letter: "stage" is found in "Stage", and "λόγος" in "ΛΌΓΟΣ". So a letter whose capital is two letters is not found in capitals: "straße" is not found in "STRASSE". Turkish has a dotted "i" and a dotless "ı", and writes the capital of "ı" as "I". `ley` counts "i" and "ı" as one letter. So "ıstanbul" is found in "ISTANBUL", and "kil" is found in "kıl", another word. `ley` compares characters, so a name is found only where the text writes its letters the same way. A "café" written with "é" as one character is not found where the text writes "e" and then an accent mark, which looks the same, and the other way round.
 
-`ley terms` is not a check. It does not say whether a text uses a name in the ledger's sense. A name in lower case is found in its plain sense too, and in code: this repository's ledger defines "result", and `ley terms` finds it in each Rust file that names `Result`. A name with a capital letter that is also a word, such as "Bridge", is found wherever a sentence or a heading starts with that word. There is no rule for plurals or other forms, so "stage" is not found in "stages", and "API" is not found in "APIs". A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found either.
+`ley terms` is not a check. It does not say whether a text uses a name in the glossary's sense. A name in lower case is found in its plain sense too, and in code: this repository's glossary defines "result", and `ley terms` finds it in each Rust file that names `Result`. A name with a capital letter that is also a word, such as "Bridge", is found wherever a sentence or a heading starts with that word. There is no rule for plurals or other forms, so "stage" is not found in "stages", and "API" is not found in "APIs". A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found either.
 
-A row with only a command is left out, and so is the command of a row that has both. `ley show <name>` prints them. `ley terms` runs nothing, and never prints a word of the file it reads. It prints only the ledger's own text, in sentences that `ley` writes, and `ley` has checked that text for characters a reader cannot see. No program checks that an `is` states a fact and gives no instruction ([rule 5](#the-rules)). A hook puts each definition in front of the agent unasked.
+A row with only a command is left out, and so is the command of a row that has both. `ley show <name>` prints them. `ley terms` runs nothing, and never prints a word of the file it reads. It prints only the glossary's own text, in sentences that `ley` writes, and `ley` has checked that text for characters a reader cannot see. No program checks that an `is` states a fact and gives no instruction ([rule 5](#the-rules)). A hook puts each definition in front of the agent unasked.
 
-`ley terms` reads the whole of `<path>`, even when the agent read only part of it. It reads a piece at a time and holds little of it, so a large file costs time, not memory. Each run also reads and checks the whole ledger, however small the file, so a run takes about as long as `ley show <name>` takes on that ledger. A pipe or a device as `<path>` can make it wait, or read without end. What it prints has no limit: a text that names many names gets each of their definitions, and the ledger file itself names them all. So a hook may want to pass over the ledger, or cap what it passes on. `ley terms` does not say which file is the ledger. A hook can pass over a file named `GLOSSARY.toml` or `ley.toml`, or the file it names with `--ledger`. The definitions come in the order of the ledger, so a cap keeps the ones that come first in the ledger. A hook should write `--` before the path, as in `ley terms -- <path>`. Without it, a path that starts with `-` is read as an option, and a file named `--help` would print the help. A path of `-` means standard input even after `--`, and a hook's standard input may hold what the harness sends it. So to read a file named `-`, pass `./-` or its full path.
+`ley terms` reads the whole of `<path>`, even when the agent read only part of it. It reads a piece at a time and holds little of it, so a large file costs time, not memory. Each run also reads and checks the whole glossary, however small the file, so a run takes about as long as `ley show <name>` takes on that glossary. A pipe or a device as `<path>` can make it wait, or read without end. What it prints has no limit: a text that names many names gets each of their definitions, and the glossary file itself names them all. So a hook may want to pass over the glossary, or cap what it passes on. `ley terms` does not say which file is the glossary. A hook can pass over a file named `GLOSSARY.toml` or `ley.toml`, or the file it names with `--glossary`. The definitions come in the order of the glossary, so a cap keeps the ones that come first in the glossary. A hook should write `--` before the path, as in `ley terms -- <path>`. Without it, a path that starts with `-` is read as an option, and a file named `--help` would print the help. A path of `-` means standard input even after `--`, and a hook's standard input may hold what the harness sends it. So to read a file named `-`, pass `./-` or its full path.
 
-The ledger is found as for every command, from the current directory, not from `<path>`. So a hook should name the ledger, as in `ley --ledger <ledger> terms -- <path>`, with the full path of each. Without `--ledger`, what `ley` reads depends on where the hook runs it. Run in the directory of the file the agent read, it reads the nearest ledger at or above that directory, up to the root of the repository that holds the file. So a file in someone else's repository brings that repository's words. Run outside any repository, it looks for a ledger in that directory only. With `--ledger`, one ledger can serve several repositories.
+The glossary is found as for every command, from the current directory, not from `<path>`. So a hook should name the glossary, as in `ley --glossary <glossary> terms -- <path>`, with the full path of each. Without `--glossary`, what `ley` reads depends on where the hook runs it. Run in the directory of the file the agent read, it reads the nearest glossary at or above that directory, up to the root of the repository that holds the file. So a file in someone else's repository brings that repository's words. Run outside any repository, it looks for a glossary in that directory only. With `--glossary`, one glossary can serve several repositories.
 
-`ley terms` exits with 0, also when no name appears in the text and it prints nothing. It exits with 0 too when whatever reads its output stops reading, as `head` does once it has what it wants. When `ley` refuses the ledger, `ley terms` lists each problem on standard error, prints nothing on standard output, and exits with 1. So a hook that passes on standard output passes nothing from a refused ledger. `ley terms` exits with 2 when it reads no ledger: it finds none, finds both `GLOSSARY.toml` and `ley.toml` in one directory, or cannot read the one it finds. It exits with 2 too when it cannot read `<path>`: when `<path>` is not there, is a directory, or may not be read. And it exits with 2 when it cannot write what it prints, as to a full disk, or when the command line is wrong, as with two paths. It reads the ledger first, so with no ledger, `ley terms -` does not wait for standard input.
+`ley terms` exits with 0, also when no name appears in the text and it prints nothing. It exits with 0 too when whatever reads its output stops reading, as `head` does once it has what it wants. When `ley` refuses the glossary, `ley terms` lists each problem on standard error, prints nothing on standard output, and exits with 1. So a hook that passes on standard output passes nothing from a refused glossary. `ley terms` exits with 2 when it reads no glossary: it finds none, finds both `GLOSSARY.toml` and `ley.toml` in one directory, or cannot read the one it finds. It exits with 2 too when it cannot read `<path>`: when `<path>` is not there, is a directory, or may not be read. And it exits with 2 when it cannot write what it prints, as to a full disk, or when the command line is wrong, as with two paths. It reads the glossary first, so with no glossary, `ley terms -` does not wait for standard input.
 
-On any code but 0, a hook should pass on nothing, and say in one line of its own that it passed nothing, so that silence does not read as "no names here". It should not pass on standard error, which is written for a person: it names files, and lists the problems of a refused ledger. With `--ledger`, 2 means that `ley` could not read the ledger or `<path>`, could not write, or was given a wrong command line. Without it, 2 can also mean that the search found no ledger, as it most often does outside a repository, or found both names in one directory. `ley` gives all of these the same code, and only the words on standard error tell them apart.
+On any code but 0, a hook should pass on nothing, and say in one line of its own that it passed nothing, so that silence does not read as "no names here". It should not pass on standard error, which is written for a person: it names files, and lists the problems of a refused glossary. With `--glossary`, 2 means that `ley` could not read the glossary or `<path>`, could not write, or was given a wrong command line. Without it, 2 can also mean that the search found no glossary, as it most often does outside a repository, or found both names in one directory. `ley` gives all of these the same code, and only the words on standard error tell them apart.
 
 Two definitions may have the same "Said by" line. So a hook that passes only what it has not passed before should compare whole definitions, not lines. Each definition ends with a line break, and a blank line comes between two. So to split the output into definitions, drop its last line break, then split it at each blank line. Split without dropping it, the last definition keeps its line break, so it differs from the same definition printed anywhere else.
 
@@ -265,14 +265,14 @@ Two definitions may have the same "Said by" line. So a hook that passes only wha
 | holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
 | differs | The command showed a different number. For `rejects`, the command ran. |
 | restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
-| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the ledger's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
+| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
 | not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
 
-It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When `ley` refuses the ledger, `ley check` lists each problem, runs nothing, and exits with 1. When it finds no ledger, or cannot read it, it exits with 2. It exits with 2 too when it finds both `GLOSSARY.toml` and `ley.toml` in one directory.
+It exits with 0 when every command that ran holds. It exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails. When `ley` refuses the glossary, `ley check` lists each problem, runs nothing, and exits with 1. When it finds no glossary, or cannot read it, it exits with 2. It exits with 2 too when it finds both `GLOSSARY.toml` and `ley.toml` in one directory.
 
-`ley since` reads the repository and writes one file, the ledger. It puts each commit's files into a temporary directory, through an index of its own. It registers no working tree and runs none of the repository's hooks. Your files, your index and your HEAD stay as they were. If it is stopped half way, what remains is that temporary directory.
+`ley since` reads the repository and writes one file, the glossary. It puts each commit's files into a temporary directory, through an index of its own. It registers no working tree and runs none of the repository's hooks. Your files, your index and your HEAD stay as they were. If it is stopped half way, what remains is that temporary directory.
 
 Git checks those files out the way it would for you. So it runs the filters that your git settings name for checking files out. It also fetches what a commit needs and the clone does not have: large files kept by git-lfs, and files that a partial clone left out. Those are the only things a walk adds to the repository.
 
@@ -321,17 +321,17 @@ ast-grep outline
     options, each with a value: -l --lang --items --type --match --view --globs
     a glob may only leave files out, as '!*.md': --globs
 
-Paths are relative and stay inside the ledger's directory, and out of `.git`.
+Paths are relative and stay inside the glossary's directory, and out of `.git`.
 A command that fits no shape is shown to readers but never run.
 ```
 
 A list of allowed programs would not be enough. `rg --pre` makes `rg` run another program on every file. So a shape lists flags, and a command with a flag its shape does not list is not checked. `--hidden` and `--no-ignore` are left out for a different reason: they search `.git` and build output, which differ from one clone to the next.
 
-A command that fits no shape is still a valid row. `ley show` prints it with no mark, as it prints a command that `ley check` runs. `ley check` reports it as "not checked". [`fixtures/commands.toml`](fixtures/commands.toml) lists commands that run and commands that are not checked, each with its reason. A command that is not checked is not a refusal: the ledger is still read, and the other rows are checked.
+A command that fits no shape is still a valid row. `ley show` prints it with no mark, as it prints a command that `ley check` runs. `ley check` reports it as "not checked". [`fixtures/commands.toml`](fixtures/commands.toml) lists commands that run and commands that are not checked, each with its reason. A command that is not checked is not a refusal: the glossary is still read, and the other rows are checked.
 
-`ley` starts each program directly, with no shell, in the ledger's directory, with nothing on standard input. It adds flags to each program so that a count depends on the repository and not on the machine: no personal ripgrep configuration file, and no personal list of ignored files. The row itself never carries those flags. One gap is known: a personal `.ignore` file in a directory above the repository still applies. A test compares how `ley` and a real `sh` split each fixture command into words. They must agree.
+`ley` starts each program directly, with no shell, in the glossary's directory, with nothing on standard input. It adds flags to each program so that a count depends on the repository and not on the machine: no personal ripgrep configuration file, and no personal list of ignored files. The row itself never carries those flags. One gap is known: a personal `.ignore` file in a directory above the repository still applies. A test compares how `ley` and a real `sh` split each fixture command into words. They must agree.
 
-Before it starts a program, `ley` looks at each path the row names. A path that is not there is reported. So is a path that a link leads out of the ledger's directory: what is there is not the same for every reader.
+Before it starts a program, `ley` looks at each path the row names. A path that is not there is reported. So is a path that a link leads out of the glossary's directory: what is there is not the same for every reader.
 
 `ley` keeps a row out of `.git` for the same reason. A row may not name a path inside it, and a link may not lead into it. That holds in any mix of capitals: on many machines `.GIT` is `.git`.
 
@@ -339,7 +339,7 @@ A row's glob may only leave files out, as in `-g '!*.md'`. A glob that includes 
 
 A type or a language names a kind of file, as `-t toml` and `-l js` do. Each also reads hidden files of that kind. Neither enters a hidden directory, `.git` among them, and neither reads what git ignores.
 
-Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. It does not trust it more. Without `--ledger`, `ley` looks for a ledger only from the current directory up to the repository root. A link can still lead the search out of the repository: [Where `ley` looks for the ledger](#where-ley-looks-for-the-ledger) says how.
+Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. It does not trust it more. Without `--glossary`, `ley` looks for a glossary only from the current directory up to the repository root. A link can still lead the search out of the repository: [Where `ley` looks for the glossary](#where-ley-looks-for-the-glossary) says how.
 
 ## A command its program rejects
 
@@ -382,13 +382,13 @@ So a warning before the rejection makes the row could not run. ast-grep prints o
 
 `ley since` dates a row with `rejects` as rule 10 says for any row: the walk goes back, commit by commit, while the program rejects the command. The walk ends at the first commit, going back, where that is not so. For example: a path the row names was not there yet, so the program was not started; a rule file given with `-r` had another form; or a file in the place or above it in the repository, such as a configuration file or a utility rule it names, made the program run the command or say something else first. It runs the program installed now, so the date says nothing about which versions of the program reject the command.
 
-A program rejecting a command is not a refusal: a refusal is `ley` turning a ledger away.
+A program rejecting a command is not a refusal: a refusal is `ley` turning a glossary away.
 
-The example's rejection is a fact about ast-grep, not about this place, so by [What belongs in a ledger](#what-belongs-in-a-ledger) it belongs with [Kung Fu](https://github.com/ironblock/Kung-Fu). For now Kung Fu keeps its facts about what ast-grep rejects in a file of facts with its own check, not in a ledger. A rejection can also be a fact about one place, as when the rule is a file in that place, given with `-r`.
+The example's rejection is a fact about ast-grep, not about this place, so by [What belongs in a glossary](#what-belongs-in-a-glossary) it belongs with [Kung Fu](https://github.com/ironblock/Kung-Fu). For now Kung Fu keeps its facts about what ast-grep rejects in a file of facts with its own check, not in a glossary. A rejection can also be a fact about one place, as when the rule is a file in that place, given with `-r`.
 
-## What belongs in a ledger
+## What belongs in a glossary
 
-A fact belongs in a ledger if it is about one particular place and would be false, or mean nothing, anywhere else: what a codename refers to, where an interface is defined, which stages a pipeline has, which line raises an error.
+A fact belongs in a glossary if it is about one particular place and would be false, or mean nothing, anywhere else: what a codename refers to, where an interface is defined, which stages a pipeline has, which line raises an error.
 
 How to use a tool is a different kind of fact. It is true wherever the tool is installed. That is the subject of a sibling project, [Kung Fu](https://github.com/ironblock/Kung-Fu).
 
@@ -417,7 +417,7 @@ This is an early version. It has the file format, the rules, and six commands.
 
 [`design`](design) holds proposals that are not built yet. The first is [rows for a working tree](design/working-tree.md), which waits on the maintainer's read. Its numbers measure how large such rows would be, not whether they help. The second is [layers](design/layers.md): how to write facts about several versions of another project, without writing each fact again at every version. The maintainer replied to its three choices on 2026-12-06: yes to the first, with questions, and the other two are open. The note holds an account of the replies. The maintainer expects Kung Fu to build it first, and it adds nothing to `ley`.
 
-[Kung Fu](https://github.com/ironblock/Kung-Fu) had six sessions write [ledgers for one directory of a real library](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-14-map-camera): `ley check` passed all 204 of their rows, and "46 sentences of 204 hold something the code shows is not so". For [one reader with that library's code in hand](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-15-reader), a ledger of that directory, read first, "did not help it pass and did not save reading", and in [a study of one tool](https://github.com/ironblock/Kung-Fu/blob/main/runs/ast-grep/outline/2026-11-13-fourth-a/STUDY.md) "The rows were not shown to save". Whether a ledger makes a reader faster, or right more often, is an open question.
+[Kung Fu](https://github.com/ironblock/Kung-Fu) had six sessions write [glossaries for one directory of a real library](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-14-map-camera): `ley check` passed all 204 of their rows, and "46 sentences of 204 hold something the code shows is not so". For [one reader with that library's code in hand](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-15-reader), a glossary of that directory, read first, "did not help it pass and did not save reading", and in [a study of one tool](https://github.com/ironblock/Kung-Fu/blob/main/runs/ast-grep/outline/2026-11-13-fourth-a/STUDY.md) "The rows were not shown to save". Whether a glossary makes a reader faster, or right more often, is an open question.
 
 `ley since` is the part that has been tried least. It has walked a made-up history of 401 commits, with one row. Until it has met longer ones, run it in a clone that you can throw away.
 

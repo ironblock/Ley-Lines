@@ -253,7 +253,7 @@ fn leaves_out(name: &str, glob: &str, program: &str) -> Result<(), String> {
     ))
 }
 
-/// A path in a row is relative and stays inside the ledger's directory.
+/// A path in a row is relative and stays inside the glossary's directory.
 fn inside(path: &str) -> Result<(), String> {
     if path.is_empty() {
         return Err("a path is empty".into());
@@ -263,11 +263,11 @@ fn inside(path: &str) -> Result<(), String> {
     }
     if path.starts_with('/') || path.starts_with('\\') || path.contains(':') {
         return Err(format!(
-            "`{path}` is not relative: a row's paths start at the ledger's directory"
+            "`{path}` is not relative: a row's paths start at the glossary's directory"
         ));
     }
     if path.split(['/', '\\']).any(|part| part == "..") {
-        return Err(format!("`{path}` leaves the ledger's directory"));
+        return Err(format!("`{path}` leaves the glossary's directory"));
     }
     // In any mix of capitals. On many machines `.GIT` is `.git`, and git itself
     // tracks no path spelled either way. So the answer is the same for every reader.
@@ -323,7 +323,7 @@ pub fn describe() -> String {
         out.push('\n');
     }
     out.push_str(
-        "Paths are relative and stay inside the ledger's directory, and out of `.git`.\n\
+        "Paths are relative and stay inside the glossary's directory, and out of `.git`.\n\
          A command that fits no shape is shown to readers but never run.\n",
     );
     out
@@ -476,8 +476,8 @@ mod tests {
             ("rg", "needs a pattern"),
             ("rg Stage /etc", "is not relative"),
             ("rg Stage -", "`-` means standard input"),
-            ("rg Stage ../other", "leaves the ledger's directory"),
-            ("rg Stage src/../../x", "leaves the ledger's directory"),
+            ("rg Stage ../other", "leaves the glossary's directory"),
+            ("rg Stage src/../../x", "leaves the glossary's directory"),
             ("rg -n main .git/HEAD", "is inside `.git`"),
             ("rg -n main .GIT/HEAD", "is inside `.git`"),
             ("rg -n main sub/.Git/config", "is inside `.git`"),

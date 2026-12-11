@@ -124,8 +124,8 @@ why = "The path exists on one machine only."
 
 [[command]]
 run = "rg -n Stage ../other-repository"
-not_checked = "leaves the ledger's directory"
-why = "A ledger is about the place it sits in."
+not_checked = "leaves the glossary's directory"
+why = "A glossary is about the place it sits in."
 
 [[command]]
 run = "rg -n -F main .git/HEAD"

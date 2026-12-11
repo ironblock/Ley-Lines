@@ -1,4 +1,4 @@
-# The ledger for the example in this directory. Every name in it is invented.
+# The glossary for the example in this directory. Every name in it is invented.
 [[row]]
 name = "Quillon"
 is = "the codename for the nightly billing run"
@@ -7,7 +7,7 @@ said = [{ by = "maintainer", on = 2026-11-10 }]
 [[row]]
 name = "Quillon"
 run = "rg -n -F Quillon docs/glossary.md"
-shows = "the glossary line that defines Quillon"
+shows = "the line of the glossary page that defines Quillon"
 
 [[row]]
 name = "Brimstone"

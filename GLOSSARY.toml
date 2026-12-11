@@ -1,17 +1,17 @@
-# The ledger for this repository: what its words mean, what its rules are, and where things are.
+# The glossary for this repository: what its words mean, what its rules are, and where things are.
 # `ley show` lists the names. `ley show <name>` prints the rows. `ley check` runs the commands.
 
 # ---- the words
 
 [[row]]
-name = "ledger"
-is = "a file named GLOSSARY.toml, or ley.toml, that holds facts about the place it sits in"
-said = [{ by = "Claude Opus 5.5", on = 2026-12-08 }]
+name = "glossary"
+is = "a file named GLOSSARY.toml, or ley.toml, that lists definitions and pointers about the place it sits in"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 
 [[row]]
-name = "ledger"
+name = "glossary"
 run = "ast-grep outline --type function --match '^parse$' --view signatures src"
-shows = "the function that reads a ledger and reports every reason it is refused"
+shows = "the function that reads a glossary and reports every reason it is refused"
 since = 2026-11-10
 sha = "e605d06fb4f4"
 
@@ -143,26 +143,26 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-11 }]
 [[row]]
 name = "hidden character"
 run = "ast-grep outline --type function --match '^hidden$' --view signatures src"
-shows = "the function that says which characters a ledger's text may not hold"
+shows = "the function that says which characters a glossary's text may not hold"
 since = 2026-11-11
 sha = "0077862d8869"
 
 [[row]]
 name = "rule"
-is = "something every ledger must follow; `ley` reports a ledger that breaks one it can check"
-said = [{ by = "Claude Opus 5.5", on = 2026-11-24 }]
+is = "something every glossary must follow; `ley` reports a glossary that breaks one it can check"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 
 [[row]]
 name = "rule"
 run = "ast-grep outline --type function --match '^rules$' --view signatures src"
-shows = "the function that reads the rules out of this ledger, for `ley rules`"
+shows = "the function that reads the rules out of this glossary, for `ley rules`"
 since = 2026-11-10
 sha = "e605d06fb4f4"
 
 [[row]]
 name = "refusal"
-is = "a reason `ley` refuses to read a ledger; each has a name in the code and a fixture that earns it"
-said = [{ by = "Claude Opus 5.5", on = 2026-12-01 }]
+is = "a reason `ley` refuses to read a glossary; each has a name in the code and a fixture that earns it"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 
 [[row]]
 name = "refusal"
@@ -192,8 +192,8 @@ sha = "ad88eb9cf5e4"
 
 [[row]]
 name = "fixture"
-is = "a small ledger or command kept in `fixtures`: a ledger that `ley` reads, a ledger that earns one refusal and says why, a command that `ley check` runs or does not check, or a small place, with a ledger and the files its commands run on"
-said = [{ by = "Claude Opus 5.5", on = 2026-12-07 }]
+is = "a small glossary or command kept in `fixtures`: a glossary that `ley` reads, a glossary that earns one refusal and says why, a command that `ley check` runs or does not check, or a small place, with a glossary and the files its commands run on"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 
 [[row]]
 name = "example"
@@ -230,28 +230,28 @@ said = [
 [[row]]
 name = "no stored output"
 run = "rg -l -F '# refused: stored-output' fixtures/invalid"
-shows = "the refused ledgers that show how this rule is kept"
+shows = "the refused glossaries that show how this rule is kept"
 count = 2
 since = 2026-12-01
 sha = "2ed6e1ef5349"
 
 [[row]]
 name = "a command or a source"
-is = "the rule that every sentence in a ledger is either what a command shows or what a named source said on a date"
-said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
+is = "the rule that every sentence in a glossary is either what a command shows or what a named source said on a date"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 
 [[row]]
 name = "a command or a source"
 run = "rg -l -F '# refused: source' fixtures/invalid"
-shows = "the refused ledgers that show how this rule is kept"
+shows = "the refused glossaries that show how this rule is kept"
 count = 5
 since = 2026-12-01
 sha = "2ed6e1ef5349"
 
 [[row]]
 name = "no grades"
-is = "the rule that a ledger records who said a thing and when, and assigns no level of trust"
-said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
+is = "the rule that a glossary records who said a thing and when, and assigns no level of trust"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 
 [[row]]
 name = "no instructions"
@@ -269,7 +269,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-11 }]
 [[row]]
 name = "one field per line"
 run = "rg -l -F '# refused: layout' fixtures/invalid"
-shows = "the refused ledgers that show how this rule is kept"
+shows = "the refused glossaries that show how this rule is kept"
 count = 2
 since = 2026-12-01
 sha = "2ed6e1ef5349"

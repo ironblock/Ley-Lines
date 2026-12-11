@@ -1,11 +1,11 @@
-//! Every refusal has fixtures: ledgers that `ley` reads, and ledgers that it refuses.
-//! Each refused ledger says, in its first lines, which refusal it earns and why.
+//! Every refusal has fixtures: glossaries that `ley` reads, and glossaries that it refuses.
+//! Each refused glossary says, in its first lines, which refusal it earns and why.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ley_lines::ledger::{self, REFUSALS};
+use ley_lines::glossary::{self, REFUSALS};
 use ley_lines::{command, shape};
 
 fn files(dir: &str) -> Vec<PathBuf> {
@@ -21,10 +21,10 @@ fn files(dir: &str) -> Vec<PathBuf> {
 }
 
 #[test]
-fn valid_ledgers_earn_no_refusal() {
+fn valid_glossaries_earn_no_refusal() {
     for file in files("fixtures/valid") {
         let text = fs::read_to_string(&file).unwrap();
-        if let Err(problems) = ledger::parse(&text) {
+        if let Err(problems) = glossary::parse(&text) {
             panic!("{} should be valid, but: {problems:#?}", file.display());
         }
     }
@@ -49,7 +49,7 @@ fn refusal_named(file: &Path, text: &str) -> String {
 }
 
 #[test]
-fn invalid_ledgers_earn_exactly_the_refusal_they_name() {
+fn invalid_glossaries_earn_exactly_the_refusal_they_name() {
     for file in files("fixtures/invalid") {
         let text = fs::read_to_string(&file).unwrap();
         let refusal = refusal_named(&file, &text);
@@ -58,7 +58,7 @@ fn invalid_ledgers_earn_exactly_the_refusal_they_name() {
             "{}: `{refusal}` is not a refusal",
             file.display()
         );
-        let problems = ledger::parse(&text).err().unwrap_or_else(|| {
+        let problems = glossary::parse(&text).err().unwrap_or_else(|| {
             panic!("{} should earn `{refusal}`, but it is read", file.display())
         });
         let earned: BTreeSet<&str> = problems.iter().map(|p| p.refusal).collect();
@@ -91,16 +91,16 @@ fn every_refusal_has_a_fixture_that_earns_it() {
 #[test]
 fn a_problem_names_the_line_its_row_starts_on() {
     let text = "[[row]]\nname = \"a\"\nrun = \"rg a src\"\nshows = \"a\"\n\n# a comment\n[[row]]\nname = \"b\"\n";
-    let problems = ledger::parse(text).unwrap_err();
+    let problems = glossary::parse(text).unwrap_err();
     assert_eq!(problems.len(), 1);
     assert_eq!(problems[0].line, 7);
     assert_eq!(problems[0].refusal, "empty-row");
 }
 
 #[test]
-fn every_problem_in_a_ledger_is_reported_at_once() {
+fn every_problem_in_a_glossary_is_reported_at_once() {
     let text = "[[row]]\nname = \"a\"\n\n[[row]]\nname = \"b\"\nrun = \"rg b src\"\n\n[[row]]\nnam = \"c\"\n";
-    let problems = ledger::parse(text).unwrap_err();
+    let problems = glossary::parse(text).unwrap_err();
     let lines: Vec<usize> = problems.iter().map(|p| p.line).collect();
     assert_eq!(lines, [1, 4, 8, 8, 8]);
 }

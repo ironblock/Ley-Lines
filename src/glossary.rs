@@ -1,4 +1,4 @@
-//! The ledger: a TOML file of rows, and the reasons `ley` refuses one.
+//! The glossary: a TOML file of rows, and the reasons `ley` refuses one.
 //!
 //! On disk a row is a `[[row]]` block, one field on each line. Every key is optional but `name`.
 //! In memory a row is a sum type, so a row that says nothing cannot exist past
@@ -12,10 +12,10 @@ use toml::{Table, Value};
 
 use crate::text::hidden;
 
-/// The name to give a ledger. In each directory, `find` looks for it and for `OLDER_NAME`.
+/// The name to give a glossary. In each directory, `find` looks for it and for `OLDER_NAME`.
 pub const NAME: &str = "GLOSSARY.toml";
 
-/// The older name, which `ley` still reads. A directory may hold a ledger under one name
+/// The older name, which `ley` still reads. A directory may hold a glossary under one name
 /// or the other. When it holds both, `find` reads neither.
 pub const OLDER_NAME: &str = "ley.toml";
 
@@ -24,7 +24,7 @@ pub const KEYS: [&str; 9] = [
     "name", "is", "said", "run", "shows", "rejects", "count", "since", "sha",
 ];
 
-/// Every reason `parse` refuses a ledger: its refusals. Each has at least one file
+/// Every reason `parse` refuses a glossary: its refusals. Each has at least one file
 /// in `fixtures/invalid`, whose first line names it. A refusal is not one of the
 /// rules of the README. Some refusals carry out a rule, as `stored-output` carries out
 /// "no stored output", and some rules no program can check.
@@ -46,14 +46,14 @@ pub const REFUSALS: [&str; 14] = [
 ];
 
 #[derive(Debug, Clone)]
-pub struct Ledger {
+pub struct Glossary {
     pub path: PathBuf,
     /// The text the rows were read from.
     pub text: String,
     pub rows: Vec<Row>,
 }
 
-impl Ledger {
+impl Glossary {
     /// The directory every row's command runs in.
     pub fn dir(&self) -> &Path {
         match self.path.parent() {
@@ -66,7 +66,7 @@ impl Ledger {
 /// One fact about one place.
 #[derive(Debug, Clone)]
 pub struct Row {
-    /// The line of the ledger file the row is on, counted from 1.
+    /// The line of the glossary file the row is on, counted from 1.
     pub line: usize,
     /// The term a reader would look up. Several rows may share a name.
     pub name: String,
@@ -145,7 +145,7 @@ pub struct Since {
     pub sha: Option<String>,
 }
 
-/// One reason a ledger is refused: where, which refusal, and why.
+/// One reason a glossary is refused: where, which refusal, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub line: usize,
@@ -157,7 +157,7 @@ pub struct Problem {
 impl Problem {
     fn new(line: usize, refusal: &'static str, message: impl Into<String>) -> Self {
         debug_assert!(REFUSALS.contains(&refusal));
-        // A message may quote a key of the ledger. None of it is printed raw.
+        // A message may quote a key of the glossary. None of it is printed raw.
         Problem {
             line,
             refusal,
@@ -174,7 +174,7 @@ pub enum LoadError {
     Problems(Vec<Problem>),
 }
 
-/// Where the search for a ledger stops, going up from where it starts.
+/// Where the search for a glossary stops, going up from where it starts.
 #[derive(Debug)]
 pub enum Stop<'a> {
     /// The root of the git repository: the nearest directory that has an entry named
@@ -220,7 +220,7 @@ pub fn search<'a>(start: &'a Path, stop: &Stop<'a>) -> Vec<&'a Path> {
     dirs
 }
 
-/// Why `find` found no ledger.
+/// Why `find` found no glossary.
 #[derive(Debug)]
 pub enum Missing<'a> {
     /// No directory that `search` gives has a GLOSSARY.toml or a ley.toml. The search
@@ -231,7 +231,7 @@ pub enum Missing<'a> {
     /// so the search stops there rather than pass it and read one above it.
     Unsure(&'a Path, &'static str, std::io::Error),
     /// The nearest directory with an entry of either name has both, of any kind. `ley`
-    /// does not choose between them, so it reads neither, and no ledger above them.
+    /// does not choose between them, so it reads neither, and no glossary above them.
     /// With the names of the entries that are symbolic links. Both names may then lead
     /// to one file, and neither is read all the same.
     Both(&'a Path, Vec<&'static str>),
@@ -254,11 +254,11 @@ pub enum Missing<'a> {
     },
 }
 
-/// The nearest ledger in the directories `search` gives. In each directory `find` looks
+/// The nearest glossary in the directories `search` gives. In each directory `find` looks
 /// for an entry named GLOSSARY.toml and one named ley.toml. The nearest entry of either
-/// name stops the search, whatever kind of entry it is. It is the ledger when it is a
+/// name stops the search, whatever kind of entry it is. It is the glossary when it is a
 /// file, or a link to a file. Anything else is not read, as a pipe or a device could make
-/// `ley` wait, or read without end. Then `find` says what the entry is, and no ledger
+/// `ley` wait, or read without end. Then `find` says what the entry is, and no glossary
 /// above it is read in its place. A directory with an entry of each name stops the
 /// search too, and neither is read.
 pub fn find(start: &Path) -> Result<PathBuf, Missing<'_>> {
@@ -335,13 +335,13 @@ fn kind(file_type: std::fs::FileType) -> Option<&'static str> {
     None
 }
 
-/// Read the ledger at `path` to its end. Some files can make that wait, or never end,
+/// Read the glossary at `path` to its end. Some files can make that wait, or never end,
 /// as some files in /proc on Linux do. `ley` does not guard against that.
-pub fn load(path: &Path) -> Result<Ledger, LoadError> {
+pub fn load(path: &Path) -> Result<Glossary, LoadError> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| LoadError::Unreadable(format!("{}: {e}", path.display())))?;
     let rows = parse(&text).map_err(LoadError::Problems)?;
-    Ok(Ledger {
+    Ok(Glossary {
         path: path.to_path_buf(),
         text,
         rows,
@@ -367,7 +367,7 @@ pub fn parse(text: &str) -> Result<Vec<Row>, Vec<Problem>> {
         problems.push(Problem::new(
             line,
             "top-level",
-            format!("`{key}` is not a key a ledger has: the only top-level key is `row`"),
+            format!("`{key}` is not a key a glossary has: the only top-level key is `row`"),
         ));
     }
 
@@ -441,7 +441,7 @@ fn layout(text: &str, problems: &mut Vec<Problem>) -> Layout {
         problems.push(Problem::new(1, "toml", DISAGREE));
         return found;
     };
-    // The text is read once for every line break, not once for each row: a ledger may
+    // The text is read once for every line break, not once for each row: a glossary may
     // hold thousands of rows.
     let breaks = line_breaks(text);
     let line_of =
@@ -852,7 +852,7 @@ fn date(when: &Datetime) -> Option<Date> {
 ///
 /// Some endings here also end host names: `sh`, `rs`, `md` and others. A host of
 /// that kind, written with its port, is refused as a position. The list keeps
-/// them because the files are far more common in a ledger than the hosts. It
+/// them because the files are far more common in a glossary than the hosts. It
 /// leaves out `pl` and `ml`, where that is less clear.
 const FILE_ENDINGS: &[&str] = &[
     "adoc",
@@ -1014,7 +1014,7 @@ fn line_in(breaks: &[usize], offset: usize) -> usize {
 
 /// Record `since` and `sha` on rows, or remove them, changing nothing else in the file.
 ///
-/// `updates` holds the position of each row in the ledger, and what to record.
+/// `updates` holds the position of each row in the glossary, and what to record.
 /// `None` removes both keys. Only those two lines of a block change: every other
 /// line, the comments and a byte-order mark stay as they were. A new line is
 /// written the way the block's other fields are: lined up or not, and with the
@@ -1023,12 +1023,12 @@ pub fn record_since(text: &str, updates: &[(usize, Option<Since>)]) -> Result<St
     use std::ops::Range;
 
     let document = toml_edit::Document::parse(text)
-        .map_err(|e| format!("the ledger is not valid TOML: {e}"))?;
+        .map_err(|e| format!("the glossary is not valid TOML: {e}"))?;
     let rows = document
         .as_table()
         .get("row")
         .and_then(|item| item.as_array_of_tables())
-        .ok_or("the ledger has no `[[row]]` blocks")?;
+        .ok_or("the glossary has no `[[row]]` blocks")?;
     let line_start = |at: usize| text[..at].rfind('\n').map_or(0, |i| i + 1);
     // Where the line that holds `at` ends: at its line break, or at the end of the text.
     let line_end = |at: usize| text[at..].find('\n').map_or(text.len(), |i| at + i);
@@ -1048,7 +1048,7 @@ pub fn record_since(text: &str, updates: &[(usize, Option<Since>)]) -> Result<St
     for (index, since) in updates {
         let row = rows
             .get(*index)
-            .ok_or_else(|| format!("the ledger has no row {}", index + 1))?;
+            .ok_or_else(|| format!("the glossary has no row {}", index + 1))?;
         // The fields of the block in the order they are written, with where each key
         // and each value sits in the text.
         let mut entries: Vec<(&str, Range<usize>, Range<usize>)> = Vec::new();
@@ -1145,7 +1145,7 @@ pub fn record_since(text: &str, updates: &[(usize, Option<Since>)]) -> Result<St
                 last.end = last.end.max(span.end);
             }
             Some((last, _)) if span.start < last.end => {
-                return Err("two changes to the ledger touch the same text".into());
+                return Err("two changes to the glossary touch the same text".into());
             }
             _ => joined.push((span, with)),
         }
@@ -1263,7 +1263,7 @@ mod tests {
         assert_eq!(line_at("", 0), 1);
     }
 
-    const TWO_ROWS: &str = "# a ledger\n[[row]]\nname = \"a\"\nrun = \"rg x src\"\nshows = \"x\"\n\n# kept\n[[row]]\nname  = \"b\"\nis    = \"lined up\"\nsaid  = [{ by = \"m\", on = 2026-11-10 }]\n";
+    const TWO_ROWS: &str = "# a glossary\n[[row]]\nname = \"a\"\nrun = \"rg x src\"\nshows = \"x\"\n\n# kept\n[[row]]\nname  = \"b\"\nis    = \"lined up\"\nsaid  = [{ by = \"m\", on = 2026-11-10 }]\n";
 
     fn since(date: &str, sha: &str) -> Since {
         Since {
@@ -1465,7 +1465,7 @@ mod tests {
         let text = "row = [\n  { name = \"a\", run = \"rg x src\", shows = \"x\" },\n]\n";
         let problems = parse(text).unwrap_err();
         assert_eq!((problems[0].line, problems[0].refusal), (1, "layout"));
-        // A list with nothing in it is a ledger with no rows.
+        // A list with nothing in it is a glossary with no rows.
         assert!(parse("row = []\n").unwrap().is_empty());
     }
 
@@ -1486,7 +1486,7 @@ mod tests {
             [deep.as_path(), a.as_path(), repo.as_path()]
         );
         assert_eq!(search(&repo, &stop(&repo)), [repo.as_path()]);
-        // The ledger above the root is not found.
+        // The glossary above the root is not found.
         assert!(matches!(
             find(&deep),
             Err(Missing::Nowhere(Stop::Root(root))) if root == repo.as_path()
@@ -1494,7 +1494,7 @@ mod tests {
 
         std::fs::write(repo.join(OLDER_NAME), "").unwrap();
         assert_eq!(find(&deep).ok(), Some(repo.join(OLDER_NAME)));
-        // The nearest ledger is the one found.
+        // The nearest glossary is the one found.
         std::fs::write(a.join(OLDER_NAME), "").unwrap();
         assert_eq!(find(&deep).ok(), Some(a.join(OLDER_NAME)));
     }
@@ -1520,7 +1520,7 @@ mod tests {
     #[test]
     fn a_ley_toml_that_is_not_a_file_stops_the_search_and_is_not_read() {
         // Each entry named ley.toml is the nearest one. `find` says what it is, and the
-        // ledger above it is not read in its place.
+        // glossary above it is not read in its place.
         use std::os::unix::fs::symlink;
         let holder = tempfile::tempdir().unwrap();
         let repo = holder.path().join("repo");
@@ -1553,7 +1553,7 @@ mod tests {
         ));
         std::fs::remove_file(&entry).unwrap();
 
-        // A link to a file is the ledger.
+        // A link to a file is the glossary.
         symlink("../ley.toml", &entry).unwrap();
         assert_eq!(find(&sub).ok(), Some(entry));
     }
@@ -1562,7 +1562,7 @@ mod tests {
     #[test]
     fn the_search_stops_where_the_file_system_cannot_say_what_a_directory_holds() {
         // A path longer than the system allows cannot be looked at. It may hold a `.git`,
-        // so the search goes no higher. It may hold a ledger too, so `find` does not say
+        // so the search goes no higher. It may hold a glossary too, so `find` does not say
         // that it has none. It names GLOSSARY.toml, the first name it could not look for.
         let holder = tempfile::tempdir().unwrap();
         let mut long = holder.path().to_path_buf();
@@ -1608,7 +1608,7 @@ mod tests {
     #[test]
     fn a_directory_that_holds_both_names_is_not_read() {
         // Either entry may be of any kind, a link that leads nowhere or a link to the other
-        // entry among them. Neither entry is read, and neither is the ledger above them.
+        // entry among them. Neither entry is read, and neither is the glossary above them.
         use std::os::unix::fs::symlink;
         let holder = tempfile::tempdir().unwrap();
         let repo = holder.path().join("repo");

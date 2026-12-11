@@ -2,8 +2,8 @@
 //!
 //! A hook, a command that an agent's harness runs at a set step, can run `ley terms` on
 //! each file the agent reads and pass on what it prints. So `ley terms` prints what
-//! `ley show` prints for a definition, and nothing else: the ledger's own text, which
-//! passed the ledger's text checks, in sentences that `ley` writes. It never prints a
+//! `ley show` prints for a definition, and nothing else: the glossary's own text, which
+//! passed the glossary's text checks, in sentences that `ley` writes. It never prints a
 //! word of the text it reads, so that text cannot forge a line. It runs nothing.
 //!
 //! A name is found as a whole word: with no character of a word just before it or just
@@ -15,7 +15,7 @@
 //! case, one letter for one letter (see `fold`). Each run of white space counts as one
 //! space, in the text and in the name. There is no rule for plurals.
 //!
-//! The ledger may hold thousands of names, and the text may be megabytes long. So both
+//! The glossary may hold thousands of names, and the text may be megabytes long. So both
 //! are read as tokens: a run of characters of a word, or one other character, with a run
 //! of white space as one space. A name is found where its tokens come one after another
 //! in the text. A token never splits a run of characters of a word, so a name found this
@@ -32,24 +32,24 @@
 use std::collections::HashMap;
 use std::io::{self, Read};
 
-use crate::ledger::{Ledger, Row};
+use crate::glossary::{Glossary, Row};
 use crate::show;
 use crate::text;
 
-/// The definition rows whose names appear in `text`, in the order of the ledger. A row
+/// The definition rows whose names appear in `text`, in the order of the glossary. A row
 /// with only a command is left out.
-pub fn named<'a>(ledger: &'a Ledger, text: &str) -> Vec<&'a Row> {
-    let mut finder = Finder::new(ledger);
+pub fn named<'a>(glossary: &'a Glossary, text: &str) -> Vec<&'a Row> {
+    let mut finder = Finder::new(glossary);
     finder.feed(text);
     finder.finish()
 }
 
 /// The definition rows whose names appear in what `text` gives, in the order of the
-/// ledger. The bytes are read as UTF-8, and bytes that are not UTF-8 are read as U+FFFD,
+/// glossary. The bytes are read as UTF-8, and bytes that are not UTF-8 are read as U+FFFD,
 /// as `String::from_utf8_lossy` reads them. The text is read a piece at a time,
 /// and is never held whole.
-pub fn read(ledger: &Ledger, mut text: impl Read) -> io::Result<Vec<&Row>> {
-    let mut finder = Finder::new(ledger);
+pub fn read(glossary: &Glossary, mut text: impl Read) -> io::Result<Vec<&Row>> {
+    let mut finder = Finder::new(glossary);
     let mut buffer = vec![0; 1 << 16];
     // Bytes at the start of `buffer` that begin a character the last read cut off.
     let mut kept = 0;
@@ -149,7 +149,7 @@ fn in_word(c: char) -> bool {
 /// inside a word, and a reader sees the word whole.
 ///
 /// These are the characters of Unicode's Default_Ignorable_Code_Point, but for three. A
-/// row of a ledger may hold none of the list. The zero-width space ends a word, as Thai
+/// row of a glossary may hold none of the list. The zero-width space ends a word, as Thai
 /// writes it between words. The zero-width joiner and non-joiner are part of a word (see
 /// `in_word`): they change how the letters beside them are drawn. This is asked before
 /// `in_word`, so a variation selector or a Hangul filler, which `in_word` counts as part
@@ -453,7 +453,7 @@ impl Walks {
 
 /// Finds the definitions whose names appear in a text, given a piece at a time.
 struct Finder<'a> {
-    ledger: &'a Ledger,
+    glossary: &'a Glossary,
     names: Names,
     /// Each name with a definition, and its number in `names`. Several rows may share it.
     index: HashMap<&'a str, usize>,
@@ -462,16 +462,20 @@ struct Finder<'a> {
 }
 
 impl<'a> Finder<'a> {
-    fn new(ledger: &'a Ledger) -> Finder<'a> {
+    fn new(glossary: &'a Glossary) -> Finder<'a> {
         let mut index = HashMap::new();
         let mut names = Names::new();
-        for row in ledger.rows.iter().filter(|row| row.definition().is_some()) {
+        for row in glossary
+            .rows
+            .iter()
+            .filter(|row| row.definition().is_some())
+        {
             if !index.contains_key(row.name.as_str()) {
                 index.insert(row.name.as_str(), names.add(&row.name));
             }
         }
         Finder {
-            ledger,
+            glossary,
             tokens: Tokenizer::new(names.longest),
             walks: Walks::new(&names),
             names,
@@ -487,12 +491,12 @@ impl<'a> Finder<'a> {
         }
     }
 
-    /// The text has ended: the rows whose names it holds, in the order of the ledger.
+    /// The text has ended: the rows whose names it holds, in the order of the glossary.
     fn finish(mut self) -> Vec<&'a Row> {
         self.tokens
             .end(&mut |token, word| self.walks.step(&self.names, token, word));
         self.walks.end();
-        self.ledger
+        self.glossary
             .rows
             .iter()
             .filter(|row| {
@@ -505,7 +509,7 @@ impl<'a> Finder<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ledger::{self, Ledger};
+    use crate::glossary::{self, Glossary};
     use std::path::PathBuf;
 
     /// A definition row with this name.
@@ -515,10 +519,10 @@ mod tests {
         )
     }
 
-    fn ledger_of(blocks: &[String]) -> Ledger {
+    fn glossary_of(blocks: &[String]) -> Glossary {
         let text = blocks.join("\n");
-        let rows = ledger::parse(&text).expect("the test's ledger is valid");
-        Ledger {
+        let rows = glossary::parse(&text).expect("the test's glossary is valid");
+        Glossary {
             path: PathBuf::from("GLOSSARY.toml"),
             text,
             rows,
@@ -528,8 +532,8 @@ mod tests {
     /// The names of the rows `ley terms` finds in `text`, in the order it prints them.
     fn found(names: &[&str], text: &str) -> Vec<String> {
         let blocks: Vec<String> = names.iter().map(|name| definition(name)).collect();
-        let ledger = ledger_of(&blocks);
-        named(&ledger, text)
+        let glossary = glossary_of(&blocks);
+        named(&glossary, text)
             .into_iter()
             .map(|row| row.name.clone())
             .collect()
@@ -809,7 +813,7 @@ mod tests {
 
     #[test]
     fn a_text_read_in_pieces_is_read_as_one() {
-        let ledger = ledger_of(&[
+        let glossary = glossary_of(&[
             definition("Quillon"),
             definition("Brimstone"),
             definition("λόγος"),
@@ -830,9 +834,9 @@ mod tests {
             b"\xff\xfe\xc3",
         ];
         for bytes in texts {
-            let whole = named(&ledger, &String::from_utf8_lossy(bytes));
+            let whole = named(&glossary, &String::from_utf8_lossy(bytes));
             let trickled = read(
-                &ledger,
+                &glossary,
                 Trickle {
                     bytes,
                     interrupted: false,
@@ -841,14 +845,14 @@ mod tests {
             .expect("a trickle gives every byte");
             assert_eq!(render(&trickled), render(&whole), "{bytes:?}");
             assert_eq!(
-                render(&read(&ledger, bytes).unwrap()),
+                render(&read(&glossary, bytes).unwrap()),
                 render(&whole),
                 "{bytes:?}"
             );
         }
         let rows = |bytes: &[u8]| -> Vec<String> {
             read(
-                &ledger,
+                &glossary,
                 Trickle {
                     bytes,
                     interrupted: false,
@@ -866,7 +870,7 @@ mod tests {
     }
 
     #[test]
-    fn rows_come_in_the_order_of_the_ledger_each_once() {
+    fn rows_come_in_the_order_of_the_glossary_each_once() {
         assert_eq!(
             found(
                 &["Brimstone", "stage", "Quillon"],
@@ -879,12 +883,12 @@ mod tests {
 
     #[test]
     fn a_row_with_only_a_command_is_left_out() {
-        let ledger = ledger_of(&[
+        let glossary = glossary_of(&[
             "[[row]]\nname = \"stage\"\nrun = \"rg -n -F stage src\"\nshows = \"each line with stage\"\n".into(),
             "[[row]]\nname = \"Quillon\"\nis = \"the nightly billing run\"\nsaid = [{ by = \"a tester\", on = 2026-12-08 }]\nrun = \"rg -n -F Quillon docs\"\nshows = \"the line that defines Quillon\"\n".into(),
             definition("Quillon"),
         ]);
-        let rows = named(&ledger, "the Quillon stage");
+        let rows = named(&glossary, "the Quillon stage");
         assert_eq!(rows.len(), 2);
         // The row with both prints its definition, and not its command.
         assert_eq!(
@@ -896,10 +900,10 @@ mod tests {
 
     #[test]
     fn a_definition_prints_as_ley_show_prints_it() {
-        let ledger = ledger_of(&[
+        let glossary = glossary_of(&[
             "[[row]]\nname = \"Brimstone\"\nis = \"the batch platform\"\nsaid = [\n  { by = \"maintainer\", on = 2026-11-10 },\n  { by = \"the platform team\", on = 2026-11-11 },\n]\n".into(),
         ]);
-        let rows = named(&ledger, "Brimstone");
+        let rows = named(&glossary, "Brimstone");
         assert_eq!(render(&rows), show::render(&rows));
         assert_eq!(
             render(&rows),
