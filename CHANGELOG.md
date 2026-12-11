@@ -4,6 +4,13 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-11
+
+### Documentation
+
+- The glossary has a row for `sha`. The row for `since` now names a row with a command. So its date is not read as the date of a source in `said`. ([#54](https://github.com/ironblock/Ley-Lines/pull/54))
+- `AGENTS.md` asks that each issue and each page of docs pass the plain English skill before it is published. ([#54](https://github.com/ironblock/Ley-Lines/pull/54))
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
@@ -47,6 +54,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 The first tagged version, at commit `9f4f525`. This version has the file format, the ten rules, and five commands: `show`, `check`, `since`, `shapes` and `rules`.
 
-[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/ironblock/Ley-Lines/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ironblock/Ley-Lines/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ironblock/Ley-Lines/releases/tag/v0.1.0

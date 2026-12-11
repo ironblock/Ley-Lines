@@ -24,6 +24,15 @@ target/debug/ley check --strict
 
 The tests start `rg`, `ast-grep` and `git`. A test that needs a missing program skips itself and says so, and so does a test that needs the shell to limit a program's memory when the shell cannot. Set `LEY_TEST_REQUIRE_TOOLS=1` to make either a failure.
 
+## Before you publish text
+
+Run each issue, and each page of docs, through the plain English skill before you publish it. The skill is [`writing-plain-english`](https://github.com/ironblock/skills/tree/main/skills/writing-plain-english), in the public repository `ironblock/skills`. Use the newest version on its `main`.
+
+- For new text: `python3 <skill>/check.py NEW.md`
+- For a rewrite of a page: `python3 <skill>/check.py OLD.md NEW.md`
+
+Do what each "fix" line says, and read each "check" line. Then follow the rest of the skill's `SKILL.md`, because the check finds only some of what it asks.
+
 ## When you change something
 
 - **A refusal**, a reason `ley` refuses a glossary. Add its name to `REFUSALS`. Add a file to `fixtures/invalid` that earns only that refusal. Its first line is `# refused: <refusal>`. Its second line says why, in plain words.
