@@ -32,12 +32,19 @@ fn the_changelog_has_a_section_for_what_is_not_released() {
 #[test]
 fn each_heading_gives_a_day() {
     for (version, day) in releases() {
-        let shape: String = day
-            .chars()
-            .map(|c| if c.is_ascii_digit() { 'D' } else { c })
-            .collect();
-        assert_eq!(
-            shape, "DDDD-DD-DD",
+        let parts: Vec<&str> = day.split('-').collect();
+        let number = |i: usize, len: usize| {
+            parts
+                .get(i)
+                .filter(|part| part.len() == len && part.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|part| part.parse::<u32>().ok())
+        };
+        let is_day = parts.len() == 3
+            && number(0, 4).is_some()
+            && number(1, 2).is_some_and(|month| (1..=12).contains(&month))
+            && number(2, 2).is_some_and(|day| (1..=31).contains(&day));
+        assert!(
+            is_day,
             "the heading of {version} gives {day:?}, not a day such as 2026-12-11"
         );
     }
@@ -56,10 +63,15 @@ fn each_version_has_its_link() {
             None => format!("[{version}]: {REPOSITORY}/releases/tag/v{version}"),
         });
     }
+    // Markdown takes the first definition of a label, so the first line that
+    // defines each label is the one that must be right.
     for link in links {
-        assert!(
-            CHANGELOG.lines().any(|line| line == link),
-            "CHANGELOG.md has no line {link:?}"
+        let label = &link[..=link.find("]: ").expect("a link has a label")];
+        let first = CHANGELOG.lines().find(|line| line.starts_with(label));
+        assert_eq!(
+            first,
+            Some(link.as_str()),
+            "the link {label} in CHANGELOG.md"
         );
     }
 }
