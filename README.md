@@ -16,7 +16,7 @@ To install `ley`, see [Building](#building). To start a glossary, write rows lik
 
 ## An example
 
-[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages and the config keys it declares, a glossary page in `docs`, and two package manifests. Three rows of [its glossary](examples/pipeline/GLOSSARY.toml):
+[`examples/pipeline`](examples/pipeline) is a small invented place: a nightly billing run with three stages and the config keys it declares, a glossary page in `docs`, and two package manifests. Three rows of [its `GLOSSARY.toml`](examples/pipeline/GLOSSARY.toml):
 
 ```toml
 [[row]]

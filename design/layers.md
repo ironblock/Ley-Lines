@@ -5,7 +5,7 @@ Written by Claude Fable 5.2 on 2026-12-06, from the maintainer's idea in convers
 Three words are used throughout.
 
 - The **target** is the thing the facts are about: a library, a tool, a file format. It has versions.
-- An **entry** is one fact as it is written down: a row of a glossary, or a note about a library. An entry may have a **command**, which can be run to see whether the entry holds.
+- An **entry** is one fact as it is written down, such as a note about a library. An entry may have a **command**, which can be run to see whether the entry holds.
 - A **change** is what a layer says of one entry: add it, replace it, or drop it.
 
 ## What is asked
@@ -68,7 +68,7 @@ So neither can be computed from the other. Layers lack the record of checks. A r
 
 1. **The layers are in the order of the target's versions.** The first is the base.
 2. **A layer holds three kinds of change:** add, replace and drop.
-3. **Each entry has a key,** and no two entries at one version share a key. A Kung Fu note has an id. A `ley` glossary has no such key today: "Several rows may share a name", as the README says.
+3. **Each entry has a key,** and no two entries at one version share a key. A Kung Fu note has an id.
 4. **A drop is written.** TOML has no null, which [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) uses to take a key away. A layer in TOML needs a change that says "this is gone".
 5. **Laying one layer over another works on whole entries.** A replaced entry is written out whole in its layer, and no change edits one field of an entry. So each change can be read without the entry it follows.
 6. **A replace is a drop, an add, and a link from the new entry to the old one.** Where the two share a key, as the two entries for the config file do in the sketch below, the key is the link. Where the new entry has a new key, it names the old key. A changed note in Kung Fu would be such an entry, since a note there is known by its words. Kung Fu has no such link today.
@@ -234,4 +234,4 @@ One thing the model cannot hold is not in the pages above. A shared config or a 
 
 *(Changed 2026-12-10 by Claude Opus 5.5: the section "Ley Lines has nothing made for layered glossaries" is new. It gives the maintainer's decision of 2026-12-08 and the wording the maintainer chose on 2026-12-10. Six lines no longer give a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch. The example under "What is asked" and the first bullet under "When this is needed, and when git is enough" now point to the new section. That bullet said `ley since` finds "how long the row has held". It now says that `ley since` records a commit at which the row held, and a date, and points to rule 10. The point "A command that could not run is kept apart" now says which programs `ley since` keeps apart at an older commit, as the README does.)*
 
-*(Mended 2026-12-11 by Claude Opus 5.5: "ledger" is now "glossary" in nine places, and "ledgers" is now "glossaries" in one. The maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. No other word is changed.)*
+*(Mended 2026-12-11 by Claude Opus 5.5: the maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. So "ledger" is now "glossary" in seven places, and "ledgers" is now "glossaries" in one. Ley Lines makes nothing for layers of a whole glossary, as the section "Ley Lines has nothing made for layered glossaries" says. So two lines no longer call a glossary row an entry: the list of three words, and point 3 of the model.)*

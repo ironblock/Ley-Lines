@@ -38,7 +38,7 @@ A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
 
 A row has `is`, or `run`, or both. `ley rules` prints the rules a glossary follows.";
 
-/// A glossary of facts about one place, each with a command that shows it.
+/// A glossary of facts about one place, each from a named source or a command that shows it.
 ///
 /// The glossary is a file named GLOSSARY.toml, or ley.toml, made of rows. A row says
 /// what a thing is and who said so, or it gives a command: "If you run X, it

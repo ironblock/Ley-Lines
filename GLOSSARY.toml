@@ -5,7 +5,7 @@
 
 [[row]]
 name = "glossary"
-is = "a file named GLOSSARY.toml, or ley.toml, that lists definitions and pointers about the place it sits in"
+is = "a TOML file that lists definitions and pointers about the place it sits in"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 
 [[row]]

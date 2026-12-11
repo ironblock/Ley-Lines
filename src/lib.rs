@@ -1,4 +1,4 @@
-//! Ley Lines: a glossary of facts about one place, each with a command that shows it.
+//! Ley Lines: a glossary of facts about one place, each from a named source or a command that shows it.
 //!
 //! - [`glossary`]: the file format, and the reasons `ley` refuses a glossary.
 //! - [`command`]: split a row's command into words, with no shell.
