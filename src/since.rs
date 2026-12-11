@@ -59,8 +59,9 @@ pub enum Stopped {
     /// The row did not hold at this commit, the one before.
     Broke(Commit),
     /// The row's program did not start, did not run to its end, or printed what `ley`
-    /// cannot count at this commit. Nothing is known about this commit or any before
-    /// it: this is not a commit where the row did not hold.
+    /// cannot count at this commit. Or it printed more than `run::MOST_PRINTED` bytes,
+    /// or its output stayed open after it ended. Nothing is known about this commit or
+    /// any before it: this is not a commit where the row did not hold.
     CouldNotRun { at: Commit, why: String },
     /// This history has no commit before the one the walk found.
     NoOlderCommit,
@@ -396,9 +397,14 @@ impl Target {
         if !entry.is_file() || identity(&entry) != self.id {
             return Err(changed());
         }
-        let mut text = String::new();
-        file.read_to_string(&mut text).map_err(failed)?;
-        if text != was {
+        // One byte more than `was` is enough to see whether the file changed, so `ley`
+        // reads no more than that.
+        let mut text = Vec::new();
+        Read::by_ref(&mut file)
+            .take(was.len() as u64 + 1)
+            .read_to_end(&mut text)
+            .map_err(failed)?;
+        if text != was.as_bytes() {
             return Err(changed());
         }
         file.set_len(0).map_err(failed)?;

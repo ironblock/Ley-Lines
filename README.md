@@ -148,7 +148,7 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
 
     Days are committer days, in UTC, and they need not grow along the history. The output's "moved earlier" and "moved later" name cases of the table, not what the dates did. With days out of order, or of the same day, the date can move the other way, or stay.
 
-    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count.
+    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. The walk stops too where the program printed more than 16 MiB, or where its output stayed open after the program ended.
 
     Nothing is then known of the row at that commit, so it is not a commit at which the row did not hold. A program that said it failed there counts as a commit at which the row did not hold. So does a path or a glossary's directory that was not there yet. So does a path that led out of the glossary's directory or into `.git`.
 
@@ -215,9 +215,15 @@ Both may then lead to one file, and `ley` still reads neither. Two hard links to
 
 The entry that stops the search may be of any kind. The entry is the glossary when it is a file, or a link to a file. `ley` reads no other kind of entry: a pipe or a device could make it wait, or read without end. When the entry is any other kind, `ley` says what it is and reads no glossary above it.
 
-A directory is one such kind, and so is a link that leads nowhere. When `ley` cannot read the file, it says so, and reads no other. Even a file can make `ley` wait or read without end. Some files under `/proc` on Linux do so, and `ley` does not guard against that ([#41](https://github.com/ironblock/Ley-Lines/issues/41)).
+A directory is one such kind, and so is a link that leads nowhere. When `ley` cannot read the file, it says so, and reads no other.
 
-`ley` reads what `--glossary` names, whatever kind of entry it is. So a pipe, a device or such a file can make `ley` wait or read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, the search stops there, and `ley` says why. This happens, for example, when the user running `ley` may not look inside that directory.
+Even a file can have no end. Some files under `/proc` on Linux never end, such as `/proc/self/pagemap`. So `ley` reads at most 1 MiB of a glossary. When a glossary holds more, `ley` says so, reads no other, and exits with 2.
+
+The search looks at the entry before `ley` opens it, and the entry may change in between. So once the entry is open, `ley` reads it only if it is still a file. Otherwise `ley` says that it changed.
+
+Some things can still make `ley` wait. Opening a pipe that was put in place of the entry waits for something to write to it. Reading some files waits too, as reading `/proc/kmsg` on Linux does when root runs `ley`. `ley` does not guard against these waits ([#41](https://github.com/ironblock/Ley-Lines/issues/41)).
+
+`ley` reads what `--glossary` names, whatever kind of entry it is, up to the same 1 MiB. So a pipe or a device can make `ley` wait, but not read without end. When the file system cannot say whether a directory holds `.git`, `GLOSSARY.toml` or `ley.toml`, the search stops there, and `ley` says why. This happens, for example, when the user running `ley` may not look inside that directory.
 
 `ley show` and `ley terms` print a glossary's text to whoever runs them, often an agent, and a glossary is read as the project's own words. A file above the repository is not the project's. Anyone who can write there could put words in front of every reader. Places like that include a shared directory, a parent checkout or a home directory.
 
@@ -350,10 +356,14 @@ Each definition ends with a line break, and a blank line comes between two. So t
 | holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
 | differs | The command showed a different number. For `rejects`, the command ran. |
 | restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
-| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
+| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or it printed more than 16 MiB, or its output stayed open after the program ended. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
 | not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
+
+`ley` keeps what a command prints in memory, to count it and to compare it with the row. So `ley` reads at most 16 MiB of what the command prints on standard output, and 16 MiB of what it prints on standard error. When the command prints more, `ley` stops it, and reports that the program printed more than 16 MiB. A person checks a row by reading what its command prints, and 16 MiB is more than 150,000 lines of 100 characters.
+
+When the program ends and its output stays open, `ley` waits 2 seconds for the output to end. Then `ley` reports that the output did not end.
 
 `ley check` exits with 0 when every command that ran holds. `ley check` exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails.
 
@@ -373,7 +383,7 @@ A link that is in no repository, such as `/tmp` on macOS, is followed. When a li
 
 A link is not followed either when a folder at or above it holds `.git` that git does not accept as a repository. A link from one work tree into another is not followed, even from a home directory: name the real path, or `cd` there. A `..` after a link counts from where the link leads: name the real path, or put no `..` after a link.
 
-Before it writes, `ley since` opens the file again, and checks that its text has not changed. Then `ley since` writes through that open file.
+Before it writes, `ley since` opens the file again, and checks that its text has not changed. `ley since` reads at most one byte more than the glossary held, which is enough to see a change. Then `ley since` writes through that open file.
 
 On Linux, macOS and other Unix systems, `ley since` also checks that the open file is the one it checked before the walk. So there, a link that takes the glossary's place during the walk is not followed. On other systems, `ley since` checks only the text, and may follow such a link.
 
@@ -383,7 +393,7 @@ On Linux, macOS and other Unix systems, `ley since` also checks that the open fi
 
 A row that already records a commit on that branch then keeps it.
 
-At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. `ley since` then says so for that row, and does not move its date later. [Rule 10](#the-rules) says which other failures count as a commit at which the row did not hold, and what each does at the current commit.
+At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. The walk stops too where the program printed more than 16 MiB, or where its output stayed open after the program ended. `ley since` then says so for that row, and does not move its date later. [Rule 10](#the-rules) says which other failures count as a commit at which the row did not hold, and what each does at the current commit.
 
 ## What `ley check` will run
 

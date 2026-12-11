@@ -14,6 +14,8 @@
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,6 +24,17 @@ use crate::text::shown;
 
 /// How long one command may take.
 pub const LIMIT: Duration = Duration::from_secs(60);
+
+/// The most bytes `ley` reads of what a program prints on standard output, and again
+/// on standard error: 16 MiB. `ley` keeps what it reads in memory, to count it and to
+/// compare a row's words with it. A person checks a row's count by reading what its
+/// command prints, and 16 MiB is more than 150,000 lines of 100 characters. A program
+/// that prints more is stopped, and its row could not run.
+pub const MOST_PRINTED: u64 = 16 << 20;
+
+/// How long `ley` waits for a program's output to end, once the program has ended.
+/// What is still in a pipe then takes far less time to read.
+const GRACE: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
@@ -49,7 +62,8 @@ pub enum Fault {
     /// The program ran to its end and said it failed.
     SaidSo,
     /// The program did not start, did not finish, or printed something `ley`
-    /// cannot count. Nothing was learned about the place.
+    /// cannot count. Or it printed more than `MOST_PRINTED` bytes, or its output
+    /// stayed open after it ended. Nothing was learned about the place.
     DidNotRun,
 }
 
@@ -124,11 +138,23 @@ fn start(
     };
 
     // Read both streams while the program runs, so a full pipe cannot stall it.
-    let stdout = drain(child.stdout.take());
-    let stderr = drain(child.stderr.take());
+    let too_much = Arc::new(AtomicBool::new(false));
+    let stdout = drain(child.stdout.take(), Arc::clone(&too_much));
+    let stderr = drain(child.stderr.take(), Arc::clone(&too_much));
+    let printed_too_much = || {
+        Failure::did_not_run(format!(
+            "`{program}` printed more than {} MiB, so ley stopped it",
+            MOST_PRINTED >> 20
+        ))
+    };
 
     let started = Instant::now();
     let status = loop {
+        if too_much.load(Ordering::Relaxed) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(printed_too_much());
+        }
         match child.try_wait() {
             Ok(Some(status)) => break status,
             Ok(None) if started.elapsed() > limit => {
@@ -147,8 +173,31 @@ fn start(
             }
         }
     };
+
+    // `ley` stops only the program it started, never a program that one starts. rg and
+    // ast-grep start none, with the flags their shapes allow. But a program that left
+    // one running could keep its output open long after it ended. So `ley` waits for
+    // the output to end for `GRACE` only. Then `ley` leaves the two threads to end when
+    // the output does.
+    let ended = Instant::now();
+    while !(stdout.is_finished() && stderr.is_finished()) {
+        // The program may have ended before the wait loop saw `too_much`.
+        if too_much.load(Ordering::Relaxed) {
+            return Err(printed_too_much());
+        }
+        if ended.elapsed() > GRACE {
+            return Err(Failure::did_not_run(format!(
+                "`{program}` ended, and its output did not end within {} seconds",
+                GRACE.as_secs()
+            )));
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
     let out = stdout.join().unwrap_or_default();
     let err = stderr.join().unwrap_or_default();
+    if too_much.load(Ordering::Relaxed) {
+        return Err(printed_too_much());
+    }
 
     // What the program said may quote a file name. None of it is printed raw.
     let said = |line: &str| format!("{program} said: {}", shown(line.trim()));
@@ -318,11 +367,23 @@ pub fn seen(plan: &Plan, printed: String, dir: &Path, limit: Duration) -> Result
     }
 }
 
-fn drain(stream: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {
+/// Read a stream to its end, in a thread of its own. When it holds more than
+/// `MOST_PRINTED` bytes, stop reading, set `too_much`, and give nothing. The stream is
+/// then closed, so a program that goes on printing to it is told that nobody reads.
+fn drain(
+    stream: Option<impl Read + Send + 'static>,
+    too_much: Arc<AtomicBool>,
+) -> thread::JoinHandle<String> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
-        if let Some(mut stream) = stream {
-            let _ = stream.read_to_end(&mut bytes);
+        if let Some(stream) = stream {
+            // One byte more than the most tells a stream that holds more from one that
+            // holds just that.
+            let _ = stream.take(MOST_PRINTED + 1).read_to_end(&mut bytes);
+        }
+        if bytes.len() as u64 > MOST_PRINTED {
+            too_much.store(true, Ordering::Relaxed);
+            return String::new();
         }
         String::from_utf8_lossy(&bytes).into_owned()
     })

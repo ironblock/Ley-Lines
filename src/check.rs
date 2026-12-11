@@ -119,11 +119,17 @@ fn counted(pointer: &Pointer, dir: &Path, limit: Duration) -> (Status, Option<Se
 pub fn restated(pointer: &Pointer, name: &str, printed: &str) -> Option<String> {
     let allowed = format!("{} {name}", pointer.run).to_lowercase();
     let says = pointer.words();
-    let printed_lower = printed
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase();
+    // The printed words, one space between each two. The words are joined in one string,
+    // with no list of words in between: a list would take 16 bytes for each word.
+    let mut joined = String::with_capacity(printed.len());
+    for word in printed.split_whitespace() {
+        if !joined.is_empty() {
+            joined.push(' ');
+        }
+        joined.push_str(word);
+    }
+    let printed_lower = joined.to_lowercase();
+    drop(joined);
     let words: Vec<&str> = says
         .split_whitespace()
         .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric()))
@@ -457,6 +463,29 @@ mod tests {
                 "{shows}"
             );
         }
+    }
+
+    #[test]
+    fn two_words_apart_in_what_was_printed_are_still_found() {
+        // Any white space between two printed words counts as one space, at the start and
+        // the end of the text too.
+        let row = pointer(
+            "rg -n -F nightly docs",
+            "the line that says when the nightly billing cycle starts",
+        );
+        for printed in [
+            "billing cycle",
+            "  billing\t\tcycle  ",
+            "the Billing\nCycle starts at two\n",
+            "billing\r\n\u{a0}cycle",
+        ] {
+            assert_eq!(
+                restated(&row, "x", printed).as_deref(),
+                Some("billing cycle"),
+                "{printed:?}"
+            );
+        }
+        assert_eq!(restated(&row, "x", "billing-cycle"), None);
     }
 
     #[test]

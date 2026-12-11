@@ -414,8 +414,14 @@ fn not_read(what: &str) -> String {
 /// Run `ley` in `dir`, and stop it if it has not finished within a minute. A test of
 /// something that could make `ley` wait must not wait for ever itself.
 fn ley_or_stop(dir: &Path, args: &[&str]) -> std::process::Output {
-    let mut child = ley_command(dir)
-        .args(args)
+    let mut command = ley_command(dir);
+    command.args(args);
+    finish_or_stop(command)
+}
+
+/// Run a command that runs `ley`, and stop it if it has not finished within a minute.
+fn finish_or_stop(mut command: Command) -> std::process::Output {
+    let mut child = command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -426,7 +432,7 @@ fn ley_or_stop(dir: &Path, args: &[&str]) -> std::process::Output {
         if started.elapsed().as_secs() > 60 {
             let _ = child.kill();
             let _ = child.wait();
-            panic!("`ley {}` took over a minute", args.join(" "));
+            panic!("{command:?} took over a minute");
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -493,6 +499,89 @@ fn a_ley_toml_that_cannot_be_read_stops_the_search() {
     assert_eq!(
         stderr(&output),
         "ley: ley.toml: stream did not contain valid UTF-8\n"
+    );
+}
+
+#[test]
+fn a_glossary_larger_than_ley_reads_is_not_read() {
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
+    // A row after a comment, in a file of `size` bytes.
+    let glossary_of = |size: usize| {
+        let row = format!("\n[[row]]\n{ANOTHER_DEFINITION}\n");
+        format!("#{}{row}", "x".repeat(size - 1 - row.len()))
+    };
+    // `ley` reads a glossary of 1 MiB.
+    fs::write(sub.join("ley.toml"), glossary_of(1 << 20)).unwrap();
+    let output = ley(&sub, &["show"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "Larkspur  what it is\n");
+
+    // And not one of a byte more.
+    fs::write(sub.join("ley.toml"), glossary_of((1 << 20) + 1)).unwrap();
+    let too_large = "ley.toml holds more than 1 MiB, the most that ley reads of a glossary";
+
+    let output = ley(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), not_read(too_large));
+
+    // Named with --glossary, it was not found by a search, and nothing is said of one.
+    let output = ley(&sub, &["--glossary", "ley.toml", "show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stderr(&output), format!("ley: {too_large}\n"));
+
+    // A file that never ends.
+    #[cfg(unix)]
+    {
+        let output = ley_or_stop(&sub, &["--glossary", "/dev/zero", "show"]);
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(
+            stderr(&output),
+            "ley: /dev/zero holds more than 1 MiB, the most that ley reads of a glossary\n"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_found_glossary_that_is_not_a_file_once_open_is_not_read() {
+    // As if the entry changed after the search looked at it. `ley` opens it, sees that
+    // it is a device now, and does not read it. Read as a glossary, /dev/null would have
+    // no rows, and `check --strict` would pass with nothing checked.
+    let null = Path::new("/dev/null");
+    match glossary::load_found(null) {
+        Err(glossary::LoadError::Unreadable(why)) => assert_eq!(
+            why,
+            "/dev/null changed after ley looked at it, and is not a file now"
+        ),
+        Err(glossary::LoadError::Problems(problems)) => panic!("refused: {problems:?}"),
+        Ok(read) => panic!("read {} rows from /dev/null", read.rows.len()),
+    }
+    // What `--glossary` names is read whatever kind of entry it is.
+    assert!(glossary::load(null).unwrap().rows.is_empty());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_ley_toml_that_is_a_link_to_a_file_with_no_end_is_not_read_to_its_end() {
+    // The file system calls this an empty file, but reading it gives far more than any
+    // glossary holds.
+    let endless = Path::new("/proc/self/pagemap");
+    if !endless.exists() {
+        common::skip(&format!("this system has no {}", endless.display()));
+        return;
+    }
+    let holder = tempfile::tempdir().unwrap();
+    let (_repo, sub) = a_repository_with_a_glossary(&holder);
+    std::os::unix::fs::symlink(endless, sub.join("ley.toml")).unwrap();
+
+    let output = ley_or_stop(&sub, &["show"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        not_read("ley.toml holds more than 1 MiB, the most that ley reads of a glossary")
     );
 }
 
@@ -1418,6 +1507,46 @@ fn since_does_not_write_through_a_link_put_in_the_glossarys_place_during_the_wal
     assert_eq!(fs::read_to_string(&elsewhere).unwrap(), alpha_glossary(""));
 }
 
+#[cfg(unix)]
+#[test]
+fn since_reads_no_more_of_the_glossary_than_it_needs_before_it_writes() {
+    if !have(&["rg", "git"]) {
+        return;
+    }
+    let history = History::new();
+    history.commit("src/words.txt", "alpha\n", "2026-01-01");
+    history.commit("ley.toml", &alpha_glossary(""), "2026-02-01");
+
+    // An rg that makes the glossary grow during the walk, the first time it runs. The
+    // glossary stays the same file. After the text it held comes a byte that is not
+    // UTF-8, and then zeros, to 64 MiB in all.
+    //
+    // Read to its end, the file is not text at all. PATH holds only git and rg, so the
+    // script names `dd` in full.
+    let glossary = history.dir.join("ley.toml");
+    let ran = history.dir.with_file_name("ran");
+    let bin = history.dir.with_file_name("bin");
+    let script = format!(
+        "#!/bin/sh\nif [ ! -e '{ran}' ]; then\n  : > '{ran}'\n  printf '\\377' >> '{glossary}'\n  /bin/dd if=/dev/zero of='{glossary}' bs=1 count=0 seek={size} 2>/dev/null\nfi\nexec '{rg}' \"$@\"\n",
+        ran = ran.display(),
+        glossary = glossary.display(),
+        size = 64 << 20,
+        rg = common::path_of("rg")
+    );
+    common::path_with_git_and(&bin, &[("rg", &script)]);
+    let output = ley_command(&history.dir)
+        .arg("since")
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert_eq!(fs::metadata(&glossary).unwrap().len(), 64 << 20);
+    assert_eq!(
+        stderr(&output),
+        "ley: ley.toml changed while `ley since` was reading history; nothing was written. Run it again\n"
+    );
+    assert_eq!(output.status.code(), Some(2));
+}
+
 #[test]
 fn since_moves_a_date_later_only_past_a_commit_where_the_row_broke() {
     if !have(&["rg", "git"]) {
@@ -1749,6 +1878,128 @@ fn a_second_run_that_fails_is_reported_and_not_passed_over() {
         "ley.toml:1: could not run: \"stage\": ast-grep said: Error: no plain text today\n    ast-grep outline --type interface --match '^Stage$' services\n1 row: 1 could not run.\n"
     );
     assert_eq!(output.status.code(), Some(1));
+}
+
+/// `ley` keeps what a program prints in memory. So it reads at most 16 MiB of each
+/// stream. A program that prints more is stopped at once, not after 60 seconds, and its
+/// row could not run.
+#[cfg(unix)]
+#[test]
+fn a_program_that_prints_too_much_is_stopped() {
+    if !have(&["git"]) {
+        return;
+    }
+    let most = ley_lines::run::MOST_PRINTED;
+    let row = "name = \"Quillon\"\nrun = \"rg -n -F Quillon docs/glossary.md\"\nshows = \"the line of the glossary page that defines Quillon\"";
+    let stopped = "ley.toml:1: could not run: \"Quillon\": `rg` printed more than 16 MiB, so ley stopped it\n    rg -n -F Quillon docs/glossary.md\n1 row: 1 could not run.\n";
+    // What the program does, and what `ley check` then says. After it prints, each
+    // program but the first waits until something stops it. The last one never stops
+    // printing.
+    let cases = [
+        (format!("head -c {most} /dev/zero"), "1 row: 1 holds.\n"),
+        (
+            format!("head -c {} /dev/zero\nexec sleep 600", most + 1),
+            stopped,
+        ),
+        (
+            format!("head -c {} /dev/zero >&2\nexec sleep 600", most + 1),
+            stopped,
+        ),
+        ("exec cat /dev/zero".to_string(), stopped),
+    ];
+    for (print, expected) in cases {
+        let (holder, dir) = example_without_glossary();
+        let bin = holder.path().join("bin");
+        let started = holder.path().join("started");
+        // The script finds `head`, `sleep` and `cat` where the test does.
+        let script = format!(
+            "#!/bin/sh\nPATH='{}'\necho $$ > '{}'\n{print}\n",
+            std::env::var("PATH").unwrap(),
+            started.display(),
+        );
+        common::path_with_git_and(&bin, &[("rg", &script)]);
+        one_row(&dir, row);
+        let mut command = ley_command(&dir);
+        command.arg("check").env("PATH", &bin);
+        let output = finish_or_stop(command);
+        assert_eq!(stdout(&output), expected, "{print}");
+
+        // The program is not left running.
+        let process = fs::read_to_string(&started).unwrap();
+        let running = Command::new("kill")
+            .args(["-0", process.trim()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+        if running {
+            let _ = Command::new("kill").args(["-9", process.trim()]).status();
+        }
+        assert!(!running, "{print}: the program was left running");
+    }
+}
+
+/// `ley` stops only the program it started. A program it starts in turn can hold the
+/// output open after the first one ends. `ley` then waits for 2 seconds, not until the
+/// output ends, and the row could not run.
+#[cfg(unix)]
+#[test]
+fn output_that_stays_open_after_its_program_ends_is_not_waited_for() {
+    if !have(&["git"]) {
+        return;
+    }
+    let most = ley_lines::run::MOST_PRINTED;
+    let row = "name = \"Quillon\"\nrun = \"rg -n -F Quillon docs/glossary.md\"\nshows = \"the line of the glossary page that defines Quillon\"";
+    let said = |why: &str| {
+        format!(
+            "ley.toml:1: could not run: \"Quillon\": `rg` {why}\n    rg -n -F Quillon docs/glossary.md\n1 row: 1 could not run.\n"
+        )
+    };
+    let open = said("ended, and its output did not end within 2 seconds");
+    let too_much = said("printed more than 16 MiB, so ley stopped it");
+    // What the program leaves running, and what `ley check` may say. The second one also
+    // prints more than `ley` reads. Which of the two `ley` sees first turns on the speed of
+    // the machine.
+    let cases = [
+        ("sleep 600".to_string(), vec![&open]),
+        (
+            format!("head -c {} /dev/zero; exec sleep 600", most + 1),
+            vec![&open, &too_much],
+        ),
+    ];
+    for (left, expected) in cases {
+        let (holder, dir) = example_without_glossary();
+        let bin = holder.path().join("bin");
+        let pid = holder.path().join("left-running");
+        /// Stops what the program left running when the test ends, however it ends.
+        struct LeftRunning(PathBuf);
+        impl Drop for LeftRunning {
+            fn drop(&mut self) {
+                if let Ok(pid) = fs::read_to_string(&self.0) {
+                    let _ = Command::new("kill").args(["-9", pid.trim()]).status();
+                }
+            }
+        }
+        let _left = LeftRunning(pid.clone());
+        // The script finds `head` and `sleep` where the test does.
+        let script = format!(
+            "#!/bin/sh\nPATH='{}'\n( {left} ) &\necho $! > '{}'\nexit 0\n",
+            std::env::var("PATH").unwrap(),
+            pid.display(),
+        );
+        common::path_with_git_and(&bin, &[("rg", &script)]);
+        one_row(&dir, row);
+        let mut command = ley_command(&dir);
+        command.arg("check").env("PATH", &bin);
+        let started = std::time::Instant::now();
+        let output = finish_or_stop(command);
+        assert!(
+            expected.contains(&&stdout(&output)),
+            "{left}: {}",
+            stdout(&output)
+        );
+        assert!(started.elapsed().as_secs() < 30, "{left}");
+    }
 }
 
 #[test]

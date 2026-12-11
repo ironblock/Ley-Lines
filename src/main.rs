@@ -55,7 +55,8 @@ struct Cli {
     /// the current one holds `.git`, it looks in the current directory only. The nearest
     /// directory that holds either name stops the search. If it holds both, `ley` does
     /// not choose between them, and reads no glossary. If the one it holds is neither
-    /// a file nor a link to a file, `ley` says what it is and reads no glossary.
+    /// a file nor a link to a file, `ley` says what it is and reads no glossary. `ley`
+    /// reads at most 1 MiB of a glossary, and reads no glossary that holds more.
     // In 0.1.0 this flag was `--ledger`. That name still works, and the help does not show it.
     #[arg(long, global = true, value_name = "FILE", alias = "ledger")]
     glossary: Option<PathBuf>,
@@ -160,6 +161,8 @@ enum Cmd {
     /// "could not run": the program is missing or could not start, is too old,
     /// or said it failed. Or it was stopped by a signal, or did not finish
     /// within 60 seconds and was stopped, or printed what `ley` cannot count.
+    /// Or it printed more than 16 MiB on standard output or on standard error, and
+    /// was stopped. Or its output stayed open for 2 seconds after the program ended.
     /// Or a path the row names is not there, or a link leads it out of the
     /// glossary's directory or into `.git`. Then no program is started.
     ///
@@ -198,8 +201,10 @@ enum Cmd {
     /// parents only, running each row's command as it is written now. For each
     /// row, the walk stops at the newest commit at which the row did not hold,
     /// or at which its program could not start, did not run to its end, or
-    /// printed what `ley` cannot count. At an older commit, a program that said
-    /// it failed counts as a commit at which the row did not hold. So does a
+    /// printed what `ley` cannot count. The walk stops too where the program
+    /// printed more than 16 MiB, or where its output stayed open after the program
+    /// ended. At an older commit, a program that said it failed counts as a commit
+    /// at which the row did not hold. So does a
     /// path that is not there, or that leads out of the glossary's directory or
     /// into `.git`, and so does a glossary's directory that is not there. The
     /// oldest commit the walk reached at which the row held is the one it
@@ -275,10 +280,15 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     }
 
     // When a glossary that the search found cannot be read, no glossary above it is read in
-    // its place. The message says so.
+    // its place. The message says so. `ley` reads a glossary it found only if it is still a
+    // file once open.
     let found = cli.glossary.is_none();
     let path = locate(cli.glossary)?;
-    let glossary = match glossary::load(&path) {
+    let loaded = match found {
+        true => glossary::load_found(&path),
+        false => glossary::load(&path),
+    };
+    let glossary = match loaded {
         Ok(glossary) => glossary,
         Err(LoadError::Unreadable(why)) if found => {
             return Err(format!("{why}. {}", nearest()));

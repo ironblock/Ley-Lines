@@ -16,7 +16,7 @@ A security problem is a way past that line, or a way for a glossary to mislead i
 - text in a glossary that shows a reader something other than what it holds, in what `ley show` or `ley terms` prints.
 - a search that reads a glossary from outside the repository, in a way that the README does not name.
 
-Issues #41 and #38 are known problems. Issue [#41](https://github.com/ironblock/Ley-Lines/issues/41) is a link that can make `ley` wait or read without end. Issue [#38](https://github.com/ironblock/Ley-Lines/issues/38) is about the configuration files that ast-grep reads.
+Issues #41 and #38 are known problems. Issue [#41](https://github.com/ironblock/Ley-Lines/issues/41) is a link that can make `ley` wait. Issue [#38](https://github.com/ironblock/Ley-Lines/issues/38) is about the configuration files that ast-grep reads.
 
 ## Versions
 
