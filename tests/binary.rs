@@ -1562,6 +1562,69 @@ fn a_program_that_prints_too_much_is_stopped() {
     }
 }
 
+/// `ley` stops only the program it started. A program it starts in turn can hold the
+/// output open after the first one ends. `ley` then waits for 2 seconds, not until the
+/// output ends, and the row could not run.
+#[cfg(unix)]
+#[test]
+fn output_that_stays_open_after_its_program_ends_is_not_waited_for() {
+    if !have(&["git"]) {
+        return;
+    }
+    let most = ley_lines::run::MOST_PRINTED;
+    let row = "name = \"Quillon\"\nrun = \"rg -n -F Quillon docs/glossary.md\"\nshows = \"the line of the glossary page that defines Quillon\"";
+    let said = |why: &str| {
+        format!(
+            "ley.toml:1: could not run: \"Quillon\": `rg` {why}\n    rg -n -F Quillon docs/glossary.md\n1 row: 1 could not run.\n"
+        )
+    };
+    let open = said("ended, and its output did not end within 2 seconds");
+    let too_much = said("printed more than 16 MiB, so ley stopped it");
+    // What the program leaves running, and what `ley check` may say. The second one also
+    // prints more than `ley` reads. Which of the two `ley` sees first turns on the speed of
+    // the machine.
+    let cases = [
+        ("sleep 600".to_string(), vec![&open]),
+        (
+            format!("head -c {} /dev/zero; exec sleep 600", most + 1),
+            vec![&open, &too_much],
+        ),
+    ];
+    for (left, expected) in cases {
+        let (holder, dir) = example_without_glossary();
+        let bin = holder.path().join("bin");
+        let pid = holder.path().join("left-running");
+        /// Stops what the program left running when the test ends, however it ends.
+        struct LeftRunning(PathBuf);
+        impl Drop for LeftRunning {
+            fn drop(&mut self) {
+                if let Ok(pid) = fs::read_to_string(&self.0) {
+                    let _ = Command::new("kill").args(["-9", pid.trim()]).status();
+                }
+            }
+        }
+        let _left = LeftRunning(pid.clone());
+        // The script finds `head` and `sleep` where the test does.
+        let script = format!(
+            "#!/bin/sh\nPATH='{}'\n( {left} ) &\necho $! > '{}'\nexit 0\n",
+            std::env::var("PATH").unwrap(),
+            pid.display(),
+        );
+        common::path_with_git_and(&bin, &[("rg", &script)]);
+        one_row(&dir, row);
+        let mut command = ley_command(&dir);
+        command.arg("check").env("PATH", &bin);
+        let started = std::time::Instant::now();
+        let output = finish_or_stop(command);
+        assert!(
+            expected.contains(&&stdout(&output)),
+            "{left}: {}",
+            stdout(&output)
+        );
+        assert!(started.elapsed().as_secs() < 30, "{left}");
+    }
+}
+
 #[test]
 fn a_key_cannot_forge_a_line_of_output() {
     let dir = repository().join("fixtures/invalid");

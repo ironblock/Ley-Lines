@@ -146,7 +146,7 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
 
     Days are committer days, in UTC, and they need not grow along the history. The output's "moved earlier" and "moved later" name cases of the table, not what the dates did. With days out of order, or of the same day, the date can move the other way, or stay.
 
-    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count.
+    At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. The walk stops too where the program printed more than 16 MiB, or where its output stayed open after the program ended.
 
     Nothing is then known of the row at that commit, so it is not a commit at which the row did not hold. A program that said it failed there counts as a commit at which the row did not hold. So does a path or a glossary's directory that was not there yet. So does a path that led out of the glossary's directory or into `.git`.
 
@@ -354,12 +354,14 @@ Each definition ends with a line break, and a blank line comes between two. So t
 | holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
 | differs | The command showed a different number. For `rejects`, the command ran. |
 | restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
-| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed more than 16 MiB, or printed what `ley` cannot count. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
+| could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or it printed more than 16 MiB, or its output stayed open after the program ended. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
 | not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |
 
 Each command may run for 60 seconds. Then `ley` stops it, and reports that the program did not finish within 60 seconds.
 
 `ley` keeps what a command prints in memory, to count it and to compare it with the row. So `ley` reads at most 16 MiB of what the command prints on standard output, and 16 MiB of what it prints on standard error. When the command prints more, `ley` stops it, and reports that the program printed more than 16 MiB. A person checks a row by reading what its command prints, and 16 MiB is more than 150,000 lines of 100 characters.
+
+When the program ends and its output stays open, `ley` waits 2 seconds for the output to end. Then `ley` reports that the output did not end.
 
 `ley check` exits with 0 when every command that ran holds. `ley check` exits with 1 when a row differs, restates or could not run, so a path that is not there gives 1. With `--strict`, a row that was not checked also counts against it. A row with no command has nothing to run, and never fails.
 
@@ -379,7 +381,7 @@ Those fetched files are the only things a walk adds to the repository.
 
 A row that already records a commit on that branch then keeps it.
 
-At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. `ley since` then says so for that row, and does not move its date later. [Rule 10](#the-rules) says which other failures count as a commit at which the row did not hold, and what each does at the current commit.
+At an older commit, the walk stops where the program could not start, did not run to its end, or printed what `ley` cannot count. The walk stops too where the program printed more than 16 MiB, or where its output stayed open after the program ended. `ley since` then says so for that row, and does not move its date later. [Rule 10](#the-rules) says which other failures count as a commit at which the row did not hold, and what each does at the current commit.
 
 ## What `ley check` will run
 

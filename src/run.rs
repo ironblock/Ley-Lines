@@ -32,6 +32,10 @@ pub const LIMIT: Duration = Duration::from_secs(60);
 /// that prints more is stopped, and its row could not run.
 pub const MOST_PRINTED: u64 = 16 << 20;
 
+/// How long `ley` waits for a program's output to end, once the program has ended.
+/// What is still in a pipe then takes far less time to read.
+const GRACE: Duration = Duration::from_secs(2);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     /// The command ran. It showed this many results.
@@ -58,7 +62,8 @@ pub enum Fault {
     /// The program ran to its end and said it failed.
     SaidSo,
     /// The program did not start, did not finish, or printed something `ley`
-    /// cannot count. Nothing was learned about the place.
+    /// cannot count. Or it printed more than `MOST_PRINTED` bytes, or its output
+    /// stayed open after it ended. Nothing was learned about the place.
     DidNotRun,
 }
 
@@ -168,9 +173,28 @@ fn start(
             }
         }
     };
+
+    // `ley` stops only the program it started, never a program that one starts. rg and
+    // ast-grep start none, with the flags their shapes allow. But a program that left
+    // one running could keep its output open long after it ended. So `ley` waits for
+    // the output to end for `GRACE` only. Then `ley` leaves the two threads to end when
+    // the output does.
+    let ended = Instant::now();
+    while !(stdout.is_finished() && stderr.is_finished()) {
+        // The program may have ended before the wait loop saw `too_much`.
+        if too_much.load(Ordering::Relaxed) {
+            return Err(printed_too_much());
+        }
+        if ended.elapsed() > GRACE {
+            return Err(Failure::did_not_run(format!(
+                "`{program}` ended, and its output did not end within {} seconds",
+                GRACE.as_secs()
+            )));
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
     let out = stdout.join().unwrap_or_default();
     let err = stderr.join().unwrap_or_default();
-    // The program may have ended before the wait loop saw `too_much`.
     if too_much.load(Ordering::Relaxed) {
         return Err(printed_too_much());
     }

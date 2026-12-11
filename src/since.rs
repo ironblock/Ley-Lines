@@ -57,8 +57,9 @@ pub enum Stopped {
     /// The row did not hold at this commit, the one before.
     Broke(Commit),
     /// The row's program did not start, did not run to its end, or printed what `ley`
-    /// cannot count at this commit. Nothing is known about this commit or any before
-    /// it: this is not a commit where the row did not hold.
+    /// cannot count at this commit. Or it printed more than `run::MOST_PRINTED` bytes,
+    /// or its output stayed open after it ended. Nothing is known about this commit or
+    /// any before it: this is not a commit where the row did not hold.
     CouldNotRun { at: Commit, why: String },
     /// This history has no commit before the one the walk found.
     NoOlderCommit,
