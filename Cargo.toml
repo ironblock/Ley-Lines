@@ -1,6 +1,6 @@
 [package]
 name = "ley-lines"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 rust-version = "1.85"
 description = "A glossary of facts about one place, each from a named source or a command that shows it."

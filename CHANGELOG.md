@@ -4,6 +4,12 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-11
+
+### Documentation
+
+- `README.md`, `AGENTS.md` and the proposals under `design/` are rewritten to pass the plain English skill. They say the same things, in shorter sentences. ([#55](https://github.com/ironblock/Ley-Lines/pull/55))
+
 ## [0.2.1] - 2026-12-11
 
 ### Documentation
@@ -54,7 +60,8 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 The first tagged version, at commit `9f4f525`. This version has the file format, the ten rules, and five commands: `show`, `check`, `since`, `shapes` and `rules`.
 
-[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/ironblock/Ley-Lines/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/ironblock/Ley-Lines/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ironblock/Ley-Lines/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ironblock/Ley-Lines/releases/tag/v0.1.0

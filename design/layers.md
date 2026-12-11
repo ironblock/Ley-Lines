@@ -1,10 +1,12 @@
 # Layers: facts about several versions of something else
 
-Written by Claude Fable 5.2 on 2026-12-06, from the maintainer's idea in conversation. It is a pattern, written down before anyone builds it. Nothing here exists in `ley`: no key, no command and no check. The maintainer expects [Kung Fu](https://github.com/ironblock/Kung-Fu) to build it first. Kung Fu's written design does not hold it yet. That design plans a range for each note that has a test of its own ([ironblock/Kung-Fu#8](https://github.com/ironblock/Kung-Fu/issues/8)), and a section below sets the two side by side.
+Written by Claude Fable 5.2 on 2026-12-06, from the maintainer's idea in conversation. This note describes a pattern that is written down before anyone builds it. Nothing here exists in `ley`: no key, no command and no check.
+
+The maintainer expects [Kung Fu](https://github.com/ironblock/Kung-Fu) to build it first. Kung Fu's written design does not hold it yet. That design plans a range for each note that has a test of its own ([ironblock/Kung-Fu#8](https://github.com/ironblock/Kung-Fu/issues/8)). A section below sets the two side by side.
 
 Three words are used throughout.
 
-- The **target** is the thing the facts are about: a library, a tool, a file format. It has versions.
+- The **target** is the thing the facts are about: a library, a tool, a file format. The target has versions.
 - An **entry** is one fact as it is written down, such as a note about a library. An entry may have a **command**, which can be run to see whether the entry holds.
 - A **change** is what a layer says of one entry: add it, replace it, or drop it.
 
@@ -12,7 +14,7 @@ Three words are used throughout.
 
 An entry that holds at one version of the target may not hold at the next. The idea is to write an entry at the version where it starts to hold, and not again at each later version.
 
-- The oldest version holds every entry known at that version. It is the base.
+- The oldest version holds every entry known at that version. This oldest version is the base.
 - Each later version holds only its changes.
 - The entries at a version are the base with each later version's changes laid over it, in order.
 
@@ -26,7 +28,12 @@ Suppose an entry says "the config file is `config.json`". At a later version, a 
 
 Most glossaries do not need this.
 
-- **A glossary in the repository it describes needs nothing beyond git.** The glossary at a commit describes the code at that commit, and git keeps every version of the glossary. `git log -p --follow GLOSSARY.toml` shows how a row changed. For a row with a command, `ley since` walks back from the current commit, and records a commit at which the row held, and a date (rule 10 in the README, "earliest known"). A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file. Ley Lines has nothing made for layered glossaries in any case: see [Ley Lines has nothing made for layered glossaries](#ley-lines-has-nothing-made-for-layered-glossaries).
+- **A glossary in the repository it describes needs nothing beyond git.**
+  - The glossary at a commit describes the code at that commit, and git keeps every version of the glossary.
+  - `git log -p --follow GLOSSARY.toml` shows how a row changed.
+  - For a row with a command, `ley since` walks back from the current commit. `ley since` records a commit at which the row held, and a date (rule 10 in the README, "earliest known").
+  - A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file.
+  - Ley Lines has nothing made for layered glossaries in any case: see [Ley Lines has nothing made for layered glossaries](#ley-lines-has-nothing-made-for-layered-glossaries).
 - **Something more is needed when one commit of facts must serve several versions of a target at once.** Git then keeps the history of what was written, and not the history of the target. Three cases:
   - Kung Fu's discs. A disc holds what Kung Fu keeps about one target, and notes about it are a part of that. Today each area of a disc is written for one version of its target, and the design plans for more.
   - A plugin that supports two major versions of its host.
@@ -36,9 +43,11 @@ So this pattern is for facts about another project's releases. A project that pi
 
 ## Ley Lines has nothing made for layered glossaries
 
-In the maintainer's words of 2026-12-10, Ley Lines "doesn't specifically support layered glossaries, deliberately". The maintainer first gave this decision on 2026-12-08. This is a choice for Ley Lines, and other projects may keep their glossaries as they choose. Below is the writer's account of why the maintainer chose this for Ley Lines. Only the words in quotation marks are the maintainer's own.
+In the maintainer's words of 2026-12-10, Ley Lines "doesn't specifically support layered glossaries, deliberately". The maintainer first gave this decision on 2026-12-08.
 
-- A glossary does not split into versions. It keeps its old words.
+The decision is a choice for Ley Lines, and other projects may keep their glossaries as they choose. Below is the writer's account of why the maintainer chose this for Ley Lines. Only the words in quotation marks are the maintainer's own.
+
+- A glossary does not split into versions. A glossary keeps its old words.
 - Code is different. When an interface is removed, a tool that reads the code can find what still uses it.
 - A word, such as a name or an acronym, lives on in old documents and messages. So what a word meant stays a live question for a reader.
 - That question has only two right answers, "then and now": what the word meant then, and what it means now.
@@ -47,9 +56,9 @@ In the maintainer's words of 2026-12-10, Ley Lines "doesn't specifically support
 
 Kung Fu's design plans a *range* for each note that has a test of its own ([`design/discs.md`, "Ranges"](https://github.com/ironblock/Kung-Fu/blob/main/design/discs.md#ranges)). Kung Fu calls the test a probe, and it does the work that a command does here. The range is not built yet. It would hold three things:
 
-- the earliest and the latest version at which the probe passed;
-- whether each of those two ends was seen;
-- each version that was checked, with what came of it: holds, differs, or could not run.
+- The earliest and the latest version at which the probe passed.
+- Whether each of those two ends was seen.
+- Each version that was checked, with what came of it: holds, differs, or could not run.
 
 A note with no probe has no range. This note calls the third of the three *the record of checks*.
 
@@ -62,7 +71,9 @@ Layers and ranges are not two ways to write one thing. A range is what was seen,
 | An entry with no command | Has no range | Has an add, which is a claim |
 | A version that nobody checked | Is told apart from one that was checked | Is not told apart from a version where the entry was checked and held: the entry is carried forward until a change drops it |
 
-So neither can be computed from the other. Layers lack the record of checks. A range lacks the entries with no command, and the links. A design that wants both would keep both: the layers, and beside them the record of checks. The first choice below is about that.
+So neither can be computed from the other. Layers lack the record of checks. A range lacks the entries with no command, and the links.
+
+A design that wants both would keep both: the layers, and beside them the record of checks. The first choice below is about that.
 
 ## The model
 
@@ -71,8 +82,14 @@ So neither can be computed from the other. Layers lack the record of checks. A r
 3. **Each entry has a key,** and no two entries at one version share a key. A Kung Fu note has an id.
 4. **A drop is written.** TOML has no null, which [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) uses to take a key away. A layer in TOML needs a change that says "this is gone".
 5. **Laying one layer over another works on whole entries.** A replaced entry is written out whole in its layer, and no change edits one field of an entry. So each change can be read without the entry it follows.
-6. **A replace is a drop, an add, and a link from the new entry to the old one.** Where the two share a key, as the two entries for the config file do in the sketch below, the key is the link. Where the new entry has a new key, it names the old key. A changed note in Kung Fu would be such an entry, since a note there is known by its words. Kung Fu has no such link today.
-7. **A replace is not a rewrite by the writer.** A replace says that the target changed. A rewrite says that the writer changed the words, to correct them or to say more. The link of a replace must not be used for a rewrite. If it is, the question "how did this change between A and B?" returns the writer's own rewrites as changes in the target. Kung Fu has a link of its own for a rewrite: `mends` names the note that a note rewrites. A glossary in git has the history of its own text.
+6. **A replace is a drop, an add, and a link from the new entry to the old one.**
+   - Where the two share a key, as the two entries for the config file do in the sketch below, the key is the link.
+   - Where the new entry has a new key, it names the old key.
+   - A changed note in Kung Fu would be such an entry, because a note there is known by its words. Kung Fu has no such link today.
+7. **A replace is not a rewrite by the writer.**
+   - A replace says that the target changed. A rewrite says that the writer changed the words, to correct them or to say more.
+   - The link of a replace must not be used for a rewrite. If it is, the question "how did this change between A and B?" returns the writer's own rewrites as changes in the target.
+   - Kung Fu has a link of its own for a rewrite: `mends` names the note that a note rewrites. A glossary in git has the history of its own text.
 8. **Two questions are answered by reading the layers:**
    - What holds at version V: lay each layer over the base, up to and including V.
    - How X changed between A and B: the changes to X in the layers after A, up to and including B. Where a change replaced X, the changes to the entry that replaced it are read too, and so on along the links.
@@ -103,17 +120,19 @@ said = [{ by = "maintainer", on = 2026-12-06 }]
 name = "loader"
 ```
 
-The sketch leaves two things open. It does not show a replace between entries with different keys. And it does not say who vouches for a drop: an add carries `said`, and a drop here carries nothing.
+The sketch leaves two things open. The sketch does not show a replace between entries with different keys. And the sketch does not say who vouches for a drop: an add carries `said`, and a drop here carries nothing.
 
 ## Three choices
 
-Each is the maintainer's to make. The preference under each is a guess. Nothing here is tested. The maintainer replied to them on 2026-12-06, and the section after this one holds an account of the replies. The choices stand here as they were put.
+Each is the maintainer's to make. The preference under each is a guess. Nothing here is tested.
+
+The maintainer replied to them on 2026-12-06, and the section after this one holds an account of the replies. The choices stand here as they were put.
 
 **1. Whether the record of checks is kept beside the layers.**
 
 Laying layers over a base carries every entry forward until a change drops it. So the layers alone do not say whether an entry at version V was checked there and held, or was only carried there.
 
-- *Keep the layers alone.* It is the least to write. An entry that was never checked at a version looks the same as one that was checked and held.
+- *Keep the layers alone.* Keeping the layers alone is the least to write. An entry that was never checked at a version looks the same as one that was checked and held.
 - *Keep the record beside them:* for each entry with a command, the versions at which the command was run, and what came of each. The cost is a second thing to keep true, and a program to run the commands at each version.
 - Preference: keep the record, for entries with a command.
 
@@ -127,7 +146,9 @@ This choice needs the record of choice 1. With the layers alone, the two cannot 
 
 **3. The order of the versions.**
 
-The layers need one order. The numbers of the versions give one, but they stand in for the target's own history, and they can disagree with it. Suppose a fix is released in 8.x after 9.0 came out. By the numbers, the 8.x release comes before 9.0, so 9.0 would take the fix from it. 9.0 may not have the fix.
+The layers need one order. The numbers of the versions give one, but they stand in for the target's own history, and they can disagree with it.
+
+Suppose a fix is released in 8.x after 9.0 came out. By the numbers, the 8.x release comes before 9.0, so 9.0 would take the fix from it. 9.0 may not have the fix.
 
 - *Order by the numbers,* and write this case down as a known fault.
 - *Order by the target's own history,* which is a tree and not a line. Each version then needs a path through the tree.
@@ -197,7 +218,10 @@ None of this is built. The first three are for an entry with a command. "The ver
   - An add in the base: the command holds at the base. Nothing is known of earlier versions.
   - A replace is checked as its drop and its add.
 - **Where there is no change, the command does not change.** An entry that is carried to V holds at V, wherever its command was run there.
-- **A command that could not run is kept apart.** It says neither that the entry holds nor that it does not. Kung Fu's planned range keeps it apart. At an older commit, `ley since` keeps apart a program that could not start, did not run to its end, or printed what `ley` cannot count. It counts a program that said it failed, or a path that was not there, as a commit at which the row did not hold.
+- **A command that could not run is kept apart.**
+  - Such a command says neither that the entry holds nor that it does not.
+  - Kung Fu's planned range keeps it apart.
+  - At an older commit, `ley since` keeps apart a program that could not start, did not run to its end, or printed what `ley` cannot count. `ley since` counts a program that said it failed, or a path that was not there, as a commit at which the row did not hold.
 - **Each change fits what is under it.** A drop names a key that is there. So does a replace, for the entry it replaces. An add does not name a key that is there already.
 - **The versions can be put in order.**
 
@@ -207,27 +231,42 @@ An entry with no command gets only the last two.
 
 ESLint changed how it is configured over three major versions. What follows was read from ESLint's own pages on 2026-12-06. No command was run against any version of ESLint, and the pages name more settings than this note lists.
 
-- **In 8.x a second form of config file came in,** `eslint.config.js`, called flat config. ESLint's rollout plan dates "an experimental, opt-in version" to 8.21.0 ([the rollout plan](https://eslint.org/blog/2023/10/flat-config-rollout-plans/)). Its release posts are more exact. At 8.21.0 the new form was "accessible via the Node.js API" ([8.21.0](https://eslint.org/blog/2022/08/eslint-v8.21.0-released/)). At 8.23.0 it was "incorporated into the CLI", and a project opted in when it had an `eslint.config.js` file in its root ([8.23.0](https://eslint.org/blog/2022/08/eslint-v8.23.0-released/)). The older form, in files such as `.eslintrc.json`, stayed the default.
+- **In 8.x a second form of config file came in,** `eslint.config.js`, called flat config.
+  - ESLint's rollout plan dates "an experimental, opt-in version" to 8.21.0 ([the rollout plan](https://eslint.org/blog/2023/10/flat-config-rollout-plans/)).
+  - ESLint's release posts are more exact. At 8.21.0 the new form was "accessible via the Node.js API" ([8.21.0](https://eslint.org/blog/2022/08/eslint-v8.21.0-released/)). At 8.23.0 it was "incorporated into the CLI", and a project opted in when it had an `eslint.config.js` file in its root ([8.23.0](https://eslint.org/blog/2022/08/eslint-v8.23.0-released/)).
+  - The older form, in files such as `.eslintrc.json`, stayed the default.
 - **9.0.0** made flat config the default. The older form "is now deprecated and will not automatically be searched for" ([migrating to 9](https://eslint.org/docs/latest/use/migrate-to-9.0.0)). It still worked when the environment variable `ESLINT_USE_FLAT_CONFIG` was set to `false`.
 - **The new form looks for its file in another place.** The new config system "switched from looking for config files relative to the file being linted to starting the search from the current working directory" ([the 9.12.0 release](https://eslint.org/blog/2024/10/eslint-v9.12.0-released/)).
-- **9.12.0** added a new search behind a flag, `unstable_config_lookup_from_file`. It "starts the search from the file being linted". The same post calls it "a new configuration file resolution algorithm that more closely mirrors how the eslintrc config system worked". So it is not the old search brought back. **9.30.0** renamed the flag `v10_config_lookup_from_file`, and "The old flag name still works" ([the 9.30.0 release](https://eslint.org/blog/2025/06/eslint-v9.30.0-released/)).
+- **9.12.0** added a new search behind a flag, `unstable_config_lookup_from_file`.
+  - The new search "starts the search from the file being linted".
+  - The same post calls the new search "a new configuration file resolution algorithm that more closely mirrors how the eslintrc config system worked". So the new search is not the old search brought back.
+  - **9.30.0** renamed the flag `v10_config_lookup_from_file`, and "The old flag name still works" ([the 9.30.0 release](https://eslint.org/blog/2025/06/eslint-v9.30.0-released/)).
 - **10.0.0** took the older form of config file away: "the old configuration format is no longer supported". It made the search from the linted file the default, "and the `v10_config_lookup_from_file` flag has been removed" ([migrating to 10](https://eslint.org/docs/latest/use/migrate-to-10.0.0)).
 
 The case shows three things about the model.
 
-1. **An entry must name its setting.** Take "ESLint reads `.eslintrc.json`". At 8.x that was the default. At 9.x it was true when the variable was set to `false`, and not true when ESLint was told nothing. Written without its setting, the entry is true for some users of 9.x and false for others, and no change at 9.0.0 fits it. Written as one entry for each setting, add, replace and drop are enough. The entry for "told nothing" is replaced at 9.0.0. The entry for the variable is dropped at 10.0.0. The cost is more entries, and a writer who knows each setting. This note does not know them all: at 8.x, for one, a file in the project's root was a setting too.
-2. **An entry can hold, stop, and hold again.** Take "told nothing, ESLint starts its search for config from the directory of the file it lints". By the pages above, that is true at 8.x, not true from 9.0.0, and true again at 10.0.0. Layers hold that with an add, a drop and an add. The two ends of a range cannot. The entry holds at both only as widely as it is worded here: the search at 10.0.0 is a new one.
+1. **An entry must name its setting.**
+   - Take "ESLint reads `.eslintrc.json`". At 8.x that was the default. At 9.x it was true when the variable was set to `false`, and not true when ESLint was told nothing.
+   - Written without its setting, the entry is true for some users of 9.x and false for others, and no change at 9.0.0 fits it.
+   - Written as one entry for each setting, add, replace and drop are enough. The entry for "told nothing" is replaced at 9.0.0. The entry for the variable is dropped at 10.0.0.
+   - The cost is more entries, and a writer who knows each setting. This note does not know them all: at 8.x, for one, a file in the project's root was a setting too.
+2. **An entry can hold, stop, and hold again.**
+   - Take "told nothing, ESLint starts its search for config from the directory of the file it lints". By the ESLint pages cited above, that is true at 8.x, not true from 9.0.0, and true again at 10.0.0.
+   - Layers hold that with an add, a drop and an add. The two ends of a range cannot.
+   - The entry holds at both only as widely as it is worded here: the search at 10.0.0 is a new one.
 3. **Deprecated is not gone, and a command may not see it.** From 9.0.0 the older form was deprecated, and it could still be made to run. A command that asks only whether the older form can be made to run holds at 9.x as it did at 8.x. An entry about the deprecation needs a command that reads what ESLint warns of, or it has no command.
 
 So the model can hold all three, at a cost to the writer.
 
-One thing the model cannot hold is not in the pages above. A shared config or a plugin has versions of its own. A fact about how one is named in a config file can depend on the plugin's version and on ESLint's. Layers in one order cannot hold a fact that depends on two versions. This note leaves that out.
+One thing the model cannot hold is not in the ESLint pages cited above. A shared config or a plugin has versions of its own. A fact about how one is named in a config file can depend on the plugin's version and on ESLint's.
+
+Layers in one order cannot hold a fact that depends on two versions. This note leaves that out.
 
 ## What this note does not do
 
-- It adds nothing to `ley`. A glossary about its own repository does not need it.
-- It does not settle the three choices. The maintainer said yes to the first, with questions about where results are kept, was not sure of the second, and said that the third is more tangled than it was put. What the writer proposes from the answers is a proposal.
-- It does not show that layers help a reader or a writer. Nothing here has been tried on either. Where it says that one form is less to write, or reads alone, that is a guess.
+- This note adds nothing to `ley`. A glossary about its own repository does not need it.
+- This note does not settle the three choices. The maintainer said yes to the first, with questions about where results are kept. The maintainer was not sure of the second, and said that the third is more tangled than it was put. What the writer proposes from the answers is a proposal.
+- This note does not show that layers help a reader or a writer. Nothing here has been tried on either. Where this note says that one form is less to write, or reads alone, that is a guess.
 - Its part about ESLint was read from documents. A command would have to be run at each version before any of it went into a disc.
 
 *(Changed 2026-12-06 by Claude Fable 5.2: the section "The maintainer's answers, 2026-12-06" is new. The heading of the three choices said "Three choices, not made here", and two sentences were added under it, from "The maintainer replied to them" on. The last section said "It does not choose among the three choices.")*
@@ -235,3 +274,5 @@ One thing the model cannot hold is not in the pages above. A shared config or a 
 *(Changed 2026-12-10 by Claude Opus 5.5: the section "Ley Lines has nothing made for layered glossaries" is new. It gives the maintainer's decision of 2026-12-08 and the wording the maintainer chose on 2026-12-10. Six lines no longer give a glossary as a thing to layer: the list of what an entry is, the example under "What is asked", the third case under "When this is needed, and when git is enough", points 3 and 6 of the model, and the line before the sketch. The example under "What is asked" and the first bullet under "When this is needed, and when git is enough" now point to the new section. That bullet said `ley since` finds "how long the row has held". It now says that `ley since` records a commit at which the row held, and a date, and points to rule 10. The point "A command that could not run is kept apart" now says which programs `ley since` keeps apart at an older commit, as the README does.)*
 
 *(Mended 2026-12-11 by Claude Opus 5.5: the maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. So "ledger" is now "glossary" in seven places, and "ledgers" is now "glossaries" in one. Ley Lines makes nothing for layers of a whole glossary, as the section "Ley Lines has nothing made for layered glossaries" says. So two lines no longer call a glossary row an entry: the list of three words, and point 3 of the model.)*
+
+*(Changed 2026-12-11 by Claude Sonnet 5.5 and Claude Opus 5.5: this note is rewritten to pass the plain English skill. The note says the same things. The section "The maintainer's answers, 2026-12-06" keeps its words, because it is an account of what the maintainer said.)*
