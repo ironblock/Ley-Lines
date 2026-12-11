@@ -140,7 +140,7 @@ sha = "e605d06fb4f4"
 
 [[row]]
 name = "sha"
-is = "the commit that a row records beside its date, at which its command showed what the row says"
+is = "the commit that a row records beside its date, at which the row held"
 said = [
   { by = "Claude Opus 5.5", on = 2026-12-11 },
   { by = "Corey Vixie", on = 2026-12-11 },
