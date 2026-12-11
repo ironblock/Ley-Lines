@@ -31,7 +31,9 @@ Run each issue, and each page of docs, through the plain English skill before yo
 - For new text: `python3 <skill>/check.py NEW.md`
 - For a rewrite of a page: `python3 <skill>/check.py OLD.md NEW.md`
 
-Do what each "fix" line says, and read each "check" line. Then follow the rest of the skill's `SKILL.md`, because the check finds only some of what it asks.
+`<skill>` is the folder `skills/writing-plain-english` in a clone of `ironblock/skills`. To check an issue, save its text to a file first.
+
+Do what each "fix" line says, and read each "check" line. Then follow the rest of the skill's `SKILL.md`, because the check finds only some of what it asks. In a page that you change only in part, the lines that you write must pass. The findings in the rest of that page are not yours to fix in that change.
 
 ## When you change something
 
