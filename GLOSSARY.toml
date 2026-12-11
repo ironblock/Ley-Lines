@@ -6,7 +6,10 @@
 [[row]]
 name = "glossary"
 is = "a TOML file that lists definitions and pointers about the place it sits in"
-said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
+said = [
+  { by = "Claude Opus 5.5", on = 2026-12-11 },
+  { by = "Corey Vixie", on = 2026-12-11 },
+]
 
 [[row]]
 name = "glossary"
