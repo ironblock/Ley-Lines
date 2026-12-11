@@ -371,7 +371,7 @@ The glossary may be a link, and so may a directory on the way to it. `ley since`
 
 A link that is in no repository, such as `/tmp` on macOS, is followed. When a link is not followed, `ley since` says why, walks no history, and writes nothing. The same holds when `--glossary` names a path through a link. The repository made the link, and you may not know where it leads.
 
-A link in a folder that holds `.git`, but that git does not accept as a repository, is not followed either. A link from one work tree into another is not followed, even from a home directory: name the real path, or `cd` there. A `..` after a link counts from where the link leads: name the real path, or put no `..` after a link.
+A link is not followed either when a folder at or above it holds `.git` that git does not accept as a repository. A link from one work tree into another is not followed, even from a home directory: name the real path, or `cd` there. A `..` after a link counts from where the link leads: name the real path, or put no `..` after a link.
 
 Before it writes, `ley since` opens the file again, and checks that its text has not changed. Then `ley since` writes through that open file.
 
