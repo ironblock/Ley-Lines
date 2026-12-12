@@ -4,6 +4,21 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+### Added
+
+- A row may have the key `instead`, a list of the names used in its place. A row with `instead` is a retired name. `ley show` prints it with the line "Used in its place: …". ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `ley` refuses a glossary where `instead` is on a row with no `is`, is empty, or has an empty name. The refusal is named `instead`. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+
+### Changed
+
+- `ley terms` leaves out a row with `instead`. The old name is usually a plain word, and such a row would print wherever that word appears. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `ley terms` finds a name in its plural, so "stage" is found in "stages", "box" in "boxes", and "glossary" in "glossaries". Before, it found no plural. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+
+### Documentation
+
+- `README.md` has a part on names. It says what a name is and how to look up a word. It also says how to keep a row for an old name. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `AGENTS.md` asks that a new name be looked up first, with `git grep`. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+
 ## [0.2.3] - 2026-12-11
 
 ### Security

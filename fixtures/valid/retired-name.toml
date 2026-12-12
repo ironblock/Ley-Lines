@@ -1,0 +1,6 @@
+# A row with `instead` is a retired name: it keeps what the old name meant.
+[[row]]
+name = "task"
+is = "a word not used here: it was a test case"
+said = [{ by = "maintainer", on = 2026-12-11 }]
+instead = ["drill", "disc"]

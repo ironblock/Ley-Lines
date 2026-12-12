@@ -1,4 +1,4 @@
-# A row may say what a thing is and how to see it. This one carries every key but `rejects`, which takes the place of `shows`.
+# A row may say what a thing is and how to see it. This one carries every key but `rejects`, which takes the place of `shows`, and `instead`, which makes a row a retired name.
 [[row]]
 name = "stage"
 is = "one step of the billing run"
