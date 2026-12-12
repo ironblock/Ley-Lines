@@ -55,7 +55,7 @@ Do what each "fix" line says, and read each "check" line. Then follow the rest o
 ## How to write here
 
 - Write for a reader who was never in the room. Use short sentences, one idea in each, and plain words.
-- Before you name a new thing, look for the word. `git grep -l -i -w WORD` should find no file, or almost none. A word that is already common here would make each use of the name unclear.
+- Before you name a new thing, look for the word. `git grep -l -i -w -e WORD -e WORDs` should find no file, or almost none. Add `-e` for each plural form that `ley terms` finds. A word that is already common here would make each use of the name unclear.
 - Use one term for one thing. A program rejects a command. `ley` refuses a glossary.
 - Ley Lines is meant to be useful at your job. Nothing from your job goes into this repository, as an example or as something to test on. Leave out code, codenames, stage names and error strings from your job.
   - A public project is fine: name it with its version or commit.

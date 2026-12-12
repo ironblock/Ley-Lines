@@ -12,14 +12,25 @@ pub const OPENING: &str = "the rule that ";
 
 /// Each rule's name, and what it says.
 pub fn rules() -> Vec<(String, String)> {
-    crate::glossary::parse(OWN_GLOSSARY)
-        .expect("this project's own glossary is compiled in and must parse")
-        .into_iter()
-        .filter_map(|row| {
-            let text = row.definition()?.is.strip_prefix(OPENING)?;
-            Some((row.name.clone(), text.to_string()))
-        })
-        .collect()
+    rules_of(
+        crate::glossary::parse(OWN_GLOSSARY)
+            .expect("this project's own glossary is compiled in and must parse"),
+    )
+}
+
+/// A row as a rule: its name, and what it says. None for a row that is not a rule.
+fn rule(row: crate::glossary::Row) -> Option<(String, String)> {
+    let definition = row.definition()?;
+    // A retired name is not a rule that the glossary follows.
+    if !definition.instead.is_empty() {
+        return None;
+    }
+    let text = definition.is.strip_prefix(OPENING)?;
+    Some((row.name.clone(), text.to_string()))
+}
+
+fn rules_of(rows: Vec<crate::glossary::Row>) -> Vec<(String, String)> {
+    rows.into_iter().filter_map(rule).collect()
 }
 
 /// The rules as plain text: each name, then its sentence, indented and wrapped.
@@ -48,6 +59,10 @@ mod tests {
         let rules = rules();
         assert!(rules.len() >= 5);
         assert!(rules.iter().any(|(name, _)| name == "no stored output"));
+        let retired = "[[row]]\nname = \"old rule\"\nis = \"the rule that a thing holds\"\nsaid = [{ by = \"a\", on = 2026-12-11 }]\ninstead = [\"new rule\"]\n";
+        let rows = crate::glossary::parse(retired).unwrap();
+        assert!(rows[0].definition().unwrap().is.starts_with(OPENING));
+        assert!(rules_of(rows).is_empty());
         for line in describe().lines() {
             assert!(line.chars().count() <= 80, "{line}");
         }

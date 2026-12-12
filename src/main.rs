@@ -117,8 +117,8 @@ enum Cmd {
     /// writes a letter and its accent as one character is not found where the text
     /// writes them as two, and the other way round. Each run of white space counts as
     /// one space, so a name of two words is found across a line break. A name is also found
-    /// with "s" or "es" added to its last word: "stage" is found in "stages", and "API" in
-    /// "APIs". A row that has `instead`, a retired name, is left out.
+    /// in its plural: "stage" is found in "stages", "box" in "boxes", "glossary" in
+    /// "glossaries", and "API" in "APIs". Some false matches stay: "us" is found in "uses". A row that has `instead`, a retired name, is left out.
     /// A byte that is not UTF-8 is read as U+FFFD, which is not part of a word, and the
     /// bytes of a character cut short are read as one U+FFFD.
     ///

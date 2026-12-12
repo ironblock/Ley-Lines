@@ -695,7 +695,7 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
                     );
                     continue;
                 };
-                if entry.is_empty() {
+                if entry.trim().is_empty() {
                     problem("instead", "`instead` has an empty name".into());
                     continue;
                 }
@@ -1285,6 +1285,7 @@ mod tests {
         for (instead, refusal) in [
             ("[]", "instead"),
             ("[\"\"]", "instead"),
+            ("[\"   \"]", "instead"),
             ("[\"drill\", \"\"]", "instead"),
             ("[\" drill\"]", "text"),
             ("[\"dri\\u001bll\"]", "text"),

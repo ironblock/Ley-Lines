@@ -12,11 +12,11 @@ This file lists the changes in each version of `ley` that a user can see, newest
 ### Changed
 
 - `ley terms` leaves out a row with `instead`. The old name is usually a plain word, and such a row would print wherever that word appears. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
-- `ley terms` finds a name with "s" or "es" added to its last word, so "stage" is found in "stages", and "API" in "APIs". Before, it found no plural. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `ley terms` finds a name in its plural, so "stage" is found in "stages", "box" in "boxes", and "glossary" in "glossaries". Before, it found no plural. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
 
 ### Documentation
 
-- `README.md` has a part on names. It says what a name is and how to look for a word before you pick it. It also says how to keep a row for a retired name. `AGENTS.md` asks for the same look before a new name. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `README.md` has a part on names. It says what a name is and how to look up a word. It also says how to keep a row for an old name. `AGENTS.md` asks for the same look. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
 
 ## [0.2.3] - 2026-12-11
 

@@ -173,7 +173,7 @@ shows = "…"
 | `name` | The term a reader would look up. Several rows may share a name. |
 | `is` | What the thing is. `ley` prints "*name* is *is*." A row with `is` needs `said`. |
 | `said` | Who said so, and when. |
-| `instead` | The names used in its place, as a list on one line: `instead = ["drill", "disc"]`. A row with `instead` is a retired name that keeps its meaning, and it needs `is`. `ley show` adds "Used in its place: *names*." `ley terms` leaves the row out. |
+| `instead` | The names used in its place, as a list: `instead = ["drill", "disc"]`. A row with `instead` is a retired name that keeps its meaning, and it needs `is`. `ley show` adds "Used in its place: *names*." `ley terms` leaves the row out. |
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
@@ -318,9 +318,11 @@ Turkish has a dotted "i" and a dotless "ı", and writes the capital of "ı" as "
 
 A name with a capital letter can also be a word, such as "Bridge". It is found wherever a sentence or a heading starts with that word.
 
-A name is also found with "s" or "es" added to its last word, so "stage" is found in "stages", and "API" in "APIs".
+A name is also found in its plural, as its last word takes it. A plural adds "s", as in "stages", and "APIs" for "API". A plural adds "es" after "s", "x", "z", "ch" or "sh", as in "boxes". A plural is "ies" for a "y" that follows a letter that is not a vowel, so "glossary" is found in "glossaries".
 
-Another form is not found: "stage" is not found in "staged". A name that is found only as written takes only a lower-case "s" or "es". So "API" is not found in "APIS". The rule adds no check of meaning: the name "stag" is found in "stages".
+Another form is not found: "stage" is not found in "staged". A name that is found only as written takes only a lower-case ending, so "API" is not found in "APIS".
+
+Some false matches stay. The name "us" is found in "uses", and "new" in "news".
 
 A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found either.
 
@@ -562,7 +564,9 @@ A row defines a name. A name is a word that the project made up. Or it is a word
 
 A word used in its ordinary sense gets no row. Names that live in code are covered by the rows in the next part.
 
-Before you pick a new name, look for it. `git grep -l -i -w WORD` should find no file, or almost none. The word should not already be a command, a flag or a key of the project's own tools.
+Before you pick a new name, look for it, and for its plurals. For "stage", run `git grep -l -i -w -e stage -e stages`.
+
+The search should find no file, or almost none. For a word that ends in "y", add the form with "ies": `-e glossary -e glossaries`. For a word that ends in "s", "x", "z", "ch" or "sh", add the form with "es": `-e box -e boxes`. The word should not already be a command, a flag or a key of the project's own tools.
 
 When you rename, the front pages use the new name, and old notes keep the old one. The glossary keeps a row for the old name, with `instead`:
 
