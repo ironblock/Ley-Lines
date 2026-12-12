@@ -16,7 +16,8 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Documentation
 
-- `README.md` has a part on names. It says what a name is and how to look up a word. It also says how to keep a row for an old name. `AGENTS.md` asks for the same look. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `README.md` has a part on names. It says what a name is and how to look up a word. It also says how to keep a row for an old name. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `AGENTS.md` asks that a new name be looked up first, with `git grep`. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
 
 ## [0.2.3] - 2026-12-11
 
