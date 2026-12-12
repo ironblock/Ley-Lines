@@ -14,7 +14,7 @@ Or the program rejects the command, and the row says so with `rejects` (see [A c
 
 The row stores the command. It never stores what the command printed. So what a reader sees is the place as it is now, not as it was when the row was written. When a command stops showing what its row says, `ley check` reports the row.
 
-To install `ley`, see [Building](#building). To start a glossary, write rows like the ones in the section "An example" in a file named `GLOSSARY.toml`, and run `ley check` in its directory. [The file](docs/writing.md#the-file) says what a row may hold.
+To install `ley`, see [Building](#building). To start a glossary, write rows like the ones in the section "An example" in a file named `GLOSSARY.toml`, and run `ley check` in its directory. The section [The file](docs/writing.md#the-file) says what a row may hold.
 
 ## An example
 
@@ -103,11 +103,11 @@ How to use a tool is a different kind of fact. Such a fact is true wherever the 
 
 | command | what it does |
 |---|---|
-| [`ley show`](docs/show.md) | Lists every name in the glossary. |
+| `ley show` | Lists every name in the glossary. |
 | [`ley show <name>`](docs/show.md) | Prints the rows with that name. If no row has exactly that name, see [what it prints then](docs/show.md). Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
 | [`ley terms <path>`](docs/terms.md) | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. `ley terms` is for a hook. Runs nothing. |
 | [`ley check`](docs/check.md) | Runs each row's command and compares what it shows with what the row says. |
-| [`ley since`](docs/since.md) | Walks back through git history and records, for each row, a commit at which it held, and a date, as rule 10 says. `ley since` removes the date of a row that does not hold now. |
+| [`ley since`](docs/since.md) | Walks back through git history and records, for each row, a commit at which it held, and a date, as [rule 10](docs/since.md#rule-10-what-a-row-records) says. `ley since` removes the date of a row that does not hold now. |
 | [`ley shapes`](docs/check.md#what-ley-check-will-run) | Lists the commands `ley check` will run. |
 | [`ley rules`](docs/rules.md) | Prints the rules a glossary follows. |
 
@@ -119,6 +119,8 @@ How to use a tool is a different kind of fact. Such a fact is true wherever the 
 - [The rules](docs/rules.md) that a glossary follows.
 - [A command its program rejects](docs/rejects.md), and a row that says so.
 - [Where `ley` looks for the glossary](docs/where-ley-looks.md), and what it will not read.
+- What [`ley show`](docs/show.md) prints when no row has exactly the name asked for.
+- [`ley terms`](docs/terms.md), [`ley check`](docs/check.md) and [`ley since`](docs/since.md), each on a page of its own.
 
 ## Status
 

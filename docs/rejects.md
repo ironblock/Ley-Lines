@@ -59,7 +59,7 @@ The message then quotes the rejection's line, not the warning, and says it is no
 
 The two rows together show the program's reason. `ley` does not check that the second row is there. For a row that holds, `ley check -v` prints every line the program said that is not blank.
 
-`ley since` dates a row with `rejects` as rule 10 says for any row. The walk goes back, commit by commit, while the program rejects the command. The walk ends at the first commit that it reaches where that is not so. For example, the walk ends at a commit where:
+`ley since` dates a row with `rejects` as [rule 10](since.md#rule-10-what-a-row-records) says for any row. The walk goes back, commit by commit, while the program rejects the command. The walk ends at the first commit that it reaches where that is not so. For example, the walk ends at a commit where:
 
 - a path the row names was not there yet, so the program was not started.
 - a rule file given with `-r` had another form.

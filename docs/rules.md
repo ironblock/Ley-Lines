@@ -1,6 +1,6 @@
 # The rules
 
-A glossary follows ten rules. `ley` keeps some of them by refusing a glossary that breaks them. And `ley check` reports a row that breaks others: a row that restates, is not checked, or could not run. No program can keep some of them.
+A glossary follows ten rules. `ley` keeps some of them by refusing a glossary that breaks them. And [`ley check`](check.md) reports a row that breaks others: a row that restates, is not checked, or could not run. No program can keep some of them.
 
 Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`](../fixtures): a small file that earns that refusal and says why.
 
@@ -28,4 +28,4 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
 9. **fail loud.** A row that could not be run is reported as such. The row is never counted as holding, and never passed over.
 10. **earliest known.** A row may carry a commit at which it held, and a date. `ley since` walks back through history from the current commit, along first parents.
 
-    [`ley since`](since.md#what-a-row-records) says where the walk stops, and what a row then records.
+    [The page on `ley since`](since.md#rule-10-what-a-row-records) says where the walk stops, and what a row then records.

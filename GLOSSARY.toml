@@ -315,8 +315,5 @@ said = [
 
 [[row]]
 name = "earliest known"
-is = "the rule that a row's date and commit come from `ley since`, by the cases that `docs/since.md` gives"
-said = [
-  { by = "Claude Opus 5.5", on = 2026-12-11 },
-  { by = "Corey Vixie", on = 2026-12-11 },
-]
+is = "the rule that a row's date and commit come from `ley since`"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-12 }]

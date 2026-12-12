@@ -8,7 +8,7 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 Those fetched files are the only things a walk adds to the repository.
 
-## What a row records
+## Rule 10: what a row records
 
 For each row, the walk stops at the newest commit at which the row did not hold. The oldest commit it reached at which the row held is the found commit.
 

@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ley_lines::{command, rules};
 
@@ -192,8 +192,11 @@ fn anchors(text: &str) -> BTreeSet<String> {
     for line in text.lines() {
         if line.trim_start().starts_with("```") {
             fenced = !fenced;
-        } else if !fenced && line.starts_with('#') {
-            found.insert(anchor(line));
+        } else if !fenced {
+            let hashes = line.len() - line.trim_start_matches('#').len();
+            if (1..=6).contains(&hashes) && line[hashes..].starts_with(' ') {
+                found.insert(anchor(line));
+            }
         }
     }
     found
@@ -201,8 +204,27 @@ fn anchors(text: &str) -> BTreeSet<String> {
 
 #[test]
 fn each_link_between_the_pages_leads_somewhere() {
+    let root = repository().canonicalize().unwrap();
     let mut followed = 0;
-    for (page, text) in pages() {
+    let mut read = pages();
+    for other in ["AGENTS.md", "CONTRIBUTING.md", "SECURITY.md"] {
+        read.push((
+            other.to_string(),
+            fs::read_to_string(repository().join(other)).unwrap(),
+        ));
+    }
+    for (page, text) in read {
+        // A link written as `[text][label]` would not be followed here.
+        let mut fenced = false;
+        for line in text.lines() {
+            if line.trim_start().starts_with("```") {
+                fenced = !fenced;
+            }
+            assert!(
+                fenced || !(line.starts_with('[') && line.contains("]: ")),
+                "{page} defines a link label, which this test does not follow: {line}"
+            );
+        }
         let dir = repository().join(&page).parent().unwrap().to_path_buf();
         for (_, rest) in text.match_indices("](").map(|(i, _)| text.split_at(i + 2)) {
             let Some(target) = rest.split(')').next() else {
@@ -219,6 +241,24 @@ fn each_link_between_the_pages_leads_somewhere() {
                 assert!(
                     file.exists(),
                     "{page} links to {target}, which is not there"
+                );
+                // GitHub reads a link from the page's place in the repository, and
+                // a `..` above the root leads nowhere there.
+                let mut depth = Path::new(&page).components().count() - 1;
+                for part in Path::new(path).components() {
+                    match part {
+                        std::path::Component::ParentDir => {
+                            assert!(depth > 0, "{page} links to {target}, above the repository");
+                            depth -= 1;
+                        }
+                        std::path::Component::Normal(_) => depth += 1,
+                        _ => {}
+                    }
+                }
+                let real = file.canonicalize().unwrap();
+                assert!(
+                    real.starts_with(&root) && !real.starts_with(root.join("target")),
+                    "{page} links to {target}, which is not a file of this repository"
                 );
                 let linked = if file.is_file() {
                     fs::read_to_string(&file).unwrap_or_default()

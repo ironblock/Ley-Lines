@@ -26,7 +26,7 @@ shows = "…"
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
 | `count` | How many results the command shows. `count` goes with `shows`. The value is 1 when `count` is left out. The value may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
-| `since`, `sha` | A commit at which the row held, and a date, as rule 10 says. `ley since` writes them. A date it finds is the day of the commit's committer date, in UTC, not of its author date. A date that rule 10 keeps can be older than the commit beside it. |
+| `since`, `sha` | A commit at which the row held, and a date, as [rule 10](since.md#rule-10-what-a-row-records) says. `ley since` writes them. A date it finds is the day of the commit's committer date, in UTC, not of its author date. A date that [rule 10](since.md#rule-10-what-a-row-records) keeps can be older than the commit beside it. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
 
@@ -79,11 +79,11 @@ shows = "the constant that declares this config key"
 
 With no `count`, the row says 1 result. So it checks one name: that the code declares it, once. If the key in the command is misspelled, the command finds nothing, and the row differs.
 
-A text search, such as `rg -F -w cutoff_hour services`, is the wrong command. The text search also counts every other line that holds the key, such as a use written as a string, a comment or a test. `ast-grep outline --match` suits a symbol's own name, written with `^` and `$`, as in the example's row for `interface Stage`: `--match '^Stage$'`.
+A text search, such as `rg -F -w cutoff_hour services`, is the wrong command. The text search also counts every other line that holds the key, such as a use written as a string, a comment or a test. `ast-grep outline --match` suits a symbol's own name, written with `^` and `$`, as in the row of [the example](../README.md#an-example) for `interface Stage`: `--match '^Stage$'`.
 
 `ast-grep outline --match` does not suit a key written as a string. With `^` and `$`, it finds nothing. Without them, it can also find a function whose first line uses the key.
 
-`ley` knows a name only when it has a row. `ley show batch_size` finds no row, though the example's code declares that key. So a key added to the code stays unknown, and a key removed from it is caught only if it had a row. No pattern finds a name that the code builds as it runs.
+`ley` knows a name only when it has a row. `ley show batch_size` finds no row, though the code of [the example](../README.md#an-example) declares that key. So a key added to the code stays unknown, and a key removed from it is caught only if it had a row. No pattern finds a name that the code builds as it runs.
 
 For those names, the project can commit a list of them. The project can also have its CI write the list again, and fail when that changes the list. A row then searches the list, as `rg -n -F -x retry_ingest keys.txt` does for a list with one name on each line. If that CI did not run, the row holds on a list that is out of date.
 
