@@ -296,9 +296,11 @@ fn plural_stems(names: &Names, word: &str, found: &mut [Option<u32>; 3], stem: &
         found[0] = id(base);
     }
     if let Some(base) = word.strip_suffix("es") {
+        // The name's own ending may be in capitals, as in "OSes".
+        let lower = base.to_lowercase();
         if ["s", "x", "z", "ch", "sh"]
             .iter()
-            .any(|end| base.ends_with(end))
+            .any(|end| lower.ends_with(end))
         {
             found[1] = id(base);
         }
@@ -307,7 +309,8 @@ fn plural_stems(names: &Names, word: &str, found: &mut [Option<u32>; 3], stem: &
         if base
             .chars()
             .next_back()
-            .is_some_and(|c| !matches!(c, 'a' | 'e' | 'i' | 'o' | 'u'))
+            .map(|c| c.to_ascii_lowercase())
+            .is_some_and(|c| c.is_alphabetic() && !matches!(c, 'a' | 'e' | 'i' | 'o' | 'u'))
         {
             stem.clear();
             stem.push_str(base);
@@ -684,6 +687,8 @@ mod tests {
         assert!(finds("buzz", "buzzes"));
         assert!(finds("batch", "batches"));
         assert!(finds("dish", "dishes"));
+        assert!(finds("OS", "two OSes"));
+        assert!(finds("SSH", "the SSHes"));
         // "ies" follows a "y" after a letter that is not a vowel.
         assert!(finds("glossary", "all glossaries"));
         assert!(finds("query", "QUERIES"));
@@ -692,6 +697,7 @@ mod tests {
         assert!(!finds("key", "keies"));
         assert!(!finds("toy", "toies"));
         assert!(!finds("glossar", "glossaries"));
+        assert!(!finds("2y", "2ies"));
         // Some false matches stay.
         assert!(finds("us", "uses"));
         assert!(finds("new", "news"));
