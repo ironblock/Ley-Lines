@@ -1,0 +1,7 @@
+# refused: instead
+# `instead` names what is used in place of a name that a row defines, so it needs `is`.
+[[row]]
+name = "task"
+run = "rg -n -w task src"
+shows = "the lines that mention task"
+instead = ["drill"]

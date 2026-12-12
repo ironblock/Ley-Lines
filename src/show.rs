@@ -34,6 +34,12 @@ pub fn select<'a>(glossary: &'a Glossary, query: &str) -> Vec<&'a Row> {
 pub fn defined(row: &Row) -> Option<String> {
     let definition = row.definition()?;
     let mut out = format!("{} is {}.\n", row.name, definition.is);
+    if !definition.instead.is_empty() {
+        out.push_str(&format!(
+            "  Used in its place: {}.\n",
+            definition.instead.join(", ")
+        ));
+    }
     // One source, one line. A name is still free text, and can be worded to read
     // as two people. What stops that is a reader of the glossary itself, where
     // the name sits between its own quotes.

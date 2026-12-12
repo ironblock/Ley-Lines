@@ -26,6 +26,8 @@ A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
   name    the term a reader would look up
   is      what the thing is; it needs `said`
   said    who said so, and when
+  instead the names used in its place: `instead = [\"drill\", \"disc\"]`.
+          A row with `instead` is a retired name, and `ley terms` leaves it out
   run     a command; `ley shapes` lists the commands `ley check` will run
   shows   what kind of thing the command shows, not the thing itself;
           it completes the sentence \"it will show you …\"
@@ -114,8 +116,9 @@ enum Cmd {
     /// "i" and the dotless "ı" count as one, so "kil" is found in "kıl". A name that
     /// writes a letter and its accent as one character is not found where the text
     /// writes them as two, and the other way round. Each run of white space counts as
-    /// one space, so a name of two words is found across a line break. There is no rule
-    /// for plurals: "stage" is not found in "stages", and "API" is not found in "APIs".
+    /// one space, so a name of two words is found across a line break. A name is also found
+    /// with "s" or "es" added to its last word: "stage" is found in "stages", and "API" in
+    /// "APIs". A row that has `instead`, a retired name, is left out.
     /// A byte that is not UTF-8 is read as U+FFFD, which is not part of a word, and the
     /// bytes of a character cut short are read as one U+FFFD.
     ///

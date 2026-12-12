@@ -1,0 +1,7 @@
+# refused: instead
+# Each entry of `instead` is a name, and an empty entry is not one.
+[[row]]
+name = "task"
+is = "a word not used here"
+said = [{ by = "maintainer", on = 2026-12-11 }]
+instead = ["drill", ""]

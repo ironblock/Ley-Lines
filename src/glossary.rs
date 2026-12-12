@@ -21,15 +21,15 @@ pub const NAME: &str = "GLOSSARY.toml";
 pub const OLDER_NAME: &str = "ley.toml";
 
 /// Every key a row may carry, in the order they are usually written.
-pub const KEYS: [&str; 9] = [
-    "name", "is", "said", "run", "shows", "rejects", "count", "since", "sha",
+pub const KEYS: [&str; 10] = [
+    "name", "is", "said", "instead", "run", "shows", "rejects", "count", "since", "sha",
 ];
 
 /// Every reason `parse` refuses a glossary: its refusals. Each has at least one file
 /// in `fixtures/invalid`, whose first line names it. A refusal is not one of the
 /// rules of the README. Some refusals carry out a rule, as `stored-output` carries out
 /// "no stored output", and some rules no program can check.
-pub const REFUSALS: [&str; 14] = [
+pub const REFUSALS: [&str; 15] = [
     "toml",
     "top-level",
     "layout",
@@ -44,6 +44,7 @@ pub const REFUSALS: [&str; 14] = [
     "count",
     "source",
     "since",
+    "instead",
 ];
 
 #[derive(Debug, Clone)]
@@ -103,6 +104,8 @@ impl Row {
 pub struct Definition {
     pub is: String,
     pub said: Vec<Source>,
+    /// The names used in its place, for a retired name. Empty for a name in use.
+    pub instead: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -678,6 +681,40 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         ),
     }
 
+    let mut instead = Vec::new();
+    match table.get("instead") {
+        None => {}
+        Some(Value::Array(names)) if !names.is_empty() => {
+            for entry in names {
+                let Value::String(entry) = entry else {
+                    problem(
+                        "type",
+                        "`instead` is a list of names, each in quotes: \
+                         `instead = [\"drill\", \"disc\"]`"
+                            .into(),
+                    );
+                    continue;
+                };
+                if entry.is_empty() {
+                    problem("instead", "`instead` has an empty name".into());
+                    continue;
+                }
+                match check_text(entry) {
+                    Ok(entry) => instead.push(entry),
+                    Err(fault) => problem("text", format!("`instead` has a name that {fault}")),
+                }
+            }
+        }
+        Some(Value::Array(_)) => problem(
+            "instead",
+            "`instead` is empty: it names what is used in its place".into(),
+        ),
+        Some(_) => problem(
+            "type",
+            "`instead` is a list of names: `instead = [\"drill\", \"disc\"]`".into(),
+        ),
+    }
+
     let since = match table.get("since") {
         None => None,
         Some(Value::Datetime(when)) => match date(when) {
@@ -768,6 +805,14 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
                 .into(),
         );
     }
+    if has("instead") && !has("is") {
+        problem(
+            "instead",
+            "`instead` needs `is`: a retired name is a definition, and `instead` names \
+             what is used in its place"
+                .into(),
+        );
+    }
     if has("said") && !has("is") {
         problem(
             "source",
@@ -791,7 +836,7 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         return None;
     }
 
-    let definition = is.map(|is| Definition { is, said });
+    let definition = is.map(|is| Definition { is, said, instead });
     let says = match (shows, rejects) {
         (Some(shows), _) => Some(Says::Shows {
             shows,
@@ -831,28 +876,35 @@ fn text(table: &Table, key: &str, line: usize, problems: &mut Vec<Problem>) -> O
             return None;
         }
     };
-    let fault = if value.is_empty() {
-        Some("is empty".to_string())
+    match check_text(value) {
+        Ok(value) => Some(value),
+        Err(fault) => {
+            problems.push(Problem::new(line, "text", format!("`{key}` {fault}")));
+            None
+        }
+    }
+}
+
+/// The rules for text: one line, with no space at either end, no control character, no
+/// space but the plain one, and no character that a reader cannot see. Err says what is
+/// wrong, to follow a key's name.
+fn check_text(value: &str) -> Result<String, String> {
+    if value.is_empty() {
+        Err("is empty".to_string())
     } else if value.trim() != value {
-        Some("starts or ends with a space".to_string())
+        Err("starts or ends with a space".to_string())
     } else {
         // A new line would let a row forge a second row when it is printed. A control
         // character can rewrite what a terminal shows. A change of direction can make
         // a command read as another command.
-        value.chars().find(|c| hidden(*c)).map(|c| {
-            format!(
+        match value.chars().find(|c| hidden(*c)) {
+            Some(c) => Err(format!(
                 "holds U+{:04X}: text is one line, with no control character, no space \
                  but the plain one, and no character that a reader cannot see",
                 c as u32
-            )
-        })
-    };
-    match fault {
-        Some(fault) => {
-            problems.push(Problem::new(line, "text", format!("`{key}` {fault}")));
-            None
+            )),
+            None => Ok(value.to_string()),
         }
-        None => Some(value.clone()),
     }
 }
 
@@ -1220,6 +1272,40 @@ pub fn record_since(text: &str, updates: &[(usize, Option<Since>)]) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instead_is_read_and_held_to_the_rules_of_text() {
+        let row = |instead: &str| {
+            format!(
+                "[[row]]\nname = \"a\"\nis = \"b\"\nsaid = [{{ by = \"m\", on = 2026-12-11 }}]\ninstead = {instead}\n"
+            )
+        };
+        let rows = parse(&row("[\"drill\", \"disc\"]")).unwrap();
+        assert_eq!(rows[0].definition().unwrap().instead, ["drill", "disc"]);
+        for (instead, refusal) in [
+            ("[]", "instead"),
+            ("[\"\"]", "instead"),
+            ("[\"drill\", \"\"]", "instead"),
+            ("[\" drill\"]", "text"),
+            ("[\"dri\\u001bll\"]", "text"),
+            ("[1]", "type"),
+            ("\"drill\"", "type"),
+        ] {
+            let problems = parse(&row(instead)).unwrap_err();
+            let refusals: Vec<&str> = problems.iter().map(|p| p.refusal).collect();
+            assert_eq!(refusals, [refusal], "{instead}");
+        }
+        let problems =
+            parse("[[row]]\nname = \"a\"\nrun = \"rg x src\"\nshows = \"x\"\ninstead = [\"b\"]\n")
+                .unwrap_err();
+        assert_eq!(problems.len(), 1);
+        assert_eq!(problems[0].refusal, "instead");
+        // A row without `instead` has none.
+        let rows =
+            parse("[[row]]\nname = \"a\"\nis = \"b\"\nsaid = [{ by = \"m\", on = 2026-12-11 }]\n")
+                .unwrap();
+        assert!(rows[0].definition().unwrap().instead.is_empty());
+    }
 
     #[test]
     fn rejects_is_read_and_held_to_the_rules_of_text() {

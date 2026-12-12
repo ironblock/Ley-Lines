@@ -3231,11 +3231,11 @@ fn terms_never_prints_a_word_of_the_text() {
 #[test]
 fn terms_prints_nothing_and_exits_with_0_when_no_name_appears() {
     let (_holder, dir) = example();
-    // "Quillon" has a capital, so it is found only as written. No rule finds a plural.
+    // "Quillon" has a capital, so it is found only as written. "Brimstoned" is not a plural.
     // Larkspur has no row.
     fs::write(
         dir.join("notes.txt"),
-        "quillon, QUILLON, Brimstones, Larkspur",
+        "quillon, QUILLON, Brimstoned, Larkspur",
     )
     .unwrap();
     let output = ley(&dir, &["terms", "notes.txt"]);
@@ -3266,7 +3266,7 @@ fn terms_finds_a_name_in_lower_case_in_any_case_and_across_a_line_break() {
     // Not as part of a longer word.
     fs::write(
         holder.path().join("notes.txt"),
-        "the nightly runs, the nightly run_id",
+        "the nightly runner, the nightly run_id",
     )
     .unwrap();
     assert_eq!(stdout(&ley(holder.path(), &["terms", "notes.txt"])), "");
@@ -3672,4 +3672,48 @@ fn terms_reads_a_large_text_in_little_memory() {
     }
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(stdout(&output), BRIMSTONE);
+}
+
+/// A glossary with a retired name, and a name in use.
+const RETIRED: &str = "[[row]]
+name = \"task\"
+is = \"a word not used here: it was a test case\"
+said = [{ by = \"maintainer\", on = 2026-12-11 }]
+instead = [\"drill\", \"disc\"]
+
+[[row]]
+name = \"drill\"
+is = \"one test case\"
+said = [{ by = \"maintainer\", on = 2026-12-11 }]
+";
+
+#[test]
+fn show_prints_what_is_used_in_place_of_a_retired_name() {
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    fs::write(holder.path().join("GLOSSARY.toml"), RETIRED).unwrap();
+    let output = ley(holder.path(), &["show", "task"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "task is a word not used here: it was a test case.\n  Used in its place: drill, disc.\n  Said by maintainer on 2026-12-11.\n"
+    );
+}
+
+#[test]
+fn terms_leaves_out_a_retired_name_and_finds_a_plural() {
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join(".git")).unwrap();
+    fs::write(holder.path().join("GLOSSARY.toml"), RETIRED).unwrap();
+    fs::write(
+        holder.path().join("notes.txt"),
+        "a task, two tasks and drills",
+    )
+    .unwrap();
+    let output = ley(holder.path(), &["terms", "notes.txt"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "drill is one test case.\n  Said by maintainer on 2026-12-11.\n"
+    );
 }

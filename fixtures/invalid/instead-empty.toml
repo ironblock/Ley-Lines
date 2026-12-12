@@ -1,0 +1,7 @@
+# refused: instead
+# `instead` with no name says nothing about what is used in its place.
+[[row]]
+name = "task"
+is = "a word not used here"
+said = [{ by = "maintainer", on = 2026-12-11 }]
+instead = []

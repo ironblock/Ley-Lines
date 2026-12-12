@@ -93,6 +93,7 @@ fn rows_quoted_in_the_readme_are_rows_of_a_real_glossary() {
         "GLOSSARY.toml",
         "examples/pipeline/GLOSSARY.toml",
         "fixtures/rejection/ley.toml",
+        "fixtures/valid/retired-name.toml",
     ]
     .map(|path| fs::read_to_string(repository().join(path)).unwrap())
     .join("\n");

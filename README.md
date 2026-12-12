@@ -173,6 +173,7 @@ shows = "…"
 | `name` | The term a reader would look up. Several rows may share a name. |
 | `is` | What the thing is. `ley` prints "*name* is *is*." A row with `is` needs `said`. |
 | `said` | Who said so, and when. |
+| `instead` | The names used in its place, as a list on one line: `instead = ["drill", "disc"]`. A row with `instead` is a retired name that keeps its meaning, and it needs `is`. `ley show` adds "Used in its place: *names*." `ley terms` leaves the row out. |
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
@@ -315,7 +316,15 @@ Turkish has a dotted "i" and a dotless "ı", and writes the capital of "ı" as "
 
 `ley terms` is not a check. `ley terms` does not say whether a text uses a name in the glossary's sense. A name in lower case is found in its plain sense too, and in code. This repository's glossary defines "result", and `ley terms` finds it in each Rust file that names `Result`.
 
-A name with a capital letter can also be a word, such as "Bridge". It is found wherever a sentence or a heading starts with that word. There is no rule for plurals or other forms, so "stage" is not found in "stages", and "API" is not found in "APIs". A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found either.
+A name with a capital letter can also be a word, such as "Bridge". It is found wherever a sentence or a heading starts with that word.
+
+A name is also found with "s" or "es" added to its last word, so "stage" is found in "stages", and "API" in "APIs".
+
+Another form is not found: "stage" is not found in "staged". A name that is found only as written takes only a lower-case "s" or "es". So "API" is not found in "APIS". The rule adds no check of meaning: the name "stag" is found in "stages".
+
+A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found either.
+
+`ley terms` leaves out a row with `instead`, a retired name. The old name is usually a plain word, and the row would print wherever that word appears. `ley show <name>` still prints it.
 
 A row with only a command is left out, and so is the command of a row that has both. `ley show <name>` prints them. `ley terms` runs nothing, and never prints a word of the file it reads. `ley terms` prints only the glossary's own text, in sentences that `ley` writes.
 
@@ -546,6 +555,24 @@ The example's rejection is a fact about ast-grep, not about this place, so by [W
 A fact belongs in a glossary if it is about one particular place and would be false, or mean nothing, anywhere else. Examples are what a codename refers to, where an interface is defined, which stages a pipeline has, and which line raises an error.
 
 How to use a tool is a different kind of fact. Such a fact is true wherever the tool is installed. Such facts are the subject of a sibling project, [Kung Fu](https://github.com/ironblock/Kung-Fu).
+
+### Names
+
+A row defines a name. A name is a word that the project made up. Or it is a word that the project took for one meaning, which a reader could not guess from plain English or common technical use.
+
+A word used in its ordinary sense gets no row. Names that live in code are covered by the rows in the next part.
+
+Before you pick a new name, look for it. `git grep -l -i -w WORD` should find no file, or almost none. The word should not already be a command, a flag or a key of the project's own tools.
+
+When you rename, the front pages use the new name, and old notes keep the old one. The glossary keeps a row for the old name, with `instead`:
+
+```toml
+[[row]]
+name = "task"
+is = "a word not used here: it was a test case"
+said = [{ by = "maintainer", on = 2026-12-11 }]
+instead = ["drill", "disc"]
+```
 
 ### Names that live in code
 

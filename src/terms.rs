@@ -13,7 +13,8 @@
 //! such as a soft hyphen, is passed over, but for three (see `passed_over`). A name
 //! with a capital letter is found only as written. A name with none is found in any
 //! case, one letter for one letter (see `fold`). Each run of white space counts as one
-//! space, in the text and in the name. There is no rule for plurals.
+//! space, in the text and in the name. A name is also found with "s" or "es" added to its
+//! last word, so "stage" is found in "stages", and "API" in "APIs".
 //!
 //! The glossary may hold thousands of names, and the text may be megabytes long. So both
 //! are read as tokens: a run of characters of a word, or one other character, with a run
@@ -97,6 +98,12 @@ pub fn read(glossary: &Glossary, mut text: impl Read) -> io::Result<Vec<&Row>> {
         kept = rest.len();
         buffer.copy_within(end - kept..end, 0);
     }
+}
+
+/// True for a definition of a name in use. A retired name, a row with `instead`, is left
+/// out: its name is usually a plain word, and the row would print wherever the word is.
+fn live(row: &Row) -> bool {
+    row.definition().is_some_and(|d| d.instead.is_empty())
 }
 
 /// What `ley terms` prints for the rows: each one's definition as `ley show` prints it,
@@ -273,6 +280,9 @@ impl Tokenizer {
     }
 }
 
+/// What a plural adds to a name: "stage" and "stages", "box" and "boxes".
+const PLURALS: [&str; 2] = ["s", "es"];
+
 /// Where the names found only as written start, in the tree of `Names`.
 const AS_WRITTEN: u32 = 0;
 /// Where the names with no capital letter start. They are found in any case.
@@ -406,8 +416,30 @@ impl Walks {
                 (as_written, folded)
             }
         };
+        // For a word, the same word without a final "s" or "es": a name that ends here
+        // is found in its plural. It only ever ends a name, so no walk goes on from it.
+        let mut plural_as_written = [None; 2];
+        let mut plural_folded = [None; 2];
+        if let (true, Some(token)) = (word, token) {
+            for (i, suffix) in PLURALS.into_iter().enumerate() {
+                if let Some(stem) = token.strip_suffix(suffix).filter(|stem| !stem.is_empty()) {
+                    plural_as_written[i] = names.tokens.get(stem).copied();
+                }
+                if let Some(stem) = self
+                    .folded
+                    .strip_suffix(suffix)
+                    .filter(|stem| !stem.is_empty())
+                {
+                    plural_folded[i] = names.tokens.get(stem).copied();
+                }
+            }
+        }
         self.next.clear();
-        if as_written.is_none() && folded.is_none() {
+        if as_written.is_none()
+            && folded.is_none()
+            && plural_as_written.iter().all(Option::is_none)
+            && plural_folded.iter().all(Option::is_none)
+        {
             // No name has this token, so every walk ends here.
             self.live.clear();
             return;
@@ -423,6 +455,17 @@ impl Walks {
                 true => folded,
                 false => as_written,
             };
+            let plurals = match any_case {
+                true => plural_folded,
+                false => plural_as_written,
+            };
+            for id in plurals.into_iter().flatten() {
+                if let Some(&next) = names.next.get(&(node, id)) {
+                    for &name in &names.ends[next as usize] {
+                        self.found[name] = true;
+                    }
+                }
+            }
             let Some(&next) = id.and_then(|id| names.next.get(&(node, id))) else {
                 continue;
             };
@@ -465,18 +508,15 @@ impl<'a> Finder<'a> {
     fn new(glossary: &'a Glossary) -> Finder<'a> {
         let mut index = HashMap::new();
         let mut names = Names::new();
-        for row in glossary
-            .rows
-            .iter()
-            .filter(|row| row.definition().is_some())
-        {
+        for row in glossary.rows.iter().filter(|row| live(row)) {
             if !index.contains_key(row.name.as_str()) {
                 index.insert(row.name.as_str(), names.add(&row.name));
             }
         }
         Finder {
             glossary,
-            tokens: Tokenizer::new(names.longest),
+            // A word may be a name's last word and a plural suffix, so keep two more characters.
+            tokens: Tokenizer::new(names.longest + 2),
             walks: Walks::new(&names),
             names,
             index,
@@ -499,9 +539,7 @@ impl<'a> Finder<'a> {
         self.glossary
             .rows
             .iter()
-            .filter(|row| {
-                row.definition().is_some() && self.walks.found[self.index[row.name.as_str()]]
-            })
+            .filter(|row| live(row) && self.walks.found[self.index[row.name.as_str()]])
             .collect()
     }
 }
@@ -603,10 +641,46 @@ mod tests {
     }
 
     #[test]
+    fn a_name_is_found_with_s_or_es_added() {
+        assert!(finds("stage", "two stages"));
+        assert!(finds("stage", "STAGES"));
+        assert!(finds("box", "three boxes."));
+        assert!(finds("API", "the APIs"));
+        // A name with a capital is found only as written, so only a lower-case "s" counts.
+        assert!(!finds("API", "the APIS"));
+        assert!(!finds("API", "the apis"));
+        assert!(finds("Quillon", "the Quillons"));
+        // A name of two words takes the plural on its last word.
+        assert!(finds("package manager", "all package managers"));
+        assert!(finds("package manager", "all Package\nManagers"));
+        assert!(!finds("package manager", "all packages manager"));
+        assert!(finds("Package Manager", "the Package Managers"));
+        // Nothing else is added, and a plural is still not part of a longer word.
+        assert!(!finds("stage", "stagely"));
+        assert!(!finds("stage", "stages_id"));
+        assert!(!finds("stage", "substages"));
+        assert!(!finds("stage", "stageses"));
+        // A name that ends with a character that is not part of a word takes no plural.
+        assert!(!finds("c++", "c++s"));
+        assert!(finds("stage", "stage-s"));
+    }
+
+    #[test]
+    fn a_retired_name_is_left_out() {
+        let text = "[[row]]\nname = \"task\"\nis = \"not used\"\nsaid = [{ by = \"a\", on = 2026-12-11 }]\ninstead = [\"drill\"]\n\n[[row]]\nname = \"drill\"\nis = \"a test case\"\nsaid = [{ by = \"a\", on = 2026-12-11 }]\n";
+        let glossary = glossary_of(&[text.to_string()]);
+        let names: Vec<_> = named(&glossary, "a task and a drill")
+            .into_iter()
+            .map(|row| row.name.clone())
+            .collect();
+        assert_eq!(names, ["drill"]);
+    }
+
+    #[test]
     fn a_name_is_found_only_as_a_whole_word() {
         // A letter, a digit or `_` on either side: not found.
         for text in [
-            "task_id", "_task", "tasks", "subtask", "task2", "2task", "taské", "étask", "taskя",
+            "task_id", "_task", "tasked", "subtask", "task2", "2task", "taské", "étask", "taskя",
             "中task",
         ] {
             assert!(!finds("task", text), "{text}");
@@ -638,6 +712,7 @@ mod tests {
         assert!(!finds("v2", "2v2"));
         assert!(finds("v2", "v2."));
         assert!(!finds("task", "task²"));
+        // A plural is a whole word too: see `a_name_is_found_with_s_or_es_added`.
         // So are `_` and the other connectors, and the joiners that some scripts need.
         for text in ["task‿x", "task＿", "task\u{200d}", "\u{200c}task"] {
             assert!(!finds("task", text), "{text:?}");

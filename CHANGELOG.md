@@ -4,6 +4,20 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+### Added
+
+- A row may have the key `instead`, a list of the names used in its place. A row with `instead` is a retired name. `ley show` prints it with the line "Used in its place: …". (PR_LINK)
+- `ley` refuses a glossary where `instead` is on a row with no `is`, is empty, or has an empty name. The refusal is named `instead`. (PR_LINK)
+
+### Changed
+
+- `ley terms` leaves out a row with `instead`. The old name is usually a plain word, and such a row would print wherever that word appears. (PR_LINK)
+- `ley terms` finds a name with "s" or "es" added to its last word, so "stage" is found in "stages", and "API" in "APIs". Before, it found no plural. (PR_LINK)
+
+### Documentation
+
+- `README.md` has a part on names. It says what a name is, how to look for a word before you pick it, and how to keep a row for a retired name. `AGENTS.md` asks for the same look before a new name. (PR_LINK)
+
 ## [0.2.3] - 2026-12-11
 
 ### Security
