@@ -3017,7 +3017,7 @@ fn ley_does_not_check_the_reason_a_program_gives() {
     if !have(&["ast-grep"]) {
         return;
     }
-    // The known gap, held here so that the README's sentence stays true. ast-grep
+    // The known gap, held here so that the sentence in `docs/rejects.md` stays true. ast-grep
     // opens every rule it rejects with the same line, so a rule rejected for
     // another reason holds as well.
     let holder = facts_place();
@@ -3173,7 +3173,7 @@ fn a_rejection_on_a_shape_that_does_not_describe_one_is_not_checked() {
 
 // `ley terms`: the definitions whose names appear in a text.
 
-/// What `ley terms` prints for the example's glossary page. The README shows it.
+/// What `ley terms` prints for the example's glossary page. `docs/terms.md` shows it.
 const EXAMPLE_TERMS: &str = "\
 Quillon is the codename for the nightly billing run.
   Said by maintainer on 2026-11-10.
@@ -3508,7 +3508,7 @@ fn terms_exits_with_0_when_the_reader_of_its_output_stops_reading() {
     assert_eq!(stderr(&output), "");
 }
 
-/// The README says so: a path of `-` is standard input even after `--`, and `./-` is
+/// `docs/terms.md` says so: a path of `-` is standard input even after `--`, and `./-` is
 /// the file.
 #[test]
 fn terms_reads_standard_input_for_a_dash_even_after_two_dashes() {
@@ -3535,7 +3535,7 @@ fn terms_reads_standard_input_for_a_dash_even_after_two_dashes() {
     );
 }
 
-/// The README says so: `ley terms` exits with 2 when it cannot write what it prints.
+/// `docs/terms.md` says so: `ley terms` exits with 2 when it cannot write what it prints.
 #[cfg(target_os = "linux")]
 #[test]
 fn terms_exits_with_2_when_it_cannot_write_what_it_prints() {

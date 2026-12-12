@@ -11,7 +11,9 @@ target/debug/ley show shape      # what one name means, and where it lives
 target/debug/ley rules           # the rules a glossary follows
 ```
 
-`README.md` says what the project is for. The issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked) say what is parked, and what would bring each back. Without a browser, `gh api 'repos/ironblock/Ley-Lines/issues?labels=parked&state=open&per_page=100' --jq '.[] | "\(.number) \(.title)"'` lists them. `design/` holds proposals that are not built yet.
+`README.md` says what the project is for. The pages in `docs/` say how each part of `ley` works.
+
+The issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked) say what is parked, and what would bring each back. Without a browser, `gh api 'repos/ironblock/Ley-Lines/issues?labels=parked&state=open&per_page=100' --jq '.[] | "\(.number) \(.title)"'` lists them. `design/` holds proposals that are not built yet.
 
 ## Before you commit
 
@@ -41,14 +43,18 @@ Do what each "fix" line says, and read each "check" line. Then follow the rest o
   - Add its name to `REFUSALS`.
   - Add a file to `fixtures/invalid` that earns only that refusal. The file's first line is `# refused: <refusal>`. Its second line says why, in plain words.
 - **A rule**, one of the rules a glossary follows.
-  - Add it to `GLOSSARY.toml` and to the list in `README.md`. A test compares the two lists.
+  - Add it to `GLOSSARY.toml` and to the list in `docs/rules.md`. A test compares the two lists.
   - `ley rules` prints the rows of `GLOSSARY.toml` whose `is` starts with "the rule that".
-  - If a program can keep the rule, say in the README how. A program keeps a rule in one of two ways:
+  - If a program can keep the rule, say in `docs/rules.md` how. A program keeps a rule in one of two ways:
     - by a refusal, when a glossary that breaks the rule cannot be read as its author meant.
     - by a state of `ley check`, when the rule is about what a row's command does.
 - **A flag or a shape.** Add it to `src/shapes.toml` and add a case to `fixtures/commands.toml`. Leave out any flag that writes files, runs another program, or changes what one result means.
 - **A shape's `rejection`.** Add one only after two runs of the version of the program that CI installs. One run is on a command that it rejects, and one is on a command that it fails for another reason. Add a test that runs each.
-- **What `ley` prints.** `README.md` quotes real output, and a test compares it. Change the README in the same commit.
+- **What `ley` prints.** `README.md` and the pages in `docs/` quote real output, and a test compares it. Change the page in the same commit.
+- **The docs.** `README.md` is for a person who is deciding whether to use `ley`, and then for a new user. The pages in `docs/` hold the rest.
+  - A fact lives on one page, and other pages link to it.
+  - A detail or an edge case goes on the page in `docs/` that it belongs to, never in the README.
+  - A test checks that each link between the pages leads to a file, and to a heading when it names one.
 - **What a user can see.** A change to what `ley` reads, does or prints, or to its docs, gets a line in `CHANGELOG.md`, under `## [Unreleased]`. `CONTRIBUTING.md` says how a release is made.
 - **Where something lives.** If you move or rename a thing that a row in `GLOSSARY.toml` points at, `ley check` will say so. Change the row. After that commit, run `target/debug/ley since` and commit what it records.
 

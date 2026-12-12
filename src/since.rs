@@ -8,7 +8,7 @@
 //! start.
 //!
 //! What a row then records turns on where its recorded commit sits next to the one the
-//! walk found, and on their days: see `decide`, and rule 10 in the README. A date kept
+//! walk found, and on their days: see `decide`, and `docs/since.md`. A date kept
 //! from before can be older than a break that the history shows.
 //!
 //! The walk registers nothing in the repository and runs none of its hooks. See `Tree`.

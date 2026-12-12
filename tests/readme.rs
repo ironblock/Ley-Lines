@@ -1,5 +1,6 @@
-//! The README shows real output. These tests run the commands it shows and compare.
-//! If you change what `ley` prints, the README changes in the same commit.
+//! The README and the pages in `docs/` show real output. These tests run the commands
+//! they show and compare. If you change what `ley` prints, the page changes in the same
+//! commit.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -10,8 +11,28 @@ use ley_lines::{command, rules};
 mod common;
 use common::{have, ley_command, repository};
 
-fn readme() -> String {
-    fs::read_to_string(repository().join("README.md")).unwrap()
+/// README.md and each page in `docs/`, as its path and its text.
+fn pages() -> Vec<(String, String)> {
+    let mut paths = vec![repository().join("README.md")];
+    let mut docs: Vec<PathBuf> = fs::read_dir(repository().join("docs"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "md"))
+        .collect();
+    docs.sort();
+    paths.extend(docs);
+    paths
+        .into_iter()
+        .map(|path| {
+            let text = fs::read_to_string(&path).unwrap();
+            let name = path
+                .strip_prefix(repository())
+                .unwrap()
+                .display()
+                .to_string();
+            (name, text)
+        })
+        .collect()
 }
 
 /// The fenced blocks of one language, each as its lines.
@@ -36,7 +57,10 @@ fn blocks(text: &str, language: &str) -> Vec<Vec<String>> {
 fn console_blocks_show_what_ley_really_prints() {
     let have_tools = have(&["rg", "ast-grep"]);
     let mut compared = 0;
-    for block in blocks(&readme(), "console") {
+    for (page, block) in pages()
+        .iter()
+        .flat_map(|(page, text)| blocks(text, "console").into_iter().map(move |b| (page, b)))
+    {
         let mut dir: PathBuf = repository().to_path_buf();
         let mut i = 0;
         while i < block.len() {
@@ -70,25 +94,21 @@ fn console_blocks_show_what_ley_really_prints() {
                     }
                     let output = ley_command(&dir).args(&words[1..]).output().unwrap();
                     let printed = String::from_utf8_lossy(&output.stdout);
-                    assert_eq!(
-                        printed.trim_end(),
-                        expected.trim_end(),
-                        "README.md: `{typed}`"
-                    );
+                    assert_eq!(printed.trim_end(), expected.trim_end(), "{page}: `{typed}`");
                     compared += 1;
                 }
-                other => panic!("README.md shows `{other}`, which this test cannot run"),
+                other => panic!("{page} shows `{other}`, which this test cannot run"),
             }
         }
     }
     assert!(
         compared >= 3,
-        "only {compared} commands in README.md were compared"
+        "only {compared} commands in the pages were compared"
     );
 }
 
 #[test]
-fn rows_quoted_in_the_readme_are_rows_of_a_real_glossary() {
+fn rows_quoted_in_the_pages_are_rows_of_a_real_glossary() {
     let glossaries = [
         "GLOSSARY.toml",
         "examples/pipeline/GLOSSARY.toml",
@@ -98,7 +118,10 @@ fn rows_quoted_in_the_readme_are_rows_of_a_real_glossary() {
     .map(|path| fs::read_to_string(repository().join(path)).unwrap())
     .join("\n");
     let mut quoted = 0;
-    for block in blocks(&readme(), "toml") {
+    for (page, block) in pages()
+        .iter()
+        .flat_map(|(page, text)| blocks(text, "toml").into_iter().map(move |b| (page, b)))
+    {
         for row in block.join("\n").split("[[row]]") {
             let row = row.trim();
             // A row with an ellipsis is a sketch of the format, not a row.
@@ -108,7 +131,7 @@ fn rows_quoted_in_the_readme_are_rows_of_a_real_glossary() {
             let whole = format!("[[row]]\n{row}\n");
             assert!(
                 glossaries.contains(&whole),
-                "README.md quotes a row no glossary has:\n{whole}"
+                "{page} quotes a row no glossary has:\n{whole}"
             );
             quoted += 1;
         }
@@ -117,14 +140,9 @@ fn rows_quoted_in_the_readme_are_rows_of_a_real_glossary() {
 }
 
 #[test]
-fn the_readme_and_the_glossary_name_the_same_rules() {
-    let text = readme();
-    let section = text
-        .split("\n## The rules\n")
-        .nth(1)
-        .and_then(|rest| rest.split("\n## ").next())
-        .expect("README.md has a section named `The rules`");
-    let in_readme: BTreeSet<String> = section
+fn the_rules_page_and_the_glossary_name_the_same_rules() {
+    let section = fs::read_to_string(repository().join("docs/rules.md")).unwrap();
+    let on_page: BTreeSet<String> = section
         .lines()
         .filter_map(|line| {
             let (number, rest) = line.split_once(". **")?;
@@ -136,11 +154,11 @@ fn the_readme_and_the_glossary_name_the_same_rules() {
     // `ley rules` prints these. They are read from GLOSSARY.toml when `ley` is built.
     let in_glossary: BTreeSet<String> = rules::rules().into_iter().map(|(name, _)| name).collect();
 
-    assert!(in_readme.len() >= 5);
-    assert_eq!(in_readme, in_glossary);
+    assert!(on_page.len() >= 5);
+    assert_eq!(on_page, in_glossary);
     assert!(
         section.contains(&format!("follows {} rules", spell(in_glossary.len()))),
-        "README.md should say how many rules there are: {}",
+        "docs/rules.md should say how many rules there are: {}",
         in_glossary.len()
     );
 }
@@ -153,4 +171,71 @@ fn spell(n: usize) -> String {
     WORDS
         .get(n)
         .map_or_else(|| n.to_string(), |word| word.to_string())
+}
+
+/// The anchor GitHub gives a heading: its words in lower case, joined by hyphens.
+fn anchor(heading: &str) -> String {
+    heading
+        .trim_start_matches('#')
+        .trim()
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+        .map(|c| if c == ' ' { '-' } else { c })
+        .collect()
+}
+
+/// The anchors of a page's headings, outside fenced blocks.
+fn anchors(text: &str) -> BTreeSet<String> {
+    let mut fenced = false;
+    let mut found = BTreeSet::new();
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        } else if !fenced && line.starts_with('#') {
+            found.insert(anchor(line));
+        }
+    }
+    found
+}
+
+#[test]
+fn each_link_between_the_pages_leads_somewhere() {
+    let mut followed = 0;
+    for (page, text) in pages() {
+        let dir = repository().join(&page).parent().unwrap().to_path_buf();
+        for (_, rest) in text.match_indices("](").map(|(i, _)| text.split_at(i + 2)) {
+            let Some(target) = rest.split(')').next() else {
+                continue;
+            };
+            if target.contains("://") || target.starts_with("mailto:") {
+                continue;
+            }
+            let (path, fragment) = target.split_once('#').unwrap_or((target, ""));
+            let (file, linked) = if path.is_empty() {
+                (repository().join(&page), text.clone())
+            } else {
+                let file = dir.join(path);
+                assert!(
+                    file.exists(),
+                    "{page} links to {target}, which is not there"
+                );
+                let linked = if file.is_file() {
+                    fs::read_to_string(&file).unwrap_or_default()
+                } else {
+                    String::new()
+                };
+                (file, linked)
+            };
+            if !fragment.is_empty() {
+                assert!(
+                    anchors(&linked).contains(fragment),
+                    "{page} links to {target}, and {} has no heading for #{fragment}",
+                    file.display()
+                );
+            }
+            followed += 1;
+        }
+    }
+    assert!(followed >= 20, "only {followed} links were followed");
 }

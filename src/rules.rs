@@ -1,7 +1,7 @@
 //! `ley rules`: the rules a glossary follows.
 //!
 //! The rules are rows of this project's own glossary, compiled in. So the program,
-//! the glossary and the README cannot drift apart: a test compares all three.
+//! the glossary and `docs/rules.md` cannot drift apart: a test compares all three.
 
 use crate::text::wrap;
 
