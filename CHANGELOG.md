@@ -4,6 +4,8 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Added
 
 - A row may have the key `instead`, a list of the names used in its place. A row with `instead` is a retired name. `ley show` prints it with the line "Used in its place: …". ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
@@ -12,6 +14,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 ### Changed
 
 - `ley terms` leaves out a row with `instead`. The old name is usually a plain word, and such a row would print wherever that word appears. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
+- `ley rules` leaves out a row with `instead`, because a retired rule is not one that the glossary follows. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
 - `ley terms` finds a name in its plural, so "stage" is found in "stages", "box" in "boxes", and "glossary" in "glossaries". Before, it found no plural. ([#61](https://github.com/ironblock/Ley-Lines/pull/61))
 
 ### Documentation
@@ -94,7 +97,8 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 The first tagged version, at commit `9f4f525`. This version has the file format, the ten rules, and five commands: `show`, `check`, `since`, `shapes` and `rules`.
 
-[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/ironblock/Ley-Lines/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ironblock/Ley-Lines/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/ironblock/Ley-Lines/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/ironblock/Ley-Lines/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/ironblock/Ley-Lines/compare/v0.2.0...v0.2.1
