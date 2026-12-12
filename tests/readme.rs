@@ -185,12 +185,18 @@ fn anchor(heading: &str) -> String {
         .collect()
 }
 
+/// Whether a line opens or closes a fenced block.
+fn fence(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("```") || line.starts_with("~~~")
+}
+
 /// The anchors of a page's headings, outside fenced blocks.
 fn anchors(text: &str) -> BTreeSet<String> {
     let mut fenced = false;
     let mut found = BTreeSet::new();
     for line in text.lines() {
-        if line.trim_start().starts_with("```") {
+        if fence(line) {
             fenced = !fenced;
         } else if !fenced {
             let hashes = line.len() - line.trim_start_matches('#').len();
@@ -217,11 +223,11 @@ fn each_link_between_the_pages_leads_somewhere() {
         // A link written as `[text][label]` would not be followed here.
         let mut fenced = false;
         for line in text.lines() {
-            if line.trim_start().starts_with("```") {
+            if fence(line) {
                 fenced = !fenced;
             }
             assert!(
-                fenced || !(line.starts_with('[') && line.contains("]: ")),
+                fenced || !(line.trim_start().starts_with('[') && line.contains("]:")),
                 "{page} defines a link label, which this test does not follow: {line}"
             );
         }
@@ -255,6 +261,12 @@ fn each_link_between_the_pages_leads_somewhere() {
                         _ => {}
                     }
                 }
+                assert!(
+                    !Path::new(path)
+                        .components()
+                        .any(|part| part.as_os_str().eq_ignore_ascii_case(".git")),
+                    "{page} links to {target}, inside `.git`"
+                );
                 let real = file.canonicalize().unwrap();
                 assert!(
                     real.starts_with(&root) && !real.starts_with(root.join("target")),

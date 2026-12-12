@@ -243,8 +243,8 @@ enum Cmd {
     /// `.git`. A program that fails there in any other way leaves the row as it
     /// is. For a row that already records a date, what is written turns on
     /// where its commit sits next to the found one, on their days, and on
-    /// whether the clone is shallow. The page docs/since.md in the Ley Lines
-    /// repository gives each case. A date kept from before can be older than a break that the history shows.
+    /// whether the clone is shallow. The page `docs/since.md` in the Ley
+    /// Lines repository gives each case. A date kept from before can be older than a break that the history shows.
     Since {
         /// Print what would be recorded, and write nothing
         #[arg(long)]
