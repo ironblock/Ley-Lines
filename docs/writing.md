@@ -26,7 +26,7 @@ shows = "…"
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
 | `count` | How many results the command shows. `count` goes with `shows`. The value is 1 when `count` is left out. The value may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
-| `since`, `sha` | A commit at which the row held, and a date, as [rule 10](since.md#rule-10-what-a-row-records) says. `ley since` writes them. A date it finds is the day of the commit's committer date, in UTC, not of its author date. A date that [rule 10](since.md#rule-10-what-a-row-records) keeps can be older than the commit beside it. |
+| `since`, `sha` | `since` is a date, and `sha` a commit at which the row held, as [rule 10](since.md#rule-10-what-a-row-records) says. A row needs `run` to carry them, and a row with `sha` needs `since`. `ley since` writes them. A date it finds is the day of the commit's committer date, in UTC, not of its author date. A date that [rule 10](since.md#rule-10-what-a-row-records) keeps can be older than the commit beside it. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
 
