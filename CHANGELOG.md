@@ -11,6 +11,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 - The text moved word for word. Only links, headings and pointers changed, and the parts of `docs/since.md` are in a new order. Two sentences that were in two places are now in one. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
 - `ley since --help` names the page of the Ley Lines repository that gives each case, in place of the README. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
 - In what `ley rules` prints, the rule "earliest known" no longer points at the README. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
+- Rule 10 in `docs/rules.md` says that a row may carry a date alone, and that a commit needs a date.
 
 ## [0.3.0] - 2026-12-11
 

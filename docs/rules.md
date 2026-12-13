@@ -26,6 +26,6 @@ Each reason `ley` refuses a glossary, a *refusal*, has a fixture in [`fixtures`]
 7. **the same for every reader.** A command has no shell syntax and only relative paths, so it shows every reader the same thing. `rg Stage` breaks this rule: with no path, `rg` searches standard input when that is a pipe.
 8. **exact name, wide search.** A command names the thing exactly and searches as much of the place as it can. Then it still finds the thing after a file moves.
 9. **fail loud.** A row that could not be run is reported as such. The row is never counted as holding, and never passed over.
-10. **earliest known.** A row may carry a commit at which it held, and a date. `ley since` walks back through history from the current commit, along first parents.
+10. **earliest known.** A row may carry a date, and a commit at which it held. A date can stand alone, but a commit needs a date. `ley since` walks back through history from the current commit, along first parents.
 
     [The page on `ley since`](since.md#rule-10-what-a-row-records) says where the walk stops, and what a row then records.

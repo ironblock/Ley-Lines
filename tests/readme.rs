@@ -185,20 +185,48 @@ fn anchor(heading: &str) -> String {
         .collect()
 }
 
-/// Whether a line opens or closes a fenced block.
-fn fence(line: &str) -> bool {
+/// The mark of a fence line, a backtick or a tilde, and how many of it the line starts with.
+fn fence(line: &str) -> Option<(char, usize)> {
     let line = line.trim_start();
-    line.starts_with("```") || line.starts_with("~~~")
+    let mark = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let count = line.chars().take_while(|&c| c == mark).count();
+    (count >= 3).then_some((mark, count))
+}
+
+/// Each line of a page, and whether it is in a fenced block. A fence line is in its block.
+/// A block closes only at a line of its own mark, at least as many, and nothing else. So a
+/// line of backticks inside a block opened with tildes is text, and the other way round.
+fn fenced_lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
+    let mut open: Option<(char, usize)> = None;
+    text.lines().map(move |line| match (open, fence(line)) {
+        (None, Some(opened)) => {
+            open = Some(opened);
+            (line, true)
+        }
+        (Some((mark, count)), Some((closing, length)))
+            if closing == mark && length >= count && line.trim().chars().all(|c| c == mark) =>
+        {
+            open = None;
+            (line, true)
+        }
+        (open, _) => (line, open.is_some()),
+    })
+}
+
+#[test]
+fn a_fence_of_the_other_mark_does_not_close_a_block() {
+    let text = "~~~\n```\n# inside\n~~~\n# after\n````md\n~~~\n```\n# inside too\n````\n# last\n";
+    assert_eq!(
+        anchors(text),
+        BTreeSet::from(["after".to_string(), "last".to_string()])
+    );
 }
 
 /// The anchors of a page's headings, outside fenced blocks.
 fn anchors(text: &str) -> BTreeSet<String> {
-    let mut fenced = false;
     let mut found = BTreeSet::new();
-    for line in text.lines() {
-        if fence(line) {
-            fenced = !fenced;
-        } else if !fenced {
+    for (line, fenced) in fenced_lines(text) {
+        if !fenced {
             let hashes = line.len() - line.trim_start_matches('#').len();
             if (1..=6).contains(&hashes) && line[hashes..].starts_with(' ') {
                 found.insert(anchor(line));
@@ -221,11 +249,7 @@ fn each_link_between_the_pages_leads_somewhere() {
     }
     for (page, text) in read {
         // A link written as `[text][label]` would not be followed here.
-        let mut fenced = false;
-        for line in text.lines() {
-            if fence(line) {
-                fenced = !fenced;
-            }
+        for (line, fenced) in fenced_lines(&text) {
             assert!(
                 fenced || !(line.trim_start().starts_with('[') && line.contains("]:")),
                 "{page} defines a link label, which this test does not follow: {line}"
