@@ -8,9 +8,10 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 - The README is shorter. It says what Ley Lines is, gives the example, and says what belongs in a glossary. It also lists the commands, gives the status, and says how to build `ley`. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
 - The rest of the README is now on pages in `docs/`. `ley show`, `ley terms`, `ley check` and `ley since` each have a page. Other pages cover the file, the rules, a command its program rejects, and where `ley` looks for the glossary. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
-- The text moved word for word. Only links, headings and pointers changed, and the parts of `docs/since.md` are in a new order. Two sentences that were in two places are now in one. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
+- The text moved word for word. Only links, headings and pointers changed, and three phrases next to new links were reworded, and the parts of `docs/since.md` are in a new order. Two sentences that were in two places are now in one. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
 - `ley since --help` names the page of the Ley Lines repository that gives each case, in place of the README. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
 - In what `ley rules` prints, the rule "earliest known" no longer points at the README. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
+- The table of keys in `docs/writing.md` says that a row needs `run` to carry `since` and `sha`, and that a row with `sha` needs `since`. Rule 10 in `docs/rules.md` links to it. ([#65](https://github.com/ironblock/Ley-Lines/pull/65))
 
 ## [0.3.0] - 2026-12-11
 

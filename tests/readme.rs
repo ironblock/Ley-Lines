@@ -55,6 +55,19 @@ fn blocks(text: &str, language: &str) -> Vec<Vec<String>> {
 
 #[test]
 fn console_blocks_show_what_ley_really_prints() {
+    // `blocks` finds a fence only at the start of a line. A block indented in a list would
+    // not be compared, so no page may have one.
+    for (page, text) in pages() {
+        let opened = text
+            .lines()
+            .filter(|line| line.trim() == "```console")
+            .count();
+        assert_eq!(
+            blocks(&text, "console").len(),
+            opened,
+            "{page} has a console block that this test would not compare"
+        );
+    }
     let have_tools = have(&["rg", "ast-grep"]);
     let mut compared = 0;
     for (page, block) in pages()
@@ -185,20 +198,48 @@ fn anchor(heading: &str) -> String {
         .collect()
 }
 
-/// Whether a line opens or closes a fenced block.
-fn fence(line: &str) -> bool {
+/// The mark of a fence line, a backtick or a tilde, and how many of it the line starts with.
+fn fence(line: &str) -> Option<(char, usize)> {
     let line = line.trim_start();
-    line.starts_with("```") || line.starts_with("~~~")
+    let mark = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let count = line.chars().take_while(|&c| c == mark).count();
+    (count >= 3).then_some((mark, count))
+}
+
+/// Each line of a page, and whether it is in a fenced block. A fence line is in its block.
+/// A block closes only at a line of its own mark, at least as many, and nothing else. So a
+/// line of backticks inside a block opened with tildes is text, and the other way round.
+fn fenced_lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
+    let mut open: Option<(char, usize)> = None;
+    text.lines().map(move |line| match (open, fence(line)) {
+        (None, Some(opened)) => {
+            open = Some(opened);
+            (line, true)
+        }
+        (Some((mark, count)), Some((closing, length)))
+            if closing == mark && length >= count && line.trim().chars().all(|c| c == mark) =>
+        {
+            open = None;
+            (line, true)
+        }
+        (open, _) => (line, open.is_some()),
+    })
+}
+
+#[test]
+fn a_fence_of_the_other_mark_does_not_close_a_block() {
+    let text = "~~~\n```\n# inside\n~~~\n# after\n````md\n~~~\n```\n# inside too\n````\n# last\n";
+    assert_eq!(
+        anchors(text),
+        BTreeSet::from(["after".to_string(), "last".to_string()])
+    );
 }
 
 /// The anchors of a page's headings, outside fenced blocks.
 fn anchors(text: &str) -> BTreeSet<String> {
-    let mut fenced = false;
     let mut found = BTreeSet::new();
-    for line in text.lines() {
-        if fence(line) {
-            fenced = !fenced;
-        } else if !fenced {
+    for (line, fenced) in fenced_lines(text) {
+        if !fenced {
             let hashes = line.len() - line.trim_start_matches('#').len();
             if (1..=6).contains(&hashes) && line[hashes..].starts_with(' ') {
                 found.insert(anchor(line));
@@ -213,21 +254,35 @@ fn each_link_between_the_pages_leads_somewhere() {
     let root = repository().canonicalize().unwrap();
     let mut followed = 0;
     let mut read = pages();
-    for other in ["AGENTS.md", "CONTRIBUTING.md", "SECURITY.md"] {
+    let mut others: Vec<String> = [
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+    ]
+    .map(String::from)
+    .to_vec();
+    let mut design: Vec<String> = fs::read_dir(repository().join("design"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "md"))
+        .map(|path| format!("design/{}", path.file_name().unwrap().to_string_lossy()))
+        .collect();
+    design.sort();
+    others.extend(design);
+    for other in others {
         read.push((
             other.to_string(),
             fs::read_to_string(repository().join(other)).unwrap(),
         ));
     }
     for (page, text) in read {
-        // A link written as `[text][label]` would not be followed here.
-        let mut fenced = false;
-        for line in text.lines() {
-            if fence(line) {
-                fenced = !fenced;
-            }
+        // A link written as `[text][label]` would not be followed here. A label for a web
+        // address, as CHANGELOG.md has for each version, leads off the repository anyway.
+        for (line, fenced) in fenced_lines(&text) {
+            let label = line.trim_start().starts_with('[') && line.contains("]:");
             assert!(
-                fenced || !(line.trim_start().starts_with('[') && line.contains("]:")),
+                fenced || !label || line.contains("]: https://"),
                 "{page} defines a link label, which this test does not follow: {line}"
             );
         }
@@ -290,4 +345,54 @@ fn each_link_between_the_pages_leads_somewhere() {
         }
     }
     assert!(followed >= 20, "only {followed} links were followed");
+}
+
+/// The help of `ley since` and comments in the code name pages in `docs/` by path, as
+/// `docs/since.md` in backticks. The link test reads only Markdown, so this test checks
+/// that each such page is there.
+#[test]
+fn each_page_the_code_names_is_there() {
+    let mut named = 0;
+    for dir in ["src", "tests"] {
+        let mut files = vec![repository().join(dir)];
+        while let Some(path) = files.pop() {
+            if path.is_dir() {
+                files.extend(
+                    fs::read_dir(&path)
+                        .unwrap()
+                        .map(|entry| entry.unwrap().path()),
+                );
+                continue;
+            }
+            if !path.extension().is_some_and(|e| e == "rs") {
+                continue;
+            }
+            let text = fs::read_to_string(&path).unwrap();
+            for (_, rest) in text
+                .match_indices("`docs/")
+                .map(|(i, _)| text.split_at(i + 1))
+            {
+                let Some(page) = rest.split('`').next() else {
+                    continue;
+                };
+                if !page.ends_with(".md") || page.contains(' ') {
+                    continue;
+                }
+                // The example's own `docs/glossary.md` is a page of the example, not of docs/.
+                if page == "docs/glossary.md" {
+                    continue;
+                }
+                assert!(
+                    repository().join(page).is_file(),
+                    "{} names {page}, which is not there",
+                    path.display()
+                );
+                named += 1;
+            }
+        }
+    }
+    assert!(
+        named >= 5,
+        "only {named} pages named in the code were found"
+    );
 }
