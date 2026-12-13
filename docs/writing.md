@@ -1,0 +1,90 @@
+# Writing a glossary
+
+## The file
+
+A glossary is a TOML file named `GLOSSARY.toml`, or `ley.toml`, its older name. Its commands run in the directory that holds it.
+
+```toml
+[[row]]
+name = "…"
+is = "…"
+said = [{ by = "…", on = 2026-11-10 }]
+
+[[row]]
+name = "…"
+run = "…"
+shows = "…"
+```
+
+| key | what it holds |
+|---|---|
+| `name` | The term a reader would look up. Several rows may share a name. |
+| `is` | What the thing is. `ley` prints "*name* is *is*." A row with `is` needs `said`. |
+| `said` | Who said so, and when. |
+| `instead` | The names used in its place, as a list: `instead = ["drill", "disc"]`. A row with `instead` is a retired name that keeps its meaning, and it needs `is`. `ley show` adds "Used in its place: *names*." `ley terms` leaves the row out. |
+| `run` | A command. |
+| `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
+| `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
+| `count` | How many results the command shows. `count` goes with `shows`. The value is 1 when `count` is left out. The value may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
+| `since`, `sha` | `since` is a date, and `sha` a commit at which the row held, as [rule 10](since.md#rule-10-what-a-row-records) says. A row needs `run` to carry them, and a row with `sha` needs `since`. `ley since` writes them. A date it finds is the day of the commit's committer date, in UTC, not of its author date. A date that [rule 10](since.md#rule-10-what-a-row-records) keeps can be older than the commit beside it. |
+
+A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
+
+A row is a `[[row]]` block, and every field of the row sits inside it, on a line of its own. TOML has other ways to write the same rows: all the fields on one line, or the sources in a `[[row.said]]` block of their own. `ley` refuses both, so a row is written one way only. The `=` signs may be lined up or not: `ley` does not mind, and `ley since` writes its two lines to match the block.
+
+Text is one line. Text holds no control character, no space but the plain one, and no character that a reader cannot see. Some of those a person does not see and a model reads as letters. So a row cannot print as two rows, and a command cannot read as another command.
+
+The refusal has no exception, and it turns away some honest text. A few scripts need a joiner that cannot be seen on its own. And many emoji are typed with a mark that asks for their coloured form. A glossary can hold neither yet.
+
+`ley` does not find letters that look alike across scripts.
+
+A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
+
+### A count of 0
+
+A row with `count = 0` holds whenever its command runs and shows no result. The row holds when the thing is truly not there. The row also holds when the command searched no file. A glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches.
+
+The row holds too when the pattern or the rule is written wrong. `ley` does not tell these three cases apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
+
+## Names
+
+A row defines a name. A name is a word that the project made up. Or it is a word that the project took for one meaning, which a reader could not guess from plain English or common technical use.
+
+A word used in its ordinary sense gets no row. Names that live in code are covered by the rows in the next part.
+
+Before you pick a new name, look for it, and for its plurals. For "stage", run `git grep -l -i -w -e stage -e stages`.
+
+The search should find no file, or almost none. For a word that ends in "y", add the form with "ies": `-e glossary -e glossaries`. For a word that ends in "s", "x", "z", "ch" or "sh", add the form with "es": `-e box -e boxes`. The word should not already be a command, a flag or a key of the project's own tools.
+
+When you rename, the front pages use the new name, and old notes keep the old one. The glossary keeps a row for the old name, with `instead`:
+
+```toml
+[[row]]
+name = "task"
+is = "a word not used here: it was a test case"
+said = [{ by = "maintainer", on = 2026-12-11 }]
+instead = ["drill", "disc"]
+```
+
+## Names that live in code
+
+A definition may rely on a name that the code declares, such as a config key. For each such name, write one row whose command matches the structure of the declaration:
+
+```toml
+[[row]]
+name = "cutoff_hour"
+run = "ast-grep run -l ts -p 'export const $NAME = \"cutoff_hour\"' services"
+shows = "the constant that declares this config key"
+```
+
+With no `count`, the row says 1 result. So it checks one name: that the code declares it, once. If the key in the command is misspelled, the command finds nothing, and the row differs.
+
+A text search, such as `rg -F -w cutoff_hour services`, is the wrong command. The text search also counts every other line that holds the key, such as a use written as a string, a comment or a test. `ast-grep outline --match` suits a symbol's own name, written with `^` and `$`, as in the row of [the example](../README.md#an-example) for `interface Stage`: `--match '^Stage$'`.
+
+`ast-grep outline --match` does not suit a key written as a string. With `^` and `$`, it finds nothing. Without them, it can also find a function whose first line uses the key.
+
+`ley` knows a name only when it has a row. `ley show batch_size` finds no row, though the code of [the example](../README.md#an-example) declares that key. So a key added to the code stays unknown, and a key removed from it is caught only if it had a row. No pattern finds a name that the code builds as it runs.
+
+For those names, the project can commit a list of them. The project can also have its CI write the list again, and fail when that changes the list. A row then searches the list, as `rg -n -F -x retry_ingest keys.txt` does for a list with one name on each line. If that CI did not run, the row holds on a list that is out of date.
+
+A row can also hold when the fact is false. The row for `cutoff_hour` holds when no code reads the key any more, and when the only declaration left is in a test file. Its command shows a declaration, not a use.

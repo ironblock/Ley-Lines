@@ -1,7 +1,8 @@
 //! `ley rules`: the rules a glossary follows.
 //!
 //! The rules are rows of this project's own glossary, compiled in. So the program,
-//! the glossary and the README cannot drift apart: a test compares all three.
+//! the glossary and `docs/rules.md` name the same rules: a test compares their names. A
+//! test does not compare the wording of a rule in the glossary with its wording on the page.
 
 use crate::text::wrap;
 

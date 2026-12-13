@@ -27,7 +27,7 @@ pub const KEYS: [&str; 10] = [
 
 /// Every reason `parse` refuses a glossary: its refusals. Each has at least one file
 /// in `fixtures/invalid`, whose first line names it. A refusal is not one of the
-/// rules of the README. Some refusals carry out a rule, as `stored-output` carries out
+/// rules in `docs/rules.md`. Some refusals carry out a rule, as `stored-output` carries out
 /// "no stored output", and some rules no program can check.
 pub const REFUSALS: [&str; 15] = [
     "toml",

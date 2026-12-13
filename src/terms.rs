@@ -643,8 +643,8 @@ mod tests {
         assert!(finds("µs", "ΜS"));
         // The capital of the dotless "ı" is "I".
         assert!(finds("ıstanbul", "ISTANBUL"));
-        // So "i" and "ı" count as one letter, though they are two in Turkish. The README
-        // says so.
+        // So "i" and "ı" count as one letter, though they are two in Turkish.
+        // `docs/terms.md` says so.
         assert!(finds("kil", "kıl"));
         assert!(finds("kıl", "kil"));
         // A name in capitals is still found only as written.
@@ -654,7 +654,7 @@ mod tests {
 
     #[test]
     fn a_letter_whose_capital_is_two_letters_is_not_found_in_capitals() {
-        // One letter is compared with one letter. The README says so.
+        // One letter is compared with one letter. `docs/terms.md` says so.
         assert!(!finds("straße", "STRASSE"));
         assert!(finds("straße", "Straße"));
         assert!(!finds("ﬁle", "FILE"));
@@ -781,8 +781,8 @@ mod tests {
         // writes U+0387 as U+00B7.
         assert!(finds("λόγος", "ὁ λόγος· ἀλλά"));
         assert!(finds("λόγος", "ὁ λόγος\u{387} ἀλλά"));
-        // So Catalan, which writes "·" inside a word, has two words there. The README
-        // says so.
+        // So Catalan, which writes "·" inside a word, has two words there.
+        // `docs/terms.md` says so.
         assert!(finds("lecció", "col·lecció"));
         assert!(finds("col·lecció", "la col·lecció"));
         // Unicode lets a name in code hold "℘" and "℮" too. They are not part of a word.
@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn a_run_of_letters_in_a_script_with_no_spaces_is_one_word() {
-        // Japanese puts no space between words. The README says so.
+        // Japanese puts no space between words. `docs/terms.md` says so.
         assert!(!finds("コーヒー", "コーヒーを飲む"));
         assert!(finds("コーヒー", "「コーヒー」を飲む"));
         assert!(!finds("task", "用task做"));
@@ -828,7 +828,7 @@ mod tests {
     #[test]
     fn a_name_is_found_only_as_its_letters_are_written() {
         // "é" as one character, or as "e" and a combining accent. The two look alike, and
-        // `ley` compares characters. The README says so.
+        // `ley` compares characters. `docs/terms.md` says so.
         assert!(finds("café", "the café opens"));
         assert!(!finds("café", "the cafe\u{301} opens"));
         assert!(finds("cafe\u{301}", "the cafe\u{301} opens"));
