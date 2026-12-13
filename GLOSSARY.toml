@@ -315,5 +315,5 @@ said = [
 
 [[row]]
 name = "earliest known"
-is = "the rule that a row with a command may carry a commit at which it held, and a date, as `ley since` writes them"
+is = "the rule that `ley since` may fill in the `since` and `sha` of a row with a command: a date, and a commit where the row held"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-12 }]
