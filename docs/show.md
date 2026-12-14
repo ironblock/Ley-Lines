@@ -12,7 +12,7 @@ it will show you the package manager each of the two repositories declares: 2 re
 
 `ley show` prints what the row says, and does not run the command. To see what the command shows now, run the command, or run `ley check`.
 
-Details covers a command that `ley check` does not run, and a name that no row has exactly.
+Details covers a command that `ley check` does not run, who saw a command work, and a name that no row has exactly.
 
 ## Details
 

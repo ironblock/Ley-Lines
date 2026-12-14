@@ -207,6 +207,22 @@ fn a_command_with_no_shape_is_shown_and_not_run() {
 }
 
 #[test]
+fn a_source_on_a_command_does_not_make_it_checked() {
+    let dir = repository().join("fixtures/valid");
+    let strict = ley(
+        &dir,
+        &[
+            "--glossary",
+            "command-with-a-source.toml",
+            "check",
+            "--strict",
+        ],
+    );
+    assert_eq!(strict.status.code(), Some(1));
+    assert!(stdout(&strict).contains("not checked: \"stage count\": `|` needs a shell"));
+}
+
+#[test]
 fn a_refused_glossary_runs_nothing() {
     let dir = repository().join("fixtures/invalid");
     for command in ["check", "show"] {

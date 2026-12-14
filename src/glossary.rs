@@ -120,8 +120,8 @@ pub struct Pointer {
     pub run: String,
     pub says: Says,
     pub since: Option<Since>,
-    /// Who saw the command show what the row says, and when. Only on a row with no
-    /// `is`. On a row with `is`, `said` names the sources of `is`, as before.
+    /// Who saw the command show what the row says, and when. Always empty on a row
+    /// with `is`: there `said` names the sources of `is`, in `Definition::said`.
     pub said: Vec<Source>,
 }
 

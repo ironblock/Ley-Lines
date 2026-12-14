@@ -242,6 +242,12 @@ mod tests {
     }
 
     #[test]
+    fn a_row_with_rejects_names_who_saw_it_rejected() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"ast-grep run -p 'x(' src\"\nrejects = \"a pattern that does not parse\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\n";
+        assert!(shown(text).ends_with("looks like, so `ley` cannot tell one from another failure.\n  Said by m on 2026-12-14.\n"));
+    }
+
+    #[test]
     fn on_a_row_with_is_said_stays_with_the_definition() {
         let text = "[[row]]\nname = \"a\"\nis = \"a thing\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\nrun = \"rg -n -F x src\"\nshows = \"the x\"\n";
         assert_eq!(

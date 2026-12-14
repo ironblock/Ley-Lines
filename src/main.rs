@@ -25,7 +25,8 @@ A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
 
   name    the term a reader would look up
   is      what the thing is; it needs `said`
-  said    who said so, and when
+  said    who said so, and when; on a row with `run` and no `is`,
+          who saw the command show this
   instead the names used in its place: `instead = [\"drill\", \"disc\"]`.
           A row with `instead` is a retired name, and `ley terms` leaves it out
   run     a command; `ley shapes` lists the commands `ley check` will run

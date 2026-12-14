@@ -6,7 +6,8 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Added
 
-- A row with `run` and no `is` may carry `said`: who saw the command show what the row says, and when. `ley show` prints "Said by … on …" under the command. Before, `ley` refused `said` on a row with no `is`. On a row with `is`, `said` still names the sources of `is`. ([#69](https://github.com/ironblock/Ley-Lines/pull/69))
+- A row with `run` and no `is` may carry `said`: who saw the command show what the row says, and when. `ley show` prints "Said by … on …" under the command. ([#69](https://github.com/ironblock/Ley-Lines/pull/69))
+- Before, `ley` refused `said` on a row with no `is`. On a row with `is`, `said` still names the sources of `is`. ([#69](https://github.com/ironblock/Ley-Lines/pull/69))
 
 ### Changed
 

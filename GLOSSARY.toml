@@ -47,7 +47,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
 
 [[row]]
 name = "source"
-is = "who said a definition, or who saw a command show what its row says, and on what date"
+is = "who said a definition and on what date, or who saw a command show what its row says and on what date"
 said = [{ by = "Claude Opus 5.5", on = 2026-12-14 }]
 
 [[row]]
