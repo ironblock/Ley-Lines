@@ -4,14 +4,14 @@
 
 `ley` comes with no hook. The harness's owner writes one.
 
-For each row with `is` whose name appears in the text, in the order of the glossary, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions. `ley terms` prints no command. When the glossary has commands for the name, one more line says how many, and how to see them:
+For each row with `is` whose name appears in the text, in the order of the glossary, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions. `ley terms` prints no command. When the glossary has commands for the name, one more line says how many, and that `ley show` prints them:
 
 ```console
 $ cd examples/pipeline
 $ ley terms docs/glossary.md
 Quillon is the codename for the nightly billing run.
   Said by maintainer on 2026-11-10.
-  `ley show Quillon` also prints 1 command.
+  The glossary also has 1 command for "Quillon", and ley show prints it.
 
 Brimstone is the batch platform, where long jobs run.
   Said by maintainer on 2026-11-10.
@@ -66,7 +66,11 @@ A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found eit
 
 `ley terms` leaves out a row with `instead`, a retired name. The old name is usually a plain word, and the row would print wherever that word appears. `ley show <name>` still prints it.
 
-A row with only a command is left out, and so is the command of a row that has both. Under the first definition of a name, the line "`ley show <name>` also prints 2 commands." gives the number of rows with a command that `ley show <name>` prints. So the count ignores letter case, as `ley show` does. A name with no command gets no such line.
+A row with only a command is left out, and so is the command of a row that has both.
+
+Each definition of a name gets the line "The glossary also has 2 commands for "*name*", and ley show prints them." The number is of the rows with a command that `ley show <name>` prints. So the count ignores letter case, as `ley show` does. A name with no command gets no such line.
+
+The line gives no command to type. A name can hold a quote, a `$` or a leading `-`, which a shell would read in its own way. And `ley show` finds the glossary as every command does, which may not be the glossary that the hook named with `--glossary`.
 
 `ley terms` runs nothing, and never prints a word of the file it reads. `ley terms` prints only the glossary's own text, in sentences that `ley` writes.
 
@@ -96,6 +100,6 @@ On any code but 0, a hook should pass on nothing. The hook should say in one lin
 
 With `--glossary`, 2 means that `ley` could not read the glossary or `<path>`, could not write, or was given a wrong command line. Without `--glossary`, 2 can also mean that the search found no glossary, as it most often does outside a repository. Without `--glossary`, 2 can also mean that the search found both names in one directory. `ley` gives all of these the same code, and only the words on standard error tell them apart.
 
-Two definitions may have the same "Said by" line. So a hook that passes only what it has not passed before should compare whole definitions, not lines.
+Two definitions may have the same "Said by" line, or the same line about commands. So a hook that passes only what it has not passed before should compare whole definitions, not lines.
 
 Each definition ends with a line break, and a blank line comes between two. So to split the output into definitions, drop its last line break, then split it at each blank line. Split without dropping it, the last definition keeps its line break, so it differs from the same definition printed anywhere else.

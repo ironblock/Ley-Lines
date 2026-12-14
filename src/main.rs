@@ -93,8 +93,8 @@ enum Cmd {
     /// `ley show` prints for it: "<name> is <is>.", then one line for each source. A
     /// blank line comes between two definitions. A row with only a command is left out,
     /// and so is the command of a row that has both. When the glossary has commands for
-    /// a name, its first definition gets one more line: "`ley show <name>` also prints
-    /// 2 commands." Nothing is run, and no word of the text is printed.
+    /// a name, each of its definitions gets one more line: `The glossary also has 2
+    /// commands for "<name>", and ley show prints them.` Nothing is run, and no word of the text is printed.
     ///
     /// A name is found as a whole word: with no character of a word just before it or
     /// just after it. A character of a word is a letter, also most Latin letters drawn

@@ -3198,7 +3198,7 @@ fn a_rejection_on_a_shape_that_does_not_describe_one_is_not_checked() {
 const EXAMPLE_TERMS: &str = "\
 Quillon is the codename for the nightly billing run.
   Said by maintainer on 2026-11-10.
-  `ley show Quillon` also prints 1 command.
+  The glossary also has 1 command for \"Quillon\", and ley show prints it.
 
 Brimstone is the batch platform, where long jobs run.
   Said by maintainer on 2026-11-10.
@@ -3555,7 +3555,7 @@ fn terms_reads_standard_input_for_a_dash_even_after_two_dashes() {
     assert_eq!(
         stdout(&output),
         "Quillon is the codename for the nightly billing run.\n  Said by maintainer on 2026-11-10.\n  \
-         `ley show Quillon` also prints 1 command.\n"
+         The glossary also has 1 command for \"Quillon\", and ley show prints it.\n"
     );
 }
 

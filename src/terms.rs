@@ -113,34 +113,50 @@ fn live(row: &Row) -> bool {
 /// What `ley terms` prints for the rows: each one's definition as `ley show` prints it,
 /// with a blank line between two definitions. A row with only a command adds nothing.
 ///
-/// `ley terms` prints no command. So when the glossary has commands for a name, the
-/// first definition of that name gets one more line, which says how many, and how to
-/// see them: "`ley show <name>` also prints 2 commands." The count is of the rows that
-/// `ley show <name>` prints, so letter case is ignored, as `ley show` ignores it.
+/// `ley terms` prints no command. So when the glossary has commands for a name, each
+/// definition of that name gets one more line, which says how many: `The glossary also
+/// has 2 commands for "<name>", and ley show prints them.` The count is of the rows with a
+/// command that `ley show <name>` prints, so letter case is ignored, as `ley show`
+/// ignores it. Each definition gets the line, so a definition prints the same in every
+/// run, whichever other names the text holds.
+///
+/// The name sits between quotes, as `ley show` prints it in "Rows named", and the line
+/// gives no command to type: a name may hold a quote, a `$` or a leading `-`.
 pub fn render(glossary: &Glossary, rows: &[&Row]) -> String {
-    let mut told: Vec<String> = Vec::new();
+    let commands = commands(glossary);
     rows.iter()
         .filter_map(|row| {
             let mut out = show::defined(row)?;
-            let name = row.name.to_lowercase();
-            if !told.contains(&name) {
-                told.push(name);
-                let commands = show::select(glossary, &row.name)
-                    .iter()
-                    .filter(|row| row.pointer().is_some())
-                    .count() as u64;
-                if commands > 0 {
-                    let commands = text::count(commands, "command", "commands");
-                    out.push_str(&format!(
-                        "  `ley show {}` also prints {commands}.\n",
-                        row.name
-                    ));
-                }
+            let n = commands
+                .get(row.name.to_lowercase().as_str())
+                .copied()
+                .unwrap_or(0);
+            if n > 0 {
+                let them = if n == 1 { "it" } else { "them" };
+                out.push_str(&format!(
+                    "  The glossary also has {} for \"{}\", and ley show prints {them}.\n",
+                    text::count(n, "command", "commands"),
+                    row.name
+                ));
             }
             Some(out)
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// How many rows with a command each name has, by its name in lower case. `ley show`
+/// ignores letter case in the same way (see `show::select`). One pass over the
+/// glossary, so a text that names thousands of names costs no more than one that
+/// names one.
+fn commands(glossary: &Glossary) -> HashMap<String, u64> {
+    let mut commands = HashMap::new();
+    for row in &glossary.rows {
+        if row.pointer().is_some() {
+            *commands.entry(row.name.to_lowercase()).or_insert(0) += 1;
+        }
+    }
+    commands
 }
 
 /// True for a character that is part of a word: a letter, a digit or other number, a
@@ -1047,13 +1063,14 @@ mod tests {
         ]);
         let rows = named(&glossary, "the Quillon stage");
         assert_eq!(rows.len(), 2);
-        // The row with both prints its definition, and not its command. The first
-        // definition of the name says how to see the command, and the second does not.
+        // The row with both prints its definition, and not its command. Each definition
+        // of the name says that the command is there.
         assert_eq!(
             render(&glossary, &rows),
             "Quillon is the nightly billing run.\n  Said by a tester on 2026-12-08.\n  \
-             `ley show Quillon` also prints 1 command.\n\n\
-             Quillon is what Quillon is.\n  Said by a tester on 2026-12-08.\n"
+             The glossary also has 1 command for \"Quillon\", and ley show prints it.\n\n\
+             Quillon is what Quillon is.\n  Said by a tester on 2026-12-08.\n  \
+             The glossary also has 1 command for \"Quillon\", and ley show prints it.\n"
         );
     }
 
@@ -1071,8 +1088,44 @@ mod tests {
         assert_eq!(
             render(&glossary, &rows),
             "stage is what stage is.\n  Said by a tester on 2026-12-08.\n  \
-             `ley show stage` also prints 2 commands.\n"
+             The glossary also has 2 commands for \"stage\", and ley show prints them.\n"
         );
+    }
+
+    #[test]
+    fn a_definition_prints_the_same_whichever_names_the_text_holds() {
+        // "API" is found only as written, and "api" in any case. So the text "api" finds
+        // only the second row, and the text "API" finds both.
+        let glossary = glossary_of(&[
+            definition("API"),
+            definition("api"),
+            "[[row]]\nname = \"api\"\nrun = \"rg -n -F api src\"\nshows = \"each line with api\"\n"
+                .into(),
+        ]);
+        let line = "  The glossary also has 1 command for";
+        let alone = render(&glossary, &named(&glossary, "api"));
+        let both = render(&glossary, &named(&glossary, "API"));
+        assert_eq!(alone.matches(line).count(), 1);
+        assert_eq!(both.matches(line).count(), 2);
+        assert!(both.ends_with(&alone), "{both}");
+    }
+
+    #[test]
+    fn the_count_is_what_ley_show_prints_for_each_name_here() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("GLOSSARY.toml"),
+        )
+        .unwrap();
+        let glossary = glossary_of(&[text]);
+        let commands = commands(&glossary);
+        for row in &glossary.rows {
+            let shown = show::select(&glossary, &row.name)
+                .iter()
+                .filter(|row| row.pointer().is_some())
+                .count() as u64;
+            let counted = commands.get(&row.name.to_lowercase()).copied().unwrap_or(0);
+            assert_eq!(counted, shown, "{}", row.name);
+        }
     }
 
     #[test]
