@@ -256,8 +256,8 @@ name = "a command or a source"
 run = "rg -l -F '# refused: source' fixtures/invalid"
 shows = "the refused glossaries that show how this rule is kept"
 count = 4
-since = 2026-12-01
-sha = "2ed6e1ef5349"
+since = 2026-12-14
+sha = "3e6af3901129"
 
 [[row]]
 name = "no grades"
