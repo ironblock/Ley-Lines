@@ -76,6 +76,7 @@ enum Cmd {
     /// whose name contains it; when those rows carry more than one name, each
     /// name's rows come together under `Rows named "<name>":`, in the order the
     /// names first appear in the glossary. Letter case is ignored. Nothing is run.
+    /// Under a command that `ley check` does not run, a line says so, and why.
     ///
     /// A name of several words needs no quotes: `ley show no stored output`.
     /// The words are always read as one name. To look up two names, run

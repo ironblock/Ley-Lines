@@ -4,6 +4,11 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ## [Unreleased]
 
+### Changed
+
+- `ley show` marks a row whose command `ley check` does not run. After the sentence "it will show you …" or "… will reject it", it prints "`ley check` does not run this command, so it never checks `shows`." (or `rejects`), and then the reason that `ley check` gives for "not checked". Before, such a row looked the same as one that `ley check` runs. ([#68](https://github.com/ironblock/Ley-Lines/pull/68))
+- For such a row, `ley show` no longer prints "True since at least" for `since`. It prints "`since` says <date>, and `ley check` did not check that date either." ([#68](https://github.com/ironblock/Ley-Lines/pull/68))
+
 ### Documentation
 
 - The README is now for a person who is deciding whether to use `ley`, and then for a new user. It is about 1,000 words. Its details moved to the pages in `docs/`, and the full status is on a new page, `docs/status.md`. ([#66](https://github.com/ironblock/Ley-Lines/pull/66))

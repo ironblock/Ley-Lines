@@ -199,6 +199,11 @@ fn a_command_with_no_shape_is_shown_and_not_run() {
         ],
     );
     assert!(stdout(&shown).contains("    rg -c -F '[stage.' pipeline.toml | sort\n"));
+    // `ley show` says that `ley check` does not run it, with the reason `ley check` gives.
+    assert!(stdout(&shown).contains(
+        "  `ley check` does not run this command, so it never checks `shows`. \
+         The reason: `|` needs a shell, and `ley` starts none.\n"
+    ));
 }
 
 #[test]

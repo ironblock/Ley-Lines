@@ -83,7 +83,7 @@ A command that fits no shape is shown to readers but never run.
 
 A list of allowed programs would not be enough. `rg --pre` makes `rg` run another program on every file. So a shape lists flags, and a command with a flag its shape does not list is not checked. `--hidden` and `--no-ignore` are left out for a different reason: they search `.git` and build output, which differ from one clone to the next.
 
-A command that fits no shape is still a valid row. `ley show` prints it with no mark, as it prints a command that `ley check` runs. `ley check` reports it as "not checked".
+A command that fits no shape is still a valid row. `ley check` reports it as "not checked". `ley show` prints one more line under it. The line says that `ley check` does not run the command, and gives the reason, as [`ley show`](show.md#a-command-that-ley-check-does-not-run) shows.
 
 [`fixtures/commands.toml`](../fixtures/commands.toml) lists commands that run and commands that are not checked, each with its reason. A command that is not checked is not a refusal: the glossary is still read, and the other rows are checked.
 
