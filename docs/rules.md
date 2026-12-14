@@ -20,6 +20,8 @@ The `shows` text repeats a value, `yarn@4.1.0`. If the command printed that valu
 
 2. **no stored output.** Nothing a command printed is kept in a row: no value, no file position, no line number, no matched text. Those are the first things to go out of date.
 3. **a command or a source.** Every sentence in a glossary is either what a command shows, or what a named source said on a date. Some facts have no command: what a codename means, why a choice was made. Those rows say who said so, and when.
+
+    `ley` never checks a row whose command `ley check` does not run. Such a row may name, in `said`, who saw its command show what the row says, and when. [`ley show`](show.md#who-saw-a-command-work) prints that source under the command.
 4. **no grades.** A glossary records who said a thing and when. A glossary does not rank its sources or assign a level of trust.
 
     The reader can count the sources and weigh them. An agent is a source like any other, and is named as one.

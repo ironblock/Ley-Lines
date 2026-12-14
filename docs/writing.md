@@ -45,7 +45,7 @@ shows = "…"
 |---|---|
 | `name` | The term a reader would look up. Several rows may share a name. |
 | `is` | What the thing is. `ley` prints "*name* is *is*." A row with `is` needs `said`. |
-| `said` | Who said so, and when. |
+| `said` | Who said so, and when. On a row with `run` and no `is`, `said` names who saw the command show what the row says, and when. `ley show` prints "Said by *by* on *on*." under the command. On a row with both, `said` names the sources of `is`. |
 | `instead` | The names used in its place, as a list: `instead = ["drill", "disc"]`. A row with `instead` is a retired name that keeps its meaning, and it needs `is`. `ley show` adds "Used in its place: *names*." `ley terms` leaves the row out. |
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |

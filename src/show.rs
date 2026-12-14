@@ -91,6 +91,10 @@ pub fn sentences(row: &Row) -> String {
                  The reason: {why}.\n"
             ));
         }
+        // Who saw the command show this. One source, one line, as for a definition.
+        for source in &pointer.said {
+            out.push_str(&format!("  Said by {} on {}.\n", source.by, source.on));
+        }
         if let Some(since) = &pointer.since {
             let commit = match &since.sha {
                 Some(sha) => format!(" (commit {sha})"),
@@ -221,6 +225,29 @@ mod tests {
              The reason: no shape for `cargo`.\n  \
              `since` says 2026-12-01 (commit abc1234), and `ley check` did not check \
              that date either.\n"
+        );
+    }
+
+    #[test]
+    fn a_command_row_names_who_saw_it_work() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"cargo test\"\nshows = \"the tests\"\nsaid = [\n  { by = \"m\", on = 2026-12-14 },\n  { by = \"n\", on = 2026-12-15 },\n]\n";
+        assert_eq!(
+            shown(text),
+            "If you run\n    cargo test\nit will show you the tests: 1 result.\n  \
+             `ley check` does not run this command, so it never checks `shows`. \
+             The reason: no shape for `cargo`.\n  \
+             Said by m on 2026-12-14.\n  \
+             Said by n on 2026-12-15.\n"
+        );
+    }
+
+    #[test]
+    fn on_a_row_with_is_said_stays_with_the_definition() {
+        let text = "[[row]]\nname = \"a\"\nis = \"a thing\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\nrun = \"rg -n -F x src\"\nshows = \"the x\"\n";
+        assert_eq!(
+            shown(text),
+            "a is a thing.\n  Said by m on 2026-12-14.\n\n\
+             If you run\n    rg -n -F x src\nit will show you the x: 1 result.\n"
         );
     }
 

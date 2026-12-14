@@ -356,6 +356,7 @@ mod tests {
                 count: 1,
             },
             since: None,
+            said: Vec::new(),
         }
     }
 
@@ -367,6 +368,7 @@ mod tests {
             run: run.into(),
             says: Says::Rejects(rejects.into()),
             since: None,
+            said: Vec::new(),
         };
         assert_eq!(
             restated(

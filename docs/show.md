@@ -49,3 +49,19 @@ it will show you how many stages each file declares: 1 result.
 ```
 
 When such a row has `since`, `ley show` does not print "True since at least". It prints the date, and says that `ley check` did not check it.
+
+### Who saw a command work
+
+A row with `run` and no `is` may carry `said`: who saw the command show what the row says, and when. `ley show` prints each source under the command, as it prints the sources of a definition:
+
+```console
+$ cd fixtures/valid
+$ ley --glossary command-with-a-source.toml show stage count
+If you run
+    rg -c -F '[stage.' pipeline.toml | sort
+it will show you how many stages each file declares: 1 result.
+  `ley check` does not run this command, so it never checks `shows`. The reason: `|` needs a shell, and `ley` starts none.
+  Said by maintainer on 2026-11-10.
+```
+
+`ley check` does not read `said`. A row that `ley check` does not run is still "not checked", and `ley check --strict` still counts it.

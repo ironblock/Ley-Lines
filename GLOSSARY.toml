@@ -47,8 +47,8 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
 
 [[row]]
 name = "source"
-is = "who said a definition, and on what date"
-said = [{ by = "Claude Fable 5.2", on = 2026-11-10 }]
+is = "who said a definition, or who saw a command show what its row says, and on what date"
+said = [{ by = "Claude Opus 5.5", on = 2026-12-14 }]
 
 [[row]]
 name = "pointer"
@@ -255,7 +255,7 @@ said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 name = "a command or a source"
 run = "rg -l -F '# refused: source' fixtures/invalid"
 shows = "the refused glossaries that show how this rule is kept"
-count = 5
+count = 4
 since = 2026-12-01
 sha = "2ed6e1ef5349"
 

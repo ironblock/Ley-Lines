@@ -1,0 +1,6 @@
+# A row with only a command may name who saw the command show what the row says, and when. This helps most when `ley check` does not run the command, as here.
+[[row]]
+name = "stage count"
+run = "rg -c -F '[stage.' pipeline.toml | sort"
+shows = "how many stages each file declares"
+said = [{ by = "maintainer", on = 2026-11-10 }]

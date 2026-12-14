@@ -120,6 +120,9 @@ pub struct Pointer {
     pub run: String,
     pub says: Says,
     pub since: Option<Since>,
+    /// Who saw the command show what the row says, and when. Only on a row with no
+    /// `is`. On a row with `is`, `said` names the sources of `is`, as before.
+    pub said: Vec<Source>,
 }
 
 /// What a pointer says its command does.
@@ -813,12 +816,6 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
                 .into(),
         );
     }
-    if has("said") && !has("is") {
-        problem(
-            "source",
-            "`said` needs `is`: the sentence the sources said".into(),
-        );
-    }
     if (has("since") || has("sha")) && !has("run") {
         problem(
             "since",
@@ -836,7 +833,17 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         return None;
     }
 
-    let definition = is.map(|is| Definition { is, said, instead });
+    // On a row with `is`, `said` names the sources of `is`. On a row with only a
+    // command, `said` names who saw the command show what the row says.
+    let (definition_said, pointer_said) = match is {
+        Some(_) => (said, Vec::new()),
+        None => (Vec::new(), said),
+    };
+    let definition = is.map(|is| Definition {
+        is,
+        said: definition_said,
+        instead,
+    });
     let says = match (shows, rejects) {
         (Some(shows), _) => Some(Says::Shows {
             shows,
@@ -849,6 +856,7 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         run,
         says,
         since: since.map(|date| Since { date, sha }),
+        said: pointer_said,
     });
     let body = match (definition, pointer) {
         (Some(d), Some(p)) => Body::Both(d, p),
@@ -1784,5 +1792,31 @@ mod tests {
             assert_eq!(find(&sub).ok(), Some(sub.join(file)));
             std::fs::remove_file(sub.join(file)).unwrap();
         }
+    }
+
+    #[test]
+    fn said_on_a_row_with_only_a_command_belongs_to_the_command() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"rg x src\"\nshows = \"x\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\n";
+        let rows = parse(text).unwrap();
+        assert!(rows[0].definition().is_none());
+        let said = &rows[0].pointer().unwrap().said;
+        assert_eq!(said.len(), 1);
+        assert_eq!(said[0].by, "m");
+    }
+
+    #[test]
+    fn said_on_a_row_with_is_and_a_command_belongs_to_is() {
+        let text = "[[row]]\nname = \"a\"\nis = \"b\"\nrun = \"rg x src\"\nshows = \"x\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\n";
+        let rows = parse(text).unwrap();
+        assert_eq!(rows[0].definition().unwrap().said.len(), 1);
+        assert!(rows[0].pointer().unwrap().said.is_empty());
+    }
+
+    #[test]
+    fn said_alone_is_an_empty_row() {
+        let text = "[[row]]\nname = \"a\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\n";
+        let problems = parse(text).unwrap_err();
+        let refusals: Vec<_> = problems.iter().map(|p| p.refusal).collect();
+        assert_eq!(refusals, ["empty-row"]);
     }
 }
