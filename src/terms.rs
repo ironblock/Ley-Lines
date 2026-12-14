@@ -2,7 +2,8 @@
 //!
 //! A hook, a command that an agent's harness runs at a set step, can run `ley terms` on
 //! each file the agent reads and pass on what it prints. So `ley terms` prints what
-//! `ley show` prints for a definition, and nothing else: the glossary's own text, which
+//! `ley show` prints for a definition, and a line that says how to see the name's
+//! commands, when it has any. It prints nothing else: the glossary's own text, which
 //! passed the glossary's text checks, in sentences that `ley` writes. It never prints a
 //! word of the text it reads, so that text cannot forge a line. It runs nothing.
 //!
@@ -111,9 +112,33 @@ fn live(row: &Row) -> bool {
 
 /// What `ley terms` prints for the rows: each one's definition as `ley show` prints it,
 /// with a blank line between two definitions. A row with only a command adds nothing.
-pub fn render(rows: &[&Row]) -> String {
+///
+/// `ley terms` prints no command. So when the glossary has commands for a name, the
+/// first definition of that name gets one more line, which says how many, and how to
+/// see them: "`ley show <name>` also prints 2 commands." The count is of the rows that
+/// `ley show <name>` prints, so letter case is ignored, as `ley show` ignores it.
+pub fn render(glossary: &Glossary, rows: &[&Row]) -> String {
+    let mut told: Vec<String> = Vec::new();
     rows.iter()
-        .filter_map(|row| show::defined(row))
+        .filter_map(|row| {
+            let mut out = show::defined(row)?;
+            let name = row.name.to_lowercase();
+            if !told.contains(&name) {
+                told.push(name);
+                let commands = show::select(glossary, &row.name)
+                    .iter()
+                    .filter(|row| row.pointer().is_some())
+                    .count() as u64;
+                if commands > 0 {
+                    let commands = text::count(commands, "command", "commands");
+                    out.push_str(&format!(
+                        "  `ley show {}` also prints {commands}.\n",
+                        row.name
+                    ));
+                }
+            }
+            Some(out)
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -971,10 +996,14 @@ mod tests {
                 },
             )
             .expect("a trickle gives every byte");
-            assert_eq!(render(&trickled), render(&whole), "{bytes:?}");
             assert_eq!(
-                render(&read(&glossary, bytes).unwrap()),
-                render(&whole),
+                render(&glossary, &trickled),
+                render(&glossary, &whole),
+                "{bytes:?}"
+            );
+            assert_eq!(
+                render(&glossary, &read(&glossary, bytes).unwrap()),
+                render(&glossary, &whole),
                 "{bytes:?}"
             );
         }
@@ -1018,11 +1047,31 @@ mod tests {
         ]);
         let rows = named(&glossary, "the Quillon stage");
         assert_eq!(rows.len(), 2);
-        // The row with both prints its definition, and not its command.
+        // The row with both prints its definition, and not its command. The first
+        // definition of the name says how to see the command, and the second does not.
         assert_eq!(
-            render(&rows),
-            "Quillon is the nightly billing run.\n  Said by a tester on 2026-12-08.\n\n\
+            render(&glossary, &rows),
+            "Quillon is the nightly billing run.\n  Said by a tester on 2026-12-08.\n  \
+             `ley show Quillon` also prints 1 command.\n\n\
              Quillon is what Quillon is.\n  Said by a tester on 2026-12-08.\n"
+        );
+    }
+
+    #[test]
+    fn the_commands_are_counted_as_ley_show_finds_them() {
+        // `ley show` ignores letter case, and does not count a name that only contains
+        // this one.
+        let glossary = glossary_of(&[
+            "[[row]]\nname = \"stage\"\nrun = \"rg -n -F stage src\"\nshows = \"each line with stage\"\n".into(),
+            "[[row]]\nname = \"Stage\"\nrun = \"rg -n -F Stage src\"\nshows = \"each line with Stage\"\n".into(),
+            "[[row]]\nname = \"stage count\"\nrun = \"rg -c -F stage src\"\nshows = \"how many\"\n".into(),
+            definition("stage"),
+        ]);
+        let rows = named(&glossary, "a stage");
+        assert_eq!(
+            render(&glossary, &rows),
+            "stage is what stage is.\n  Said by a tester on 2026-12-08.\n  \
+             `ley show stage` also prints 2 commands.\n"
         );
     }
 
@@ -1032,11 +1081,11 @@ mod tests {
             "[[row]]\nname = \"Brimstone\"\nis = \"the batch platform\"\nsaid = [\n  { by = \"maintainer\", on = 2026-11-10 },\n  { by = \"the platform team\", on = 2026-11-11 },\n]\n".into(),
         ]);
         let rows = named(&glossary, "Brimstone");
-        assert_eq!(render(&rows), show::render(&rows));
+        assert_eq!(render(&glossary, &rows), show::render(&rows));
         assert_eq!(
-            render(&rows),
+            render(&glossary, &rows),
             "Brimstone is the batch platform.\n  Said by maintainer on 2026-11-10.\n  Said by the platform team on 2026-11-11.\n"
         );
-        assert_eq!(render(&[]), "");
+        assert_eq!(render(&glossary, &[]), "");
     }
 }

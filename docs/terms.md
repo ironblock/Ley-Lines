@@ -4,13 +4,14 @@
 
 `ley` comes with no hook. The harness's owner writes one.
 
-For each row with `is` whose name appears in the text, in the order of the glossary, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions:
+For each row with `is` whose name appears in the text, in the order of the glossary, `ley terms` prints what `ley show` prints for that definition. A blank line comes between two definitions. `ley terms` prints no command. When the glossary has commands for the name, one more line says how many, and how to see them:
 
 ```console
 $ cd examples/pipeline
 $ ley terms docs/glossary.md
 Quillon is the codename for the nightly billing run.
   Said by maintainer on 2026-11-10.
+  `ley show Quillon` also prints 1 command.
 
 Brimstone is the batch platform, where long jobs run.
   Said by maintainer on 2026-11-10.
@@ -65,7 +66,9 @@ A name inside a longer word, as in `QuillonStage` or `API_KEY`, is not found eit
 
 `ley terms` leaves out a row with `instead`, a retired name. The old name is usually a plain word, and the row would print wherever that word appears. `ley show <name>` still prints it.
 
-A row with only a command is left out, and so is the command of a row that has both. `ley show <name>` prints them. `ley terms` runs nothing, and never prints a word of the file it reads. `ley terms` prints only the glossary's own text, in sentences that `ley` writes.
+A row with only a command is left out, and so is the command of a row that has both. Under the first definition of a name, the line "`ley show <name>` also prints 2 commands." gives the number of rows with a command that `ley show <name>` prints. So the count ignores letter case, as `ley show` does. A name with no command gets no such line.
+
+`ley terms` runs nothing, and never prints a word of the file it reads. `ley terms` prints only the glossary's own text, in sentences that `ley` writes.
 
 And `ley` has checked that text for characters a reader cannot see. No program checks that an `is` states a fact and gives no instruction ([rule 5](rules.md)). A hook puts each definition in front of the agent unasked.
 

@@ -92,8 +92,9 @@ enum Cmd {
     /// `is` whose name appears in the text, in the order of the glossary, prints what
     /// `ley show` prints for it: "<name> is <is>.", then one line for each source. A
     /// blank line comes between two definitions. A row with only a command is left out,
-    /// and so is the command of a row that has both. Nothing is run, and no word of the
-    /// text is printed.
+    /// and so is the command of a row that has both. When the glossary has commands for
+    /// a name, its first definition gets one more line: "`ley show <name>` also prints
+    /// 2 commands." Nothing is run, and no word of the text is printed.
     ///
     /// A name is found as a whole word: with no character of a word just before it or
     /// just after it. A character of a word is a letter, also most Latin letters drawn
@@ -332,7 +333,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let rows = named_in(&glossary, &path)?;
             let mut out = std::io::stdout().lock();
             match out
-                .write_all(terms::render(&rows).as_bytes())
+                .write_all(terms::render(&glossary, &rows).as_bytes())
                 .and_then(|()| out.flush())
             {
                 Ok(()) => Ok(ExitCode::SUCCESS),
