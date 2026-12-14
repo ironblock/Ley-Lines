@@ -198,7 +198,7 @@ enum Cmd {
         #[arg(short, long)]
         verbose: bool,
     },
-    /// Record, for each row, a commit at which it held, and a date
+    /// Fill in `since` and `sha` for each row with a command
     ///
     /// Walks back through git history from the current commit, along first
     /// parents only, running each row's command as it is written now. For each

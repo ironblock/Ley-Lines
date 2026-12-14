@@ -396,3 +396,19 @@ fn each_page_the_code_names_is_there() {
         "only {named} pages named in the code were found"
     );
 }
+
+/// The README is for a person who is deciding whether to use `ley`, and then for a new
+/// user. A detail goes on a page in `docs/`. Without a limit, the README grows again, one
+/// accurate sentence at a time. Words are counted as `wc -w` counts them, code included.
+const README_WORDS: usize = 1200;
+
+#[test]
+fn the_readme_stays_short() {
+    let text = fs::read_to_string(repository().join("README.md")).unwrap();
+    let words = text.split_whitespace().count();
+    assert!(
+        words <= README_WORDS,
+        "README.md has {words} words, and the limit is {README_WORDS}. \
+         Move the detail to its page in `docs/`, as AGENTS.md says."
+    );
+}

@@ -6,6 +6,9 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Documentation
 
+- The README is now for a person who is deciding whether to use `ley`, and then for a new user. It is about 1,000 words. Its details moved to the pages in `docs/`, and the full status is on a new page, `docs/status.md`.
+- Each page in `docs/` now starts with the common case and an example. Edge cases follow under a heading `Details`.
+- The rule "earliest known", the help of `ley since`, the table of keys and the README now say "a date, and a commit where the row held".
 - The README is shorter. It says what Ley Lines is, gives the example, and says what belongs in a glossary. It also lists the commands, gives the status, and says how to build `ley`. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
 - The rest of the README is now on pages in `docs/`. `ley show`, `ley terms`, `ley check` and `ley since` each have a page. Other pages cover the file, the rules, a command its program rejects, and where `ley` looks for the glossary. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))
 - The text moved word for word. Only links, headings and pointers changed, and three phrases next to new links were reworded, and the parts of `docs/since.md` are in a new order. Two sentences that were in two places are now in one. ([#63](https://github.com/ironblock/Ley-Lines/pull/63))

@@ -55,6 +55,8 @@ Do what each "fix" line says, and read each "check" line. Then follow the rest o
   - A fact lives on one page, and other pages link to it.
   - A detail or an edge case goes on the page in `docs/` that it belongs to, never in the README.
   - A test checks that each link between the pages leads to a file, and to a heading when it names one.
+  - A test fails when `README.md` has more than 1,200 words, as `wc -w` counts them. Move a detail to its page before you raise the limit.
+  - A page in `docs/` starts with the common case and an example. Edge cases go under its heading `Details`.
 - **What a user can see.** A change to what `ley` reads, does or prints, or to its docs, gets a line in `CHANGELOG.md`, under `## [Unreleased]`. `CONTRIBUTING.md` says how a release is made.
 - **Where something lives.** If you move or rename a thing that a row in `GLOSSARY.toml` points at, `ley check` will say so. Change the row. After that commit, run `target/debug/ley since` and commit what it records.
 

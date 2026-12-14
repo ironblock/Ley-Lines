@@ -1,5 +1,20 @@
 # `ley since`
 
+For each row with a command, `ley since` walks back through git history. `ley since` may fill in two keys of the row: `since`, a date, and `sha`, a commit where the row held. `ley since` removes both keys from a row that does not hold at the current commit. Here is a row of this repository's `GLOSSARY.toml` after a run:
+
+```toml
+[[row]]
+name = "glossary"
+run = "ast-grep outline --type function --match '^parse$' --view signatures src"
+shows = "the function that reads a glossary and reports every reason it is refused"
+since = 2026-11-10
+sha = "e605d06fb4f4"
+```
+
+Read the change with `git diff`, and commit it. `ley since` changes no other file. `ley since` has been tried least of the commands, so [run it in a clone that you can throw away](status.md#what-has-been-tried-least) until you trust it. Details says what it does with your files, and how it chooses what each row records.
+
+## Details
+
 `ley since` reads the repository and writes one file, the glossary. It puts each commit's files into a temporary directory, through an index of its own. It registers no working tree and runs none of the repository's hooks.
 
 Your files, your index and your HEAD stay as they were. If it is stopped half way, what remains is that temporary directory.
@@ -8,7 +23,7 @@ Git checks those files out the way it would for you. So it runs the filters that
 
 Those fetched files are the only things a walk adds to the repository.
 
-## Rule 10: what a row records
+### Rule 10: what a row records
 
 For each row, the walk stops at the newest commit at which the row did not hold. The oldest commit it reached at which the row held is the found commit.
 
@@ -45,7 +60,7 @@ Nothing is then known of the row at that commit, so it is not a commit at which 
 
 A row that already records a commit on that branch then keeps it.
 
-## Links, and the file it writes
+### Links, and the file it writes
 
 The glossary may be a link, and so may a directory on the way to it. `ley since` follows a link that is in a repository only when the link leads to a place in that same repository, and not inside `.git`. The same repository means that git, asked from that place, names the same root. So a link into a submodule, or into another repository inside this one's directory, is not followed either.
 

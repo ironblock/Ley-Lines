@@ -31,6 +31,8 @@ $ ley check
 
 `rejects` says what kind of command the program rejects, in your words, not the program's. A rule written in the command is part of it, so `rejects` may name a kind of rule, as here. `rejects` is one line with no full stop, as `shows` is. And `ley check` reports `rejects` when it repeats a value or a phrase that the program said ([rule 1](rules.md)).
 
+## Details
+
 What a rejection looks like is not in the row. The rejection is in the command's shape, and `ley shapes` prints it. For `ast-grep scan` it is:
 
 - exit status 8.

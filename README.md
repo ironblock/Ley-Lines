@@ -10,11 +10,7 @@ Each fact is a row. A row says what a thing is and who said so, or it gives a co
 
 > If you run X, it will show you Y.
 
-Or the program rejects the command, and the row says so with `rejects` (see [A command its program rejects](docs/rejects.md)).
-
 The row stores the command. It never stores what the command printed. So what a reader sees is the place as it is now, not as it was when the row was written. When a command stops showing what its row says, `ley check` reports the row.
-
-To install `ley`, see [Building](#building). To start a glossary, write rows like the ones in the section "An example" in a file named `GLOSSARY.toml`, and run `ley check` in its directory. The section [The file](docs/writing.md#the-file) says what a row may hold.
 
 ## An example
 
@@ -83,15 +79,11 @@ GLOSSARY.toml:31: differs: "platform": the row says 3 results, the command showe
 
 A paragraph of documentation would still say three stages. A reader who runs the row's command sees two.
 
-Moving the file that holds `interface Stage` changes nothing, with two limits. The file must stay under `services`. Neither the file nor a directory above it may be hidden or ignored.
+## What `ley check` catches
 
-The row that finds the interface runs `ast-grep outline`, which lists the interfaces that the files under `services` export. The row keeps the one named `Stage`.
+For a row with `shows`, `ley check` compares one number: how many results a command shows. So `ley check` catches a thing that was removed, renamed or duplicated.
 
-For a row with `shows`, `ley check` compares one number: how many results a command shows. So `ley check` catches a thing that was removed, renamed or duplicated. `ley check` does not catch a thing that changed inside.
-
-If a field of `Stage` changes its type, the row still holds, and its command shows the new type. A row points at a thing. A row does not describe it.
-
-A definition is different. No command stands behind "Quillon is the codename for the nightly billing run", so nothing can check it. For this reason, a definition carries its sources and their dates.
+`ley check` does not catch a thing that changed inside. A definition has no command, so `ley check` cannot check it. [The page on `ley check`](docs/check.md#moving-a-file-changing-a-thing-and-a-definition) gives an example of each.
 
 ## What belongs in a glossary
 
@@ -99,15 +91,29 @@ A fact belongs in a glossary if it is about one particular place and would be fa
 
 How to use a tool is a different kind of fact. Such a fact is true wherever the tool is installed. Such facts are the subject of a sibling project, [Kung Fu](https://github.com/ironblock/Kung-Fu).
 
+## Install
+
+```sh
+cargo install --locked --path .
+```
+
+Run this command in a clone of this repository. The command needs Rust 1.85 or later, and installs one program, `ley`. `ley` is not on crates.io yet. `--locked` builds with the versions in `Cargo.lock`, as CI does.
+
+`ley check` and `ley since` start the programs that the rows name. So they need [ripgrep](https://github.com/BurntSushi/ripgrep) and [ast-grep](https://ast-grep.github.io).
+
+## Start a glossary
+
+Write a file named `GLOSSARY.toml`. Give it a definition row and a command row, like the first two rows of the example. Then run `ley check` in its directory. [Writing a glossary](docs/writing.md) says what a row may hold.
+
 ## The commands
 
 | command | what it does |
 |---|---|
 | `ley show` | Lists every name in the glossary. |
-| [`ley show <name>`](docs/show.md) | Prints the rows with that name. If no row has exactly that name, see [what it prints then](docs/show.md). Letter case is ignored. A name of several words needs no quotes. Runs nothing. |
-| [`ley terms <path>`](docs/terms.md) | Prints the definitions whose names appear in a file, or in standard input when `<path>` is `-`. `ley terms` is for a hook. Runs nothing. |
+| [`ley show <name>`](docs/show.md) | Prints the rows with that name. |
+| [`ley terms <path>`](docs/terms.md) | Prints the definitions whose names appear in a file. `ley terms` is for a hook. |
 | [`ley check`](docs/check.md) | Runs each row's command and compares what it shows with what the row says. |
-| [`ley since`](docs/since.md) | Walks back through git history and records, for each row, a commit at which it held, and a date, as [rule 10](docs/since.md#rule-10-what-a-row-records) says. `ley since` removes the date of a row that does not hold now. |
+| [`ley since`](docs/since.md) | Walks back through git history, and may fill in the `since` and `sha` of a row with a command: a date, and a commit where the row held. |
 | [`ley shapes`](docs/check.md#what-ley-check-will-run) | Lists the commands `ley check` will run. |
 | [`ley rules`](docs/rules.md) | Prints the rules a glossary follows. |
 
@@ -115,40 +121,21 @@ How to use a tool is a different kind of fact. Such a fact is true wherever the 
 
 ## Read more
 
-- [Writing a glossary](docs/writing.md): what a row holds, a count of 0, how to choose a name, and names that live in code.
+- [Writing a glossary](docs/writing.md): what a row holds, how to choose a name, and names that live in code.
 - [The rules](docs/rules.md) that a glossary follows.
-- [A command its program rejects](docs/rejects.md), and a row that says so.
+- [`ley show`](docs/show.md): what it prints for a name, and for part of a name.
+- [`ley terms`](docs/terms.md): the definitions that a hook can pass to an agent.
+- [`ley check`](docs/check.md): the states of a row, and which commands it runs.
+- [`ley since`](docs/since.md): how it dates a row.
+- [A command its program rejects](docs/rejects.md), and a row that says so with `rejects`.
 - [Where `ley` looks for the glossary](docs/where-ley-looks.md), and what it will not read.
-- What [`ley show`](docs/show.md) prints when no row has exactly the name asked for.
-- [`ley terms`](docs/terms.md), [`ley check`](docs/check.md) and [`ley since`](docs/since.md), each on a page of its own.
+- [Status](docs/status.md): what is built, what is parked, and what was found.
 
 ## Status
 
-This is an early version. The version has the file format, the rules, and six commands.
+Ley Lines is an early version, with the file format, the rules and six commands. `ley` does not put a row into an agent's session, choose which rows a reader needs, or follow one fact across several repositories.
 
-`ley` itself delivers no row into an agent's session. `ley terms` prints the definitions whose names appear in a text, and a hook that a harness runs must pass them on. `ley` does not choose which rows a reader needs, beyond the names that appear in a text. And `ley` does not follow one fact across several repositories.
-
-What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each issue says what would bring its item back.
-
-[`design`](design) holds proposals that are not built yet. The first is [rows for a working tree](design/working-tree.md), which waits on the maintainer's read. Its numbers measure how large such rows would be, not whether they help.
-
-The second is [layers](design/layers.md): how to write facts about several versions of another project, without writing each fact again at every version. The maintainer replied to its three choices on 2026-12-06: yes to the first, with questions, and the other two are open. The note holds an account of the replies. The maintainer expects Kung Fu to build it first, and it adds nothing to `ley`.
-
-[Kung Fu](https://github.com/ironblock/Kung-Fu) had six sessions write [glossaries for one directory of a real library](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-14-map-camera): `ley check` passed all 204 of their rows, and "46 sentences of 204 hold something the code shows is not so". For [one reader with that library's code in hand](https://github.com/ironblock/Kung-Fu/tree/main/runs/babylon-lite/camera/2026-11-15-reader), a glossary of that directory, read first, "did not help it pass and did not save reading", and in [a study of one tool](https://github.com/ironblock/Kung-Fu/blob/main/runs/ast-grep/outline/2026-11-13-fourth-a/STUDY.md) "The rows were not shown to save". Whether a glossary makes a reader faster, or right more often, is an open question.
-
-`ley since` is the part that has been tried least. `ley since` has walked a made-up history of 401 commits, with one row. Until it has met longer ones, run it in a clone that you can throw away.
-
-## Building
-
-```sh
-cargo install --locked --path .
-```
-
-This command needs Rust 1.85 or later, and installs one program, `ley`. `ley` is not on crates.io yet. `--locked` builds with the versions in `Cargo.lock`, as CI does.
-
-`ley check` and `ley since` start the programs that the rows name. So they need [ripgrep](https://github.com/BurntSushi/ripgrep) and [ast-grep](https://ast-grep.github.io).
-
-A row that uses `ast-grep outline` needs ast-grep 0.44 or later. With an older one, the row is reported as "could not run". The tests here ran with ripgrep 14.1 and ast-grep 0.51.
+When `ley check` passes, the text of a row can still be wrong. Whether a glossary helps a reader is an open question. [Status](docs/status.md) gives the evidence. `ley since` has been tried least, so run it in a clone that you can throw away.
 
 ## License
 
