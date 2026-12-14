@@ -12,7 +12,7 @@ Ley Lines is an early version. The version has the file format, the rules, and s
 
 What is parked is in the issues with the label [`parked`](https://github.com/ironblock/Ley-Lines/issues?q=is%3Aissue+is%3Aopen+label%3Aparked). Each issue says what would bring its item back.
 
-[`design`](../design) holds proposals that are not built yet. The first is [rows for a working tree](../design/working-tree.md), which waits on the maintainer's read. Its numbers measure how large such rows would be, not whether they help.
+[`design`](../design) holds proposals that are not built yet. The first is [rows for a working tree](../design/working-tree.md). The maintainer shelved it on 2026-12-14, and it stays as a record.
 
 The second is [layers](../design/layers.md): how to write facts about several versions of another project, without writing each fact again at every version. The maintainer replied to its three choices on 2026-12-06: yes to the first, with questions, and the other two are open. The note holds an account of the replies. The maintainer expects Kung Fu to build it first, and it adds nothing to `ley`.
 
