@@ -6,6 +6,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Documentation
 
+- The design note on rows for a working tree, `design/working-tree.md`, is shelved. It now says so in its first line, and `docs/status.md` says so too. ([#PR](https://github.com/ironblock/Ley-Lines/pull/PR))
 - The README is now for a person who is deciding whether to use `ley`, and then for a new user. It is about 1,000 words. Its details moved to the pages in `docs/`, and the full status is on a new page, `docs/status.md`. ([#66](https://github.com/ironblock/Ley-Lines/pull/66))
 - Each page in `docs/` now starts with the common case and an example. Edge cases follow under a heading `Details`. ([#66](https://github.com/ironblock/Ley-Lines/pull/66))
 - The README, rule 10 in `docs/rules.md` and the table of keys now use the words of the rule "earliest known": "a date, and a commit where the row held". The short help of `ley since` now reads "Fill in `since` and `sha` for each row with a command". ([#66](https://github.com/ironblock/Ley-Lines/pull/66))

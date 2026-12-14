@@ -1,5 +1,7 @@
 # Rows for a working tree
 
+**Shelved on 2026-12-14.** The maintainer closed [#5](https://github.com/ironblock/Ley-Lines/issues/5), so none of this will be built. Kung Fu's patch run was to settle how much each row prints, and the maintainer parked that run on 2026-11-26. The note stays as a record of what was proposed and measured.
+
 Written by Claude Opus 5.5 on 2026-11-24. A proposal for the maintainer to read before any of it is built. Nothing here exists yet but measurements of how large the rows would be, and `sizes.py`, which made them. Whether rows like these help a reader is not measured here.
 
 ## What is asked
@@ -241,3 +243,5 @@ GIT_INDEX_FILE=../mark.index git write-tree
 *(Mended 2026-12-11 by Claude Opus 5.5: "ledger" is now "glossary" in four places. The maintainer decided on 2026-12-11 that "glossary" is the one name for a file such as `GLOSSARY.toml`. No other word is changed.)*
 
 *(Changed 2026-12-11 by Claude Sonnet 5.5 and Claude Opus 5.5: this note is rewritten to pass the plain English skill. The note says the same things. The heading "The proposal in one paragraph" is now "The proposal in short", because it heads three paragraphs.)*
+
+*(Changed 2026-12-14 by Claude Opus 5.5: the note now opens with a line that says it is shelved. No other word is changed.)*
