@@ -1,5 +1,19 @@
 # `ley check`
 
+`ley check` runs the command of each row and compares what the command shows with what the row says. You can run it from any directory of the repository, and each command runs in the directory of the glossary. A row with no command is not run.
+
+```console
+$ cd examples/pipeline
+$ ley check
+9 rows: 7 hold, 2 have no command.
+```
+
+Here the seven rows with a command hold. When a command shows another number, `ley check` lists the row and its command, as [the README](../README.md#an-example) shows.
+
+`ley check -v` also lists the rows that hold. The section Details gives the five states of a row, the exit statuses, and which commands `ley check` will run.
+
+## Details
+
 `ley check` leaves each row with a command in one of five states:
 
 | state | what it means |
@@ -20,7 +34,7 @@ When the program ends and its output stays open, `ley` waits 2 seconds for the o
 
 When `ley` refuses the glossary, `ley check` lists each problem, runs nothing, and exits with 1. When `ley check` finds no glossary, or cannot read it, it exits with 2. `ley check` exits with 2 too when it finds both `GLOSSARY.toml` and `ley.toml` in one directory.
 
-## What `ley check` will run
+### What `ley check` will run
 
 `ley check` runs commands that it reads from a file. So it runs only the commands that fit a *shape*: a program, and the flags a row may pass to it. The shapes are data, in [`src/shapes.toml`](../src/shapes.toml).
 
@@ -89,6 +103,20 @@ A row's glob may only leave files out, as in `-g '!*.md'`. A glob that includes 
 
 `ley` does not mend such a row with a glob of its own. `ley` would then be checking another search than the one the row shows.
 
+A row that uses `ast-grep outline` needs ast-grep 0.44 or later. With an older one, the row is reported as "could not run". The tests here ran with ripgrep 14.1 and ast-grep 0.51.
+
 A type or a language names a kind of file, as `-t toml` and `-l js` do. Each also reads hidden files of that kind. Neither enters a hidden directory, `.git` among them, and neither reads what git ignores.
 
 Running `ley check` in a repository trusts that repository as much as running `rg` or `ast-grep` there yourself does. `ley check` does not trust the repository more. Without `--glossary`, `ley` looks for a glossary only from the current directory up to the repository root. A link can still lead the search out of the repository: [Where `ley` looks for the glossary](where-ley-looks.md) says how.
+
+### Moving a file, changing a thing, and a definition
+
+This part is about the row for `interface Stage` in [the example's glossary](../examples/pipeline/GLOSSARY.toml).
+
+Moving the file that holds `interface Stage` changes nothing, with two limits. The file must stay under `services`. Neither the file nor a directory above it may be hidden or ignored.
+
+The row that finds the interface runs `ast-grep outline`, which lists the interfaces that the files under `services` export. The row keeps the one named `Stage`.
+
+If a field of `Stage` changes its type, the row still holds, and its command shows the new type. A row points at a thing. A row does not describe it.
+
+A definition is different. No command stands behind "Quillon is the codename for the nightly billing run", so nothing can check it. For this reason, a definition carries its sources and their dates.

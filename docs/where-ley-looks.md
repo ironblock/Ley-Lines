@@ -1,5 +1,20 @@
 # Where `ley` looks for the glossary
 
+`ley` looks for `GLOSSARY.toml` in the current directory. If it is not there, `ley` looks in the parent directory, and so on, up to the root of the git repository. The nearest one is the glossary.
+
+So you can run `ley` from any directory of the repository. In this example, `ley check` in `repo/docs` reads `repo/GLOSSARY.toml`:
+
+```text
+repo/
+  .git
+  GLOSSARY.toml
+  docs/
+```
+
+To name the file yourself, pass `--glossary FILE`. Details says what else counts as a glossary, and what `ley` will not read.
+
+## Details
+
 `ley` looks for a glossary in the current directory, then in each directory above it, up to and including the root of the git repository. The root is the nearest directory that holds an entry named `.git`. That entry is usually a directory. A linked worktree and a submodule have a `.git` file.
 
 Any other kind of entry counts too, even a link that leads nowhere. `ley` never looks above the root. Where no directory at or above the current one holds `.git`, `ley` looks in the current directory only. `--glossary FILE` names the glossary, and then no search is made.

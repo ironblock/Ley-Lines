@@ -31,7 +31,7 @@ Most glossaries do not need this.
 - **A glossary in the repository it describes needs nothing beyond git.**
   - The glossary at a commit describes the code at that commit, and git keeps every version of the glossary.
   - `git log -p --follow GLOSSARY.toml` shows how a row changed.
-  - For a row with a command, `ley since` walks back from the current commit. `ley since` records a commit at which the row held, and a date (rule 10 in `docs/rules.md`, "earliest known").
+  - For a row with a command, `ley since` walks back from the current commit. `ley since` may record a date, and a commit where the row held (rule 10 in `docs/rules.md`, "earliest known").
   - A project's own glossary ([#12](https://github.com/ironblock/Ley-Lines/issues/12)) is such a file.
   - Ley Lines has nothing made for layered glossaries in any case: see [Ley Lines has nothing made for layered glossaries](#ley-lines-has-nothing-made-for-layered-glossaries).
 - **Something more is needed when one commit of facts must serve several versions of a target at once.** Git then keeps the history of what was written, and not the history of the target. Three cases:

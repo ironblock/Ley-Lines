@@ -1,6 +1,31 @@
 # Writing a glossary
 
-## The file
+A glossary is a file named `GLOSSARY.toml`. To start one, write a row that defines a name and a row that gives a command for it. Both rows have the same `name`:
+
+```toml
+[[row]]
+name = "Quillon"
+is = "the codename for the nightly billing run"
+said = [{ by = "maintainer", on = 2026-11-10 }]
+
+[[row]]
+name = "Quillon"
+run = "rg -n -F Quillon docs/glossary.md"
+shows = "the line of the glossary page that defines Quillon"
+```
+
+The first row needs `said`: who said it, and when. The second row needs `shows`: what kind of thing the command shows. Then run `ley check` in the repository. The command runs in the directory that holds the file.
+
+```text
+$ ley check
+2 rows: 1 holds, 1 has no command.
+```
+
+Fix each row that `ley check` lists. Details says what each key holds, how to choose a name, and how to write a row for a name that lives in code.
+
+## Details
+
+### The file
 
 A glossary is a TOML file named `GLOSSARY.toml`, or `ley.toml`, its older name. Its commands run in the directory that holds it.
 
@@ -26,7 +51,7 @@ shows = "…"
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
 | `count` | How many results the command shows. `count` goes with `shows`. The value is 1 when `count` is left out. The value may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
-| `since`, `sha` | `since` is a date, and `sha` a commit at which the row held, as [rule 10](since.md#rule-10-what-a-row-records) says. A row needs `run` to carry them, and a row with `sha` needs `since`. `ley since` writes them. A date it finds is the day of the commit's committer date, in UTC, not of its author date. A date that [rule 10](since.md#rule-10-what-a-row-records) keeps can be older than the commit beside it. |
+| `since`, `sha` | `ley since` may fill in `since` and `sha`: a date, and a commit where the row held, as [rule 10](since.md#rule-10-what-a-row-records) says. A row needs `run` to carry them, and a row with `sha` needs `since`. A date that `ley since` finds is the day of the commit's committer date, in UTC, not of its author date. A date that [rule 10](since.md#rule-10-what-a-row-records) keeps can be older than the commit beside it. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
 
@@ -40,13 +65,13 @@ The refusal has no exception, and it turns away some honest text. A few scripts 
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
 
-### A count of 0
+#### A count of 0
 
 A row with `count = 0` holds whenever its command runs and shows no result. The row holds when the thing is truly not there. The row also holds when the command searched no file. A glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches.
 
 The row holds too when the pattern or the rule is written wrong. `ley` does not tell these three cases apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
 
-## Names
+### Names
 
 A row defines a name. A name is a word that the project made up. Or it is a word that the project took for one meaning, which a reader could not guess from plain English or common technical use.
 
@@ -66,7 +91,7 @@ said = [{ by = "maintainer", on = 2026-12-11 }]
 instead = ["drill", "disc"]
 ```
 
-## Names that live in code
+### Names that live in code
 
 A definition may rely on a name that the code declares, such as a config key. For each such name, write one row whose command matches the structure of the declaration:
 

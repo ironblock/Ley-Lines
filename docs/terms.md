@@ -19,6 +19,10 @@ Brimstone is the batch platform, where long jobs run.
 
 The page names Larkspur too, which has no row.
 
+Give `ley terms` the path of a file. A path of `-` means standard input. `ley terms` runs nothing.
+
+## Details
+
 A name is found as a whole word: with no character of a word just before it or just after it. A character of a word is one of these:
 
 - a letter, also most Latin letters drawn in a circle or a square, such as "Ⓐ".
