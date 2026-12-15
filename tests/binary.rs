@@ -199,6 +199,27 @@ fn a_command_with_no_shape_is_shown_and_not_run() {
         ],
     );
     assert!(stdout(&shown).contains("    rg -c -F '[stage.' pipeline.toml | sort\n"));
+    // `ley show` says that `ley check` does not run it, with the reason `ley check` gives.
+    assert!(stdout(&shown).contains(
+        "  `ley check` does not run this command, so it never checks `shows`. \
+         The reason: `|` needs a shell, and `ley` starts none.\n"
+    ));
+}
+
+#[test]
+fn a_source_on_a_command_does_not_make_it_checked() {
+    let dir = repository().join("fixtures/valid");
+    let strict = ley(
+        &dir,
+        &[
+            "--glossary",
+            "command-with-a-source.toml",
+            "check",
+            "--strict",
+        ],
+    );
+    assert_eq!(strict.status.code(), Some(1));
+    assert!(stdout(&strict).contains("not checked: \"stage count\": `|` needs a shell"));
 }
 
 #[test]
@@ -3177,6 +3198,7 @@ fn a_rejection_on_a_shape_that_does_not_describe_one_is_not_checked() {
 const EXAMPLE_TERMS: &str = "\
 Quillon is the codename for the nightly billing run.
   Said by maintainer on 2026-11-10.
+  The glossary also has 1 command for \"Quillon\", and ley show prints it.
 
 Brimstone is the batch platform, where long jobs run.
   Said by maintainer on 2026-11-10.
@@ -3203,7 +3225,8 @@ fn terms_prints_the_definitions_whose_names_appear_in_a_file() {
 fn terms_follows_the_order_of_the_glossary_and_leaves_commands_out() {
     let (_holder, dir) = example();
     // Every name of the example's glossary, Brimstone first. Only Quillon and Brimstone
-    // have a definition. Quillon has a row with a command too, and it is not printed.
+    // have a definition. Quillon has a row with a command too. Its command is not
+    // printed, and one line says how to see it.
     fs::write(
         dir.join("notes.txt"),
         "Brimstone runs each stage on a platform.\nQUILLON-409 names the package\nmanager. Quillon, Quillon.\n",
@@ -3531,7 +3554,8 @@ fn terms_reads_standard_input_for_a_dash_even_after_two_dashes() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        "Quillon is the codename for the nightly billing run.\n  Said by maintainer on 2026-11-10.\n"
+        "Quillon is the codename for the nightly billing run.\n  Said by maintainer on 2026-11-10.\n  \
+         The glossary also has 1 command for \"Quillon\", and ley show prints it.\n"
     );
 }
 

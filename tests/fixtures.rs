@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ley_lines::glossary::{self, REFUSALS};
-use ley_lines::{command, shape};
+use ley_lines::{command, shape, show};
 
 fn files(dir: &str) -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(dir);
@@ -194,4 +194,24 @@ fn ley_splits_words_the_way_sh_does() {
         compared += 1;
     }
     assert!(compared >= 15, "only {compared} commands were compared");
+}
+
+/// `ley show` marks a command exactly when `ley check` would report it as not checked.
+#[test]
+fn ley_show_marks_each_command_that_is_not_checked() {
+    for case in commands() {
+        let run = toml::Value::String(case.run.clone());
+        let text = format!("[[row]]\nname = \"a\"\nrun = {run}\nshows = \"the x\"\n");
+        // Every command in the fixture is one that a glossary may hold.
+        let rows = glossary::parse(&text)
+            .unwrap_or_else(|problems| panic!("{:?}: {problems:?}", case.run));
+        let shown = show::sentences(&rows[0]);
+        let marked = shown.contains("`ley check` does not run this command");
+        assert_eq!(
+            marked,
+            case.not_checked.is_some(),
+            "{:?}:\n{shown}",
+            case.run
+        );
+    }
 }

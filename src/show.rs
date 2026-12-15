@@ -3,8 +3,11 @@
 //! The author of a row supplies the parts. `ley` supplies the sentence, and the
 //! sentence is always a statement of fact: "If you run X, it will show you Y." Or,
 //! for a row with `rejects`: "If you run X, P will reject it. It rejects Y."
-//! It never tells the reader to run anything.
+//! It never tells the reader to run anything. A command that `ley check` does not
+//! run gets a line that says so, and why, so that it does not read as checked.
+//! Neither does its `since`.
 
+use crate::check;
 use crate::command;
 use crate::glossary::{Glossary, Row, Says};
 use crate::text;
@@ -75,13 +78,36 @@ pub fn sentences(row: &Row) -> String {
                 ));
             }
         }
+        // The same rule, and the same reason, as `ley check` uses for "not checked".
+        // `fit` reads only the row, never the disk, so `ley show` still runs nothing.
+        let unchecked = check::fit(pointer).err();
+        if let Some(why) = &unchecked {
+            let field = match pointer.says {
+                Says::Shows { .. } => "shows",
+                Says::Rejects(_) => "rejects",
+            };
+            out.push_str(&format!(
+                "  `ley check` does not run this command, so it never checks `{field}`. \
+                 The reason: {why}.\n"
+            ));
+        }
+        // Who saw the command show this. One source, one line, as for a definition.
+        for source in &pointer.said {
+            out.push_str(&format!("  Said by {} on {}.\n", source.by, source.on));
+        }
         if let Some(since) = &pointer.since {
-            match &since.sha {
-                Some(sha) => out.push_str(&format!(
-                    "  True since at least {} (commit {sha}).\n",
+            let commit = match &since.sha {
+                Some(sha) => format!(" (commit {sha})"),
+                None => String::new(),
+            };
+            // A date on a row that `ley check` does not run was not checked either, as
+            // `ley since` says. It must not read as checked.
+            match unchecked {
+                Some(_) => out.push_str(&format!(
+                    "  `since` says {}{commit}, and `ley check` did not check that date either.\n",
                     since.date
                 )),
-                None => out.push_str(&format!("  True since at least {}.\n", since.date)),
+                None => out.push_str(&format!("  True since at least {}{commit}.\n", since.date)),
             }
         }
     }
@@ -163,4 +189,85 @@ pub fn index(glossary: &Glossary) -> String {
         out.push_str(&format!("{name}{pad}  {holds}\n"));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::glossary::parse;
+
+    fn shown(text: &str) -> String {
+        sentences(&parse(text).unwrap()[0])
+    }
+
+    #[test]
+    fn a_checked_date_reads_as_it_always_has() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"rg -n -F x src\"\nshows = \"the x\"\nsince = 2026-12-01\nsha = \"abc1234\"\n";
+        assert!(shown(text).ends_with("  True since at least 2026-12-01 (commit abc1234).\n"));
+    }
+
+    #[test]
+    fn a_command_that_ley_check_runs_has_no_mark() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"rg -n -F x src\"\nshows = \"the x\"\n";
+        assert_eq!(
+            shown(text),
+            "If you run\n    rg -n -F x src\nit will show you the x: 1 result.\n"
+        );
+    }
+
+    #[test]
+    fn a_command_that_fits_no_shape_says_why_and_its_date_reads_as_unchecked() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"cargo test\"\nshows = \"the tests\"\ncount = 3\nsince = 2026-12-01\nsha = \"abc1234\"\n";
+        assert_eq!(
+            shown(text),
+            "If you run\n    cargo test\nit will show you the tests: 3 results.\n  \
+             `ley check` does not run this command, so it never checks `shows`. \
+             The reason: no shape for `cargo`.\n  \
+             `since` says 2026-12-01 (commit abc1234), and `ley check` did not check \
+             that date either.\n"
+        );
+    }
+
+    #[test]
+    fn a_command_row_names_who_saw_it_work() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"cargo test\"\nshows = \"the tests\"\nsaid = [\n  { by = \"m\", on = 2026-12-14 },\n  { by = \"n\", on = 2026-12-15 },\n]\n";
+        assert_eq!(
+            shown(text),
+            "If you run\n    cargo test\nit will show you the tests: 1 result.\n  \
+             `ley check` does not run this command, so it never checks `shows`. \
+             The reason: no shape for `cargo`.\n  \
+             Said by m on 2026-12-14.\n  \
+             Said by n on 2026-12-15.\n"
+        );
+    }
+
+    #[test]
+    fn a_row_with_rejects_names_who_saw_it_rejected() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"ast-grep run -p 'x(' src\"\nrejects = \"a pattern that does not parse\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\n";
+        assert!(shown(text).ends_with("looks like, so `ley` cannot tell one from another failure.\n  Said by m on 2026-12-14.\n"));
+    }
+
+    #[test]
+    fn on_a_row_with_is_said_stays_with_the_definition() {
+        let text = "[[row]]\nname = \"a\"\nis = \"a thing\"\nsaid = [{ by = \"m\", on = 2026-12-14 }]\nrun = \"rg -n -F x src\"\nshows = \"the x\"\n";
+        assert_eq!(
+            shown(text),
+            "a is a thing.\n  Said by m on 2026-12-14.\n\n\
+             If you run\n    rg -n -F x src\nit will show you the x: 1 result.\n"
+        );
+    }
+
+    #[test]
+    fn a_rejection_its_shape_cannot_tell_is_marked_too() {
+        let text = "[[row]]\nname = \"a\"\nrun = \"ast-grep run -p 'x(' src\"\nrejects = \"a pattern that does not parse\"\n";
+        let out = shown(text);
+        assert!(
+            out.contains(
+                "  `ley check` does not run this command, so it never checks `rejects`. \
+                 The reason: the shape for `ast-grep run` does not say what a rejection \
+                 looks like"
+            ),
+            "{out}"
+        );
+    }
 }

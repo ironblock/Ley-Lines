@@ -45,7 +45,7 @@ shows = "…"
 |---|---|
 | `name` | The term a reader would look up. Several rows may share a name. |
 | `is` | What the thing is. `ley` prints "*name* is *is*." A row with `is` needs `said`. |
-| `said` | Who said so, and when. |
+| `said` | Who said so, and when. On a row with `is`, the sources of `is`. On a row with `run` and no `is`, who saw the command show what the row says. See [Who said a command works](#who-saw-a-command-work). |
 | `instead` | The names used in its place, as a list: `instead = ["drill", "disc"]`. A row with `instead` is a retired name that keeps its meaning, and it needs `is`. `ley show` adds "Used in its place: *names*." `ley terms` leaves the row out. |
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
@@ -70,6 +70,14 @@ A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`,
 A row with `count = 0` holds whenever its command runs and shows no result. The row holds when the thing is truly not there. The row also holds when the command searched no file. A glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches.
 
 The row holds too when the pattern or the rule is written wrong. `ley` does not tell these three cases apart, and the command's output does not either. A program can sometimes say what it searched, but what it says depends on the program and its flags. [#25](https://github.com/ironblock/Ley-Lines/issues/25) records what was tried.
+
+#### Who saw a command work
+
+`ley check` does not run every command. A row with `run` and no `is` may carry `said`: who saw the command show what the row says, and when. `ley show` prints "Said by *by* on *on*." under the command.
+
+On a row with both `is` and `run`, `said` names the sources of `is` only. To name who saw such a command work, put the command in a row of its own, with the same name.
+
+So adding `is` to a row, or taking `is` away, changes what its `said` names. Each person in `said` then stands behind a different thing. Check with each of them before you make that change.
 
 ### Names
 
