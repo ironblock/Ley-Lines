@@ -11,6 +11,8 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Changed
 
+- `ley terms` says when the glossary has commands for a name. Under each definition of the name, it prints "The glossary also has 2 commands for "*name*", and ley show prints them." ([#70](https://github.com/ironblock/Ley-Lines/pull/70))
+- `ley terms` still prints no command. Before, a hook that passed on what `ley terms` prints gave no sign that commands exist. ([#70](https://github.com/ironblock/Ley-Lines/pull/70))
 - `ley show` marks a row whose command `ley check` does not run. After the sentence "it will show you …" or "… will reject it", it prints "`ley check` does not run this command, so it never checks `shows`." (or `rejects`), and then the reason that `ley check` gives for "not checked". Before, such a row looked the same as one that `ley check` runs. ([#68](https://github.com/ironblock/Ley-Lines/pull/68))
 - For such a row, `ley show` no longer prints "True since at least" for `since`. It prints "`since` says <date>, and `ley check` did not check that date either." ([#68](https://github.com/ironblock/Ley-Lines/pull/68))
 
