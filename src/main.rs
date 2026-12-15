@@ -25,7 +25,8 @@ A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
 
   name    the term a reader would look up
   is      what the thing is; it needs `said`
-  said    who said so, and when
+  said    who said so, and when; on a row with `run` and no `is`,
+          who saw the command show this
   instead the names used in its place: `instead = [\"drill\", \"disc\"]`.
           A row with `instead` is a retired name, and `ley terms` leaves it out
   run     a command; `ley shapes` lists the commands `ley check` will run
@@ -91,8 +92,9 @@ enum Cmd {
     /// `is` whose name appears in the text, in the order of the glossary, prints what
     /// `ley show` prints for it: "<name> is <is>.", then one line for each source. A
     /// blank line comes between two definitions. A row with only a command is left out,
-    /// and so is the command of a row that has both. Nothing is run, and no word of the
-    /// text is printed.
+    /// and so is the command of a row that has both. When the glossary has commands for
+    /// a name, each of its definitions gets one more line: `The glossary also has 2
+    /// commands for "<name>", and ley show prints them.` Nothing is run, and no word of the text is printed.
     ///
     /// A name is found as a whole word: with no character of a word just before it or
     /// just after it. A character of a word is a letter, also most Latin letters drawn
@@ -331,7 +333,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let rows = named_in(&glossary, &path)?;
             let mut out = std::io::stdout().lock();
             match out
-                .write_all(terms::render(&rows).as_bytes())
+                .write_all(terms::render(&glossary, &rows).as_bytes())
                 .and_then(|()| out.flush())
             {
                 Ok(()) => Ok(ExitCode::SUCCESS),
