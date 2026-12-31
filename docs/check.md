@@ -5,10 +5,10 @@
 ```console
 $ cd examples/pipeline
 $ ley check
-13 rows: 11 hold, 2 have no command.
+15 rows: 12 hold, 3 have no command.
 ```
 
-Here the eleven rows with a command hold. When a command does not show as many results as its row says, `ley check` lists the row and its command, as [the README](../README.md#an-example) shows.
+Here the twelve rows with a command hold. When a command does not show as many results as its row says, `ley check` lists the row and its command, as [the README](../README.md#an-example) shows.
 
 `ley check -v` also lists the rows that hold. The section Details gives the five states of a row, the exit statuses, and which commands `ley check` will run.
 

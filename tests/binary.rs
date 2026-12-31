@@ -33,7 +33,7 @@ fn the_example_holds() {
     let (_holder, dir) = example();
     let output = ley(&dir, &["check", "--strict"]);
     assert!(output.status.success(), "{}", stdout(&output));
-    assert_eq!(stdout(&output), "13 rows: 11 hold, 2 have no command.\n");
+    assert_eq!(stdout(&output), "15 rows: 12 hold, 3 have no command.\n");
 }
 
 /// A place with this source, a row that lists its error classes, and a row for each of two
@@ -112,7 +112,7 @@ fn a_changed_place_is_reported() {
     let expected = "\
 GLOSSARY.toml:47: differs: \"publish\": the row says 1 result, the command showed 0
     rg -n -F -x '[stage.publish]' pipeline.toml
-13 rows: 10 hold, 1 differs, 2 have no command.
+15 rows: 11 hold, 1 differs, 3 have no command.
 ";
     assert_eq!(printed, expected);
 
@@ -174,7 +174,7 @@ fn a_row_that_repeats_what_its_command_printed_is_reported() {
         "{printed}"
     );
     assert!(
-        printed.ends_with("15 rows: 11 hold, 2 restate, 2 have no command.\n"),
+        printed.ends_with("17 rows: 12 hold, 2 restate, 3 have no command.\n"),
         "{printed}"
     );
 }
@@ -211,7 +211,7 @@ fn a_missing_program_is_reported_and_never_passed_over() {
     let printed = stdout(&output);
     assert!(printed.contains("could not run: \"Quillon\": `rg` was not found on PATH"));
     assert!(printed.contains("could not run: \"stage\": `ast-grep` was not found on PATH"));
-    assert!(printed.ends_with("13 rows: 11 could not run, 2 have no command.\n"));
+    assert!(printed.ends_with("15 rows: 12 could not run, 3 have no command.\n"));
 }
 
 #[test]

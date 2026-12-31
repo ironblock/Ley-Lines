@@ -14,7 +14,7 @@ The row stores the command. It never stores what the command printed. So what a 
 
 ## An example
 
-[`examples/pipeline`](examples/pipeline) is a small invented place. It holds a nightly billing run with three stages and the config keys it declares, a glossary page in `docs`, and two package manifests. Three rows of [its `GLOSSARY.toml`](examples/pipeline/GLOSSARY.toml):
+[`examples/pipeline`](examples/pipeline) is a small invented place. It holds a nightly billing run with three stages and the config keys it declares. It also holds a glossary page in `docs`, two package manifests and one test. Three rows of [its `GLOSSARY.toml`](examples/pipeline/GLOSSARY.toml):
 
 ```toml
 [[row]]
@@ -49,6 +49,7 @@ publish          how to see it
 QUILLON-409      how to see it
 package manager  how to see it
 cutoff_hour      how to see it
+stage failure    what it is, how to see it
 
 $ ley show quillon
 Quillon is the codename for the nightly billing run.
@@ -66,7 +67,7 @@ Whoever keeps the place runs the commands:
 ```console
 $ cd examples/pipeline
 $ ley check
-13 rows: 11 hold, 2 have no command.
+15 rows: 12 hold, 3 have no command.
 ```
 
 Then someone removes the `publish` stage from `pipeline.toml`, and tells nobody:
@@ -75,7 +76,7 @@ Then someone removes the `publish` stage from `pipeline.toml`, and tells nobody:
 $ ley check
 GLOSSARY.toml:47: differs: "publish": the row says 1 result, the command showed 0
     rg -n -F -x '[stage.publish]' pipeline.toml
-13 rows: 10 hold, 1 differs, 2 have no command.
+15 rows: 11 hold, 1 differs, 3 have no command.
 ```
 
 A paragraph of documentation would still say three stages. A reader who runs the command of "stage" sees two. If someone adds a stage instead, every row holds.
@@ -88,7 +89,7 @@ For a row with `shows`, `ley check` compares how many results a command shows: n
 
 ## What belongs in a glossary
 
-A fact belongs in a glossary if it is about one particular place and would be false, or mean nothing, anywhere else. Examples are what a codename refers to, where an interface is defined, which stages a pipeline has, and which line raises an error.
+A fact belongs in a glossary if it is about one particular place and would be false, or mean nothing, anywhere else. Examples are what a codename refers to, where an interface is defined, which stages a pipeline has, and which line raises an error. [Which facts are worth a row](docs/writing.md#which-facts-are-worth-a-row) says when to leave such a fact out.
 
 How to use a tool is a different kind of fact. Such a fact is true wherever the tool is installed. Such facts are the subject of a sibling project, [Kung Fu](https://github.com/ironblock/Kung-Fu).
 
