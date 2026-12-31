@@ -80,26 +80,36 @@ name = "shape"
 run = "rg -n '^program' src/shapes.toml"
 shows = "the program of each shape"
 count = "some"
+since = 2026-11-10
+sha = "e605d06fb4f4"
 
 [[row]]
 name = "shape"
 run = "rg -n -x 'program = \"rg\"' src/shapes.toml"
 shows = "the line that starts the shape for text search"
+since = 2026-11-11
+sha = "38b09a11e100"
 
 [[row]]
 name = "shape"
 run = "rg -n -x 'sub = \"run\"' src/shapes.toml"
 shows = "the subcommand of the shape for code patterns"
+since = 2026-11-11
+sha = "38b09a11e100"
 
 [[row]]
 name = "shape"
 run = "rg -n -x 'sub = \"scan\"' src/shapes.toml"
 shows = "the subcommand of the shape for rules"
+since = 2026-11-11
+sha = "38b09a11e100"
 
 [[row]]
 name = "shape"
 run = "rg -n -x 'sub = \"outline\"' src/shapes.toml"
 shows = "the subcommand of the shape for lists of symbols"
+since = 2026-11-11
+sha = "38b09a11e100"
 
 [[row]]
 name = "shape"
@@ -276,8 +286,8 @@ name = "a command or a source"
 run = "rg -l -F '# refused: source' fixtures/invalid"
 shows = "the refused glossaries that show how this rule is kept"
 count = "some"
-since = 2026-12-14
-sha = "3e6af3901129"
+since = 2026-12-01
+sha = "a8b54aa8ec9c"
 
 [[row]]
 name = "no grades"
