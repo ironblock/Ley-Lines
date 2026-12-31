@@ -50,6 +50,10 @@ Do what each "fix" line says, and read each "check" line. Then follow the rest o
     - by a state of `ley check`, when the rule is about what a row's command does.
 - **A flag or a shape.** Add it to `src/shapes.toml` and add a case to `fixtures/commands.toml`. Leave out any flag that writes files, runs another program, or changes what one result means.
 - **A shape's `rejection`.** Add one only after two runs of the version of the program that CI installs. One run is on a command that it rejects, and one is on a command that it fails for another reason. Add a test that runs each.
+- **A test.** Test by attribute, never by wording, wherever an attribute shows the fact. An attribute is an exit status, the state of a row, the name of a refusal, or how many results a command shows.
+  - The maintainer's comparison is feature detection in a browser, and not user agent sniffing. Ask what `ley` does. Do not read how it describes itself.
+  - Compare the words that `ley` prints only when the words are what is tested, as in the output that the docs quote.
+  - Many tests here compare more words than that. The maintainer left them on 2026-12-31, and called it a smell. For a new test, look for an attribute first.
 - **What `ley` prints.** `README.md` and the pages in `docs/` quote real output, and a test compares it. Change the page in the same commit.
 - **The docs.** `README.md` is for a person who is deciding whether to use `ley`, and then for a new user. The pages in `docs/` hold the rest.
   - A fact lives on one page, and other pages link to it.
