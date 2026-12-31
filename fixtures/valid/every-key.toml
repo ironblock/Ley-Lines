@@ -8,6 +8,6 @@ said = [
 ]
 run = "rg -n -F '[stage.' pipeline.toml"
 shows = "the name of each stage"
-count = 3
+count = "some"
 since = 2026-03-14
 sha = "0123456789ab"

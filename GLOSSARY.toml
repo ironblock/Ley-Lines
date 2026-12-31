@@ -79,9 +79,27 @@ said = [
 name = "shape"
 run = "rg -n '^program' src/shapes.toml"
 shows = "the program of each shape"
-count = 4
-since = 2026-11-10
-sha = "e605d06fb4f4"
+count = "some"
+
+[[row]]
+name = "shape"
+run = "rg -n -x 'program = \"rg\"' src/shapes.toml"
+shows = "the line that starts the shape for text search"
+
+[[row]]
+name = "shape"
+run = "rg -n -x 'sub = \"run\"' src/shapes.toml"
+shows = "the subcommand of the shape for code patterns"
+
+[[row]]
+name = "shape"
+run = "rg -n -x 'sub = \"scan\"' src/shapes.toml"
+shows = "the subcommand of the shape for rules"
+
+[[row]]
+name = "shape"
+run = "rg -n -x 'sub = \"outline\"' src/shapes.toml"
+shows = "the subcommand of the shape for lists of symbols"
 
 [[row]]
 name = "shape"
@@ -191,6 +209,7 @@ said = [{ by = "Claude Opus 5.5", on = 2026-12-07 }]
 name = "rejection"
 run = "rg -n '^rejection' src/shapes.toml"
 shows = "each shape's line that says what a rejection looks like"
+count = "some"
 since = 2026-12-07
 sha = "ad88eb9cf5e4"
 
@@ -210,6 +229,7 @@ said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 name = "example"
 run = "rg -l -F '[[row]]' examples"
 shows = "each file under examples that holds a row"
+count = "some"
 since = 2026-11-11
 sha = "3e8f872a5401"
 
@@ -242,7 +262,7 @@ said = [
 name = "no stored output"
 run = "rg -l -F '# refused: stored-output' fixtures/invalid"
 shows = "the refused glossaries that show how this rule is kept"
-count = 2
+count = "some"
 since = 2026-12-01
 sha = "2ed6e1ef5349"
 
@@ -255,7 +275,7 @@ said = [{ by = "Claude Opus 5.5", on = 2026-12-11 }]
 name = "a command or a source"
 run = "rg -l -F '# refused: source' fixtures/invalid"
 shows = "the refused glossaries that show how this rule is kept"
-count = 4
+count = "some"
 since = 2026-12-14
 sha = "3e6af3901129"
 
@@ -281,7 +301,7 @@ said = [{ by = "Claude Fable 5.2", on = 2026-11-11 }]
 name = "one field per line"
 run = "rg -l -F '# refused: layout' fixtures/invalid"
 shows = "the refused glossaries that show how this rule is kept"
-count = 2
+count = "some"
 since = 2026-12-01
 sha = "2ed6e1ef5349"
 

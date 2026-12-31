@@ -11,6 +11,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Changed
 
+- **`count` is 0, 1 or `"some"`.** `count = "some"` holds when the command shows one result or more. `ley` refuses a glossary where `count` is 2 or more, because a tally goes out of date when a thing is rightly added. To change such a row, write `count = "some"`, and give each thing that must stay a row of its own, as [How many results](docs/writing.md#how-many-results) says. An older `ley` refuses a glossary with `count = "some"`. ([#PRNUM](https://github.com/ironblock/Ley-Lines/pull/PRNUM))
 - `ley terms` says when the glossary has commands for a name. Under each definition of the name, it prints "The glossary also has 2 commands for "*name*", and ley show prints them." ([#70](https://github.com/ironblock/Ley-Lines/pull/70))
 - `ley terms` still prints no command. Before, a hook that passed on what `ley terms` prints gave no sign that commands exist. ([#70](https://github.com/ironblock/Ley-Lines/pull/70))
 - `ley show` marks a row whose command `ley check` does not run. After the sentence "it will show you …" or "… will reject it", it prints "`ley check` does not run this command, so it never checks `shows`." (or `rejects`), and then the reason that `ley check` gives for "not checked". Before, such a row looked the same as one that `ley check` runs. ([#68](https://github.com/ironblock/Ley-Lines/pull/68))

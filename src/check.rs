@@ -12,10 +12,10 @@ use crate::text;
 /// What became of one row's command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
-    /// The command showed as many results as the row says. For a row with
+    /// The command showed as many results as the row says: none, one, or some. For a row with
     /// `rejects`, its program rejected the command as its shape says.
     Holds,
-    /// The command ran and showed a different number of results. For a row with
+    /// The command ran and showed more results than the row says, or fewer. For a row with
     /// `rejects`, the command ran at all.
     Differs { got: u64, note: Option<String> },
     /// The row holds, and its `shows` repeats this text, which the command
@@ -68,7 +68,7 @@ fn counted(pointer: &Pointer, dir: &Path, limit: Duration) -> (Status, Option<Se
             Outcome::Count {
                 results, printed, ..
             },
-        ) if results == *count => (Status::Holds, Some(Seen::Printed(plan, printed))),
+        ) if count.fits(results) => (Status::Holds, Some(Seen::Printed(plan, printed))),
         // A row with `rejects` holds only when the program rejects the command.
         (Says::Rejects(_), Outcome::Rejected { said, .. }) => {
             (Status::Holds, Some(Seen::Said(said)))
@@ -274,7 +274,7 @@ pub fn check(glossary: &Glossary, verbose: bool, limit: Duration) -> (Vec<String
                 if verbose {
                     match &pointer.says {
                         Says::Shows { count, .. } => {
-                            lines.push(format!("{} ({})", at("holds"), results(*count)));
+                            lines.push(format!("{} ({})", at("holds"), count.words()));
                         }
                         // Two faults can share a first line, so every line is shown.
                         Says::Rejects(_) => {
@@ -296,7 +296,7 @@ pub fn check(glossary: &Glossary, verbose: bool, limit: Duration) -> (Vec<String
                     Says::Shows { count, .. } => format!(
                         "{}: the row says {}, the command showed {got}",
                         at("differs"),
-                        results(*count)
+                        count.words()
                     ),
                     Says::Rejects(_) => format!(
                         "{}: the row says {program} rejects the command, and it ran: it showed {}",
@@ -347,13 +347,14 @@ pub fn pointers(glossary: &Glossary) -> impl Iterator<Item = (usize, &Row, &Poin
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::glossary::Count;
 
     fn pointer(run: &str, shows: &str) -> Pointer {
         Pointer {
             run: run.into(),
             says: Says::Shows {
                 shows: shows.into(),
-                count: 1,
+                count: Count::One,
             },
             since: None,
             said: Vec::new(),

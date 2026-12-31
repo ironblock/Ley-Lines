@@ -50,7 +50,7 @@ shows = "…"
 | `run` | A command. |
 | `shows` | What kind of thing the command shows, not the thing itself. `ley` prints "If you run *run*, it will show you *shows*." |
 | `rejects` | In place of `shows`, when the program rejects the command: what kind of command it rejects, in your words, not the program's. `ley` prints "If you run *run*, *program* will reject it. It rejects *rejects*." |
-| `count` | How many results the command shows. `count` goes with `shows`. The value is 1 when `count` is left out. The value may be 0: the command then shows that something is not there. See [A count of 0](#a-count-of-0). |
+| `count` | How many results the command shows: 0, 1 or `"some"`. `count` goes with `shows`. The value is 1 when `count` is left out. See [How many results](#how-many-results). |
 | `since`, `sha` | `ley since` may fill in `since` and `sha`: a date, and a commit where the row held, as [rule 10](since.md#rule-10-what-a-row-records) says. A row needs `run` to carry them, and a row with `sha` needs `since`. A date that `ley since` finds is the day of the commit's committer date, in UTC, not of its author date. A date that [rule 10](since.md#rule-10-what-a-row-records) keeps can be older than the commit beside it. |
 
 A row has `is`, or `run`, or both. A row with `run` has `shows` or `rejects`, not both. What kind of row it is follows from the keys it carries.
@@ -64,6 +64,43 @@ The refusal has no exception, and it turns away some honest text. A few scripts 
 `ley` does not find letters that look alike across scripts.
 
 A result is one line for `rg`, one match for `ast-grep run` and `ast-grep scan`, and one symbol for `ast-grep outline`.
+
+#### How many results
+
+| `count` | the row holds when its command shows | for |
+|---|---|---|
+| left out, or 1 | one result | one thing, such as a declaration |
+| `"some"` | one result or more | a set, such as the stages of a pipeline |
+| 0 | no result | a thing that is not there: see [A count of 0](#a-count-of-0) |
+
+There is no larger number. "3 stages" is wrong as soon as someone rightly adds a fourth, though nothing that a reader relies on has changed. What matters is whether a certain thing was removed or renamed, and whether the command still finds the set.
+
+So a set takes a row that lists it. Each thing in the set that a reader relies on also takes a row of its own:
+
+```toml
+[[row]]
+name = "stage"
+run = "rg -n -F '[stage.' pipeline.toml"
+shows = "the name of each stage of the billing run, in the order they run"
+count = "some"
+
+[[row]]
+name = "publish"
+run = "rg -n -F -x '[stage.publish]' pipeline.toml"
+shows = "the line that declares this stage"
+```
+
+| what happens | the list | the row for the name |
+|---|---|---|
+| Someone adds a stage. | holds | holds |
+| Someone renames `publish`. | holds | differs |
+| The stages are written in another form. | differs | differs |
+
+The command of a list should match only the set. `rg -n '^\[' pipeline.toml` lists every table of the file, so that row could hold after the last stage was gone.
+
+A list does not report one thing that went missing. If a set has a name that must stay, and no row for that name, nothing reports its loss.
+
+A command that names two things, such as `rg -n -F packageManager shell/package.json extensions/package.json`, shows two results. Write two rows, one for each.
 
 #### A count of 0
 
