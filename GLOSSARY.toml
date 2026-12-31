@@ -86,7 +86,7 @@ sha = "e605d06fb4f4"
 [[row]]
 name = "shape"
 run = "rg -n -x 'program = \"rg\"' src/shapes.toml"
-shows = "the line that starts the shape for text search"
+shows = "the program of the shape for text search"
 since = 2026-11-11
 sha = "38b09a11e100"
 

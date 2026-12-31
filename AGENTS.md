@@ -74,4 +74,4 @@ Do what each "fix" line says, and read each "check" line. Then follow the rest o
   - Other examples use invented names.
 - A row says only what its command can show, or it names who said it. If you are the one saying it, name yourself in `said`.
 - A person's name in `said` means that person approved the row. Add your own name to what you write. Add another person's name only after they have told you they approve that row, and say in the commit that they did. Never add it because you think they would agree.
-- Do not write a row or a note that is only what a command printed. Store the command, and let the reader run it. A note may keep a number it measured beside the command that made it, and a test may hold the output it expects.
+- Do not write a row or a note that is only what a command printed. Store the command, and let the reader run it. A note may keep a number it measured beside the command that made it. A test may hold the output it expects when the words are what is tested.

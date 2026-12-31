@@ -8,7 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ley_lines::glossary;
+use ley_lines::check::{self, Status};
+use ley_lines::{glossary, run};
 
 mod common;
 use common::{
@@ -35,8 +36,9 @@ fn the_example_holds() {
     assert_eq!(stdout(&output), "13 rows: 11 hold, 2 have no command.\n");
 }
 
-/// A place with two error classes, two rows that name one each, and a row that lists them.
-fn error_classes(source: &str) -> String {
+/// A place with this source, a row that lists its error classes, and a row for each of two
+/// of them. What each row's command showed, where that is not what the row says.
+fn error_classes(source: &str) -> [Option<u64>; 3] {
     let holder = tempfile::tempdir().unwrap();
     fs::create_dir(holder.path().join("src")).unwrap();
     fs::write(holder.path().join("src/errors.ts"), source).unwrap();
@@ -48,13 +50,7 @@ fn error_classes(source: &str) -> String {
             "name = \"ParseError\"\nrun = \"ast-grep outline --type class --match '^ParseError$' src\"\nshows = \"the class of this error\"",
         ],
     );
-    let printed = stdout(&ley(holder.path(), &["check"]));
-    // The commands are the same each time, so only the other lines are compared.
-    printed
-        .lines()
-        .filter(|line| !line.starts_with("    "))
-        .map(|line| format!("{line}\n"))
-        .collect()
+    differs(holder.path()).try_into().unwrap()
 }
 
 #[test]
@@ -63,36 +59,23 @@ fn a_set_may_grow_and_a_name_that_goes_is_reported() {
         return;
     }
     let missing = "export class MissingFileError extends Error {}\n";
+    let renamed = "export class NoFileError extends Error {}\n";
     let parse = "export class ParseError extends Error {}\n";
     let limit = "export class LimitError extends Error {}\n";
     let other = "export class Button {}\n";
+    let found = |classes: &[&str]| error_classes(&classes.concat());
 
-    assert_eq!(
-        error_classes(&format!("{missing}{parse}{other}")),
-        "3 rows: 3 hold.\n"
-    );
+    assert_eq!(found(&[missing, parse, other]), [None, None, None]);
     // One more is not a fault.
-    assert_eq!(
-        error_classes(&format!("{missing}{parse}{limit}")),
-        "3 rows: 3 hold.\n"
-    );
+    assert_eq!(found(&[missing, parse, limit]), [None, None, None]);
     // A renamed class is, though the set is as large as before.
-    assert_eq!(
-        error_classes(&format!(
-            "{}{parse}",
-            missing.replace("MissingFileError", "NoFileError")
-        )),
-        "ley.toml:7: differs: \"MissingFileError\": the row says 1 result, the command showed 0\n\
-         3 rows: 2 hold, 1 differs.\n"
-    );
+    assert_eq!(found(&[renamed, parse]), [None, Some(0), None]);
+    // A set may have one member.
+    assert_eq!(found(&[parse]), [None, Some(0), None]);
+    // One thing is not some: a second declaration of a name is reported.
+    assert_eq!(found(&[missing, parse, parse]), [None, None, Some(2)]);
     // The set is gone, and another class stays.
-    assert_eq!(
-        error_classes(other),
-        "ley.toml:1: differs: \"error class\": the row says 1 result or more, the command showed 0\n\
-         ley.toml:7: differs: \"MissingFileError\": the row says 1 result, the command showed 0\n\
-         ley.toml:12: differs: \"ParseError\": the row says 1 result, the command showed 0\n\
-         3 rows: 3 differ.\n"
-    );
+    assert_eq!(found(&[other]), [Some(0), Some(0), Some(0)]);
 }
 
 #[test]
@@ -1874,25 +1857,31 @@ fn since_needs_a_git_repository() {
 
 // The next tests come from a third review.
 
-/// A glossary of several rows, for the tests below. Each entry is one row's lines.
-/// How many results each row's command shows, in order. A row takes no number above 1, so
-/// each row here says `count = 0`, and `ley check` reports the number it found.
-fn showed(dir: &Path) -> Vec<u64> {
-    let printed = stdout(&ley(dir, &["check", "-v"]));
-    printed
-        .lines()
-        .filter(|line| line.starts_with("ley.toml:"))
-        .map(|line| {
-            if line.ends_with(" (0 results)") {
-                return 0;
-            }
-            line.rsplit_once(": the row says 0 results, the command showed ")
-                .and_then(|(_, number)| number.parse().ok())
-                .unwrap_or_else(|| panic!("{printed}"))
-        })
+/// For each row, in order, how many results its command showed, where that is not what the
+/// row says.
+fn differs(dir: &Path) -> Vec<Option<u64>> {
+    let glossary = glossary::load(&dir.join("ley.toml")).unwrap_or_else(|_| panic!("not read"));
+    check::pointers(&glossary)
+        .map(
+            |(_, _, pointer)| match check::status(pointer, glossary.dir(), run::LIMIT) {
+                Status::Holds => None,
+                Status::Differs { got, .. } => Some(got),
+                other => panic!("{}: {other:?}", pointer.run),
+            },
+        )
         .collect()
 }
 
+/// How many results each row's command shows, in order. A row takes no number above 1, so
+/// each row here says `count = 0`.
+fn showed(dir: &Path) -> Vec<u64> {
+    differs(dir)
+        .into_iter()
+        .map(|got| got.unwrap_or(0))
+        .collect()
+}
+
+/// A glossary of several rows, for the tests below. Each entry is one row's lines.
 fn rows(dir: &Path, rows: &[&str]) {
     let blocks: Vec<String> = rows.iter().map(|row| format!("[[row]]\n{row}\n")).collect();
     fs::write(dir.join("ley.toml"), blocks.join("\n")).unwrap();

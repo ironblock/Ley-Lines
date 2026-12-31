@@ -683,7 +683,11 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         }
     }
 
-    let count = match table.get("count") {
+    // A row with `rejects` takes no `count` at all, which is said below.
+    let count = match table
+        .get("count")
+        .filter(|_| !table.contains_key("rejects"))
+    {
         None => None,
         Some(Value::Integer(0)) => Some(Count::Zero),
         Some(Value::Integer(1)) => Some(Count::One),

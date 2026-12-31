@@ -102,6 +102,8 @@ A list does not report one thing that went missing. If a set has a name that mus
 
 A command that names two things, such as `rg -n -F packageManager shell/package.json extensions/package.json`, shows two results. Write two rows, one for each.
 
+Some rows show what a program finds in a sample file. There `"some"` would hide a program that comes to find more. Make the sample hold one such thing, and leave `count` out.
+
 #### A count of 0
 
 A row with `count = 0` holds whenever its command runs and shows no result. The row holds when the thing is truly not there. The row also holds when the command searched no file. A glob, a file type or a language can leave every file out, and a directory can hold no file that the program searches.
