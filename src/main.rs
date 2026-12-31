@@ -21,7 +21,7 @@ A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
   name = \"…\"
   run = \"…\"
   shows = \"…\"
-  count = 3
+  count = \"some\"
 
   name    the term a reader would look up
   is      what the thing is; it needs `said`
@@ -36,7 +36,7 @@ A row is a block of GLOSSARY.toml, or of ley.toml, with one field on each line:
           what kind of command it rejects, in your words, not the program's;
           it completes the sentence \"It rejects …\"
   count   how many results the command shows: 1 when left out, 0 when the
-          command shows nothing
+          command shows nothing, \"some\" for a set of any size but none
   since, sha    written by `ley since`
 
 A row has `is`, or `run`, or both. `ley rules` prints the rules a glossary follows.";
@@ -158,9 +158,9 @@ enum Cmd {
     ///
     /// "holds": the command showed as many results as the row says.
     ///
-    /// "differs": it showed a different number.
+    /// "differs": it showed more results than the row says, or fewer.
     ///
-    /// "restates": it showed the right number, and the row's `shows` repeats
+    /// "restates": it showed the number the row says, and the row's `shows` repeats
     /// part of what the command printed. A row says what kind of thing its
     /// command shows. It does not say the thing.
     ///

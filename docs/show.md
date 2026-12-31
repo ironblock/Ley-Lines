@@ -6,8 +6,12 @@
 $ cd examples/pipeline
 $ ley show Package Manager
 If you run
-    rg -n -F packageManager shell/package.json extensions/package.json
-it will show you the package manager each of the two repositories declares: 2 results.
+    rg -n -F packageManager shell/package.json
+it will show you the package manager that the shell repository declares: 1 result.
+
+If you run
+    rg -n -F packageManager extensions/package.json
+it will show you the package manager that the extensions repository declares: 1 result.
 ```
 
 `ley show` prints what the row says, and does not run the command. To see what the command shows now, run the command, or run `ley check`.

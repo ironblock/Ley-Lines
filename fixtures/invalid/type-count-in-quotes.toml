@@ -1,5 +1,5 @@
 # refused: type
-# `count` is a number, not text.
+# A number is written without quotes.
 [[row]]
 name = "stage"
 run = "rg -n -F stage pipeline.toml"

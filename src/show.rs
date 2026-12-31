@@ -10,7 +10,6 @@
 use crate::check;
 use crate::command;
 use crate::glossary::{Glossary, Row, Says};
-use crate::text;
 
 /// The rows a query selects: every row with that name, or, if there is none,
 /// every row whose name contains it. Letter case is ignored.
@@ -61,10 +60,10 @@ pub fn sentences(row: &Row) -> String {
         }
         match &pointer.says {
             Says::Shows { shows, count } => {
-                let results = text::count(*count, "result", "results");
                 out.push_str(&format!(
-                    "If you run\n    {}\nit will show you {shows}: {results}.\n",
-                    pointer.run
+                    "If you run\n    {}\nit will show you {shows}: {}.\n",
+                    pointer.run,
+                    count.words()
                 ));
             }
             Says::Rejects(rejects) => {
@@ -217,10 +216,10 @@ mod tests {
 
     #[test]
     fn a_command_that_fits_no_shape_says_why_and_its_date_reads_as_unchecked() {
-        let text = "[[row]]\nname = \"a\"\nrun = \"cargo test\"\nshows = \"the tests\"\ncount = 3\nsince = 2026-12-01\nsha = \"abc1234\"\n";
+        let text = "[[row]]\nname = \"a\"\nrun = \"cargo test\"\nshows = \"the tests\"\ncount = \"some\"\nsince = 2026-12-01\nsha = \"abc1234\"\n";
         assert_eq!(
             shown(text),
-            "If you run\n    cargo test\nit will show you the tests: 3 results.\n  \
+            "If you run\n    cargo test\nit will show you the tests: 1 result or more.\n  \
              `ley check` does not run this command, so it never checks `shows`. \
              The reason: no shape for `cargo`.\n  \
              `since` says 2026-12-01 (commit abc1234), and `ley check` did not check \

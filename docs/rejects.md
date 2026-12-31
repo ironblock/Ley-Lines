@@ -11,8 +11,7 @@ rejects = "a rule made only of a position"
 [[row]]
 name = "a rule needs a kind"
 run = "ast-grep scan --inline-rules '{id: r, language: js, rule: {kind: number, nthChild: 2}}' facts"
-shows = "each number that is the second of its list"
-count = 2
+shows = "the number that is the second of its list"
 ```
 
 ```console
@@ -24,7 +23,7 @@ ast-grep will reject it. It rejects a rule made only of a position.
 
 If you run
     ast-grep scan --inline-rules '{id: r, language: js, rule: {kind: number, nthChild: 2}}' facts
-it will show you each number that is the second of its list: 2 results.
+it will show you the number that is the second of its list: 1 result.
 $ ley check
 2 rows: 2 hold.
 ```

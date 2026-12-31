@@ -5,10 +5,10 @@
 ```console
 $ cd examples/pipeline
 $ ley check
-9 rows: 7 hold, 2 have no command.
+13 rows: 11 hold, 2 have no command.
 ```
 
-Here the seven rows with a command hold. When a command shows another number, `ley check` lists the row and its command, as [the README](../README.md#an-example) shows.
+Here the eleven rows with a command hold. When a command does not show as many results as its row says, `ley check` lists the row and its command, as [the README](../README.md#an-example) shows.
 
 `ley check -v` also lists the rows that hold. The section Details gives the five states of a row, the exit statuses, and which commands `ley check` will run.
 
@@ -18,8 +18,8 @@ Here the seven rows with a command hold. When a command shows another number, `l
 
 | state | what it means |
 |---|---|
-| holds | The command showed as many results as the row says. For `rejects`, the program rejected the command as its shape says a rejection looks. |
-| differs | The command showed a different number. For `rejects`, the command ran. |
+| holds | The command showed as many results as the row says: none, one, or some. For `rejects`, the program rejected the command as its shape says a rejection looks. |
+| differs | The command showed more results than the row says, or fewer. For `rejects`, the command ran. |
 | restates | The command showed the right number, and the row's `shows` repeats part of what it printed. Or `rejects` repeats part of what the program said. |
 | could not run | The program is missing or could not start, or is too old, or said it failed. Or it was stopped by a signal, or did not finish within 60 seconds, or printed what `ley` cannot count. Or it printed more than 16 MiB, or its output stayed open after the program ended. Or a path the row names is not there, or leads out of the glossary's directory or into `.git`. For `rejects`, any failure but a rejection, such as a program too old for the command or a configuration file it cannot read or parse. |
 | not checked | The command fits no shape, so `ley` did not run it. Or the row has `rejects`, and its shape does not say what a rejection looks like. |

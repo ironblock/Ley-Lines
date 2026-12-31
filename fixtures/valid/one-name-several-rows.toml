@@ -3,7 +3,7 @@
 name = "stage"
 run = "rg -n -F '[stage.' pipeline.toml"
 shows = "the name of each stage"
-count = 3
+count = "some"
 
 [[row]]
 name = "stage"

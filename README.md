@@ -31,7 +31,7 @@ shows = "the line of the glossary page that defines Quillon"
 name = "stage"
 run = "rg -n -F '[stage.' pipeline.toml"
 shows = "the name of each stage of the billing run, in the order they run"
-count = 3
+count = "some"
 ```
 
 A reader asks what the glossary holds, then asks about one name:
@@ -43,6 +43,9 @@ Quillon          what it is, how to see it
 Brimstone        what it is
 stage            how to see it
 platform         how to see it
+ingest           how to see it
+reconcile        how to see it
+publish          how to see it
 QUILLON-409      how to see it
 package manager  how to see it
 cutoff_hour      how to see it
@@ -63,25 +66,23 @@ Whoever keeps the place runs the commands:
 ```console
 $ cd examples/pipeline
 $ ley check
-9 rows: 7 hold, 2 have no command.
+13 rows: 11 hold, 2 have no command.
 ```
 
 Then someone removes the `publish` stage from `pipeline.toml`, and tells nobody:
 
 ```text
 $ ley check
-GLOSSARY.toml:20: differs: "stage": the row says 3 results, the command showed 2
-    rg -n -F '[stage.' pipeline.toml
-GLOSSARY.toml:31: differs: "platform": the row says 3 results, the command showed 2
-    rg -n '^platform' pipeline.toml
-9 rows: 5 hold, 2 differ, 2 have no command.
+GLOSSARY.toml:47: differs: "publish": the row says 1 result, the command showed 0
+    rg -n -F -x '[stage.publish]' pipeline.toml
+13 rows: 10 hold, 1 differs, 2 have no command.
 ```
 
-A paragraph of documentation would still say three stages. A reader who runs the row's command sees two.
+A paragraph of documentation would still say three stages. A reader who runs the command of "stage" sees two. If someone adds a stage instead, every row holds.
 
 ## What `ley check` catches
 
-For a row with `shows`, `ley check` compares one number: how many results a command shows. So `ley check` catches a thing that was removed, renamed or duplicated.
+For a row with `shows`, `ley check` compares how many results a command shows: none, one, or some. So a row that names one thing catches that thing when it is removed, renamed or duplicated. A row that lists a set holds until nothing is left of it. [How many results](docs/writing.md#how-many-results) says how to write a row for each.
 
 `ley check` does not catch a thing that changed inside. A definition has no command, so `ley check` cannot check it. [The page on `ley check`](docs/check.md#moving-a-file-changing-a-thing-and-a-definition) gives an example of each.
 

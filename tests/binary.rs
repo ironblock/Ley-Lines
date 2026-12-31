@@ -8,7 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ley_lines::glossary;
+use ley_lines::check::{self, Status};
+use ley_lines::{glossary, run};
 
 mod common;
 use common::{
@@ -32,7 +33,49 @@ fn the_example_holds() {
     let (_holder, dir) = example();
     let output = ley(&dir, &["check", "--strict"]);
     assert!(output.status.success(), "{}", stdout(&output));
-    assert_eq!(stdout(&output), "9 rows: 7 hold, 2 have no command.\n");
+    assert_eq!(stdout(&output), "13 rows: 11 hold, 2 have no command.\n");
+}
+
+/// A place with this source, a row that lists its error classes, and a row for each of two
+/// of them. What each row's command showed, where that is not what the row says.
+fn error_classes(source: &str) -> [Option<u64>; 3] {
+    let holder = tempfile::tempdir().unwrap();
+    fs::create_dir(holder.path().join("src")).unwrap();
+    fs::write(holder.path().join("src/errors.ts"), source).unwrap();
+    rows(
+        holder.path(),
+        &[
+            "name = \"error class\"\nrun = \"ast-grep outline --type class --match 'Error$' src\"\nshows = \"each error class\"\ncount = \"some\"",
+            "name = \"MissingFileError\"\nrun = \"ast-grep outline --type class --match '^MissingFileError$' src\"\nshows = \"the class of this error\"",
+            "name = \"ParseError\"\nrun = \"ast-grep outline --type class --match '^ParseError$' src\"\nshows = \"the class of this error\"",
+        ],
+    );
+    differs(holder.path()).try_into().unwrap()
+}
+
+#[test]
+fn a_set_may_grow_and_a_name_that_goes_is_reported() {
+    if !have(&["ast-grep"]) {
+        return;
+    }
+    let missing = "export class MissingFileError extends Error {}\n";
+    let renamed = "export class NoFileError extends Error {}\n";
+    let parse = "export class ParseError extends Error {}\n";
+    let limit = "export class LimitError extends Error {}\n";
+    let other = "export class Button {}\n";
+    let found = |classes: &[&str]| error_classes(&classes.concat());
+
+    assert_eq!(found(&[missing, parse, other]), [None, None, None]);
+    // One more is not a fault.
+    assert_eq!(found(&[missing, parse, limit]), [None, None, None]);
+    // A renamed class is, though the set is as large as before.
+    assert_eq!(found(&[renamed, parse]), [None, Some(0), None]);
+    // A set may have one member.
+    assert_eq!(found(&[parse]), [None, Some(0), None]);
+    // One thing is not some: a second declaration of a name is reported.
+    assert_eq!(found(&[missing, parse, parse]), [None, None, Some(2)]);
+    // The set is gone, and another class stays.
+    assert_eq!(found(&[other]), [Some(0), Some(0), Some(0)]);
 }
 
 #[test]
@@ -67,11 +110,9 @@ fn a_changed_place_is_reported() {
     assert_eq!(output.status.code(), Some(1));
     let printed = stdout(&output);
     let expected = "\
-GLOSSARY.toml:20: differs: \"stage\": the row says 3 results, the command showed 2
-    rg -n -F '[stage.' pipeline.toml
-GLOSSARY.toml:31: differs: \"platform\": the row says 3 results, the command showed 2
-    rg -n '^platform' pipeline.toml
-9 rows: 5 hold, 2 differ, 2 have no command.
+GLOSSARY.toml:47: differs: \"publish\": the row says 1 result, the command showed 0
+    rg -n -F -x '[stage.publish]' pipeline.toml
+13 rows: 10 hold, 1 differs, 2 have no command.
 ";
     assert_eq!(printed, expected);
 
@@ -133,7 +174,7 @@ fn a_row_that_repeats_what_its_command_printed_is_reported() {
         "{printed}"
     );
     assert!(
-        printed.ends_with("11 rows: 7 hold, 2 restate, 2 have no command.\n"),
+        printed.ends_with("15 rows: 11 hold, 2 restate, 2 have no command.\n"),
         "{printed}"
     );
 }
@@ -170,7 +211,7 @@ fn a_missing_program_is_reported_and_never_passed_over() {
     let printed = stdout(&output);
     assert!(printed.contains("could not run: \"Quillon\": `rg` was not found on PATH"));
     assert!(printed.contains("could not run: \"stage\": `ast-grep` was not found on PATH"));
-    assert!(printed.ends_with("9 rows: 7 could not run, 2 have no command.\n"));
+    assert!(printed.ends_with("13 rows: 11 could not run, 2 have no command.\n"));
 }
 
 #[test]
@@ -1100,9 +1141,9 @@ fn an_empty_line_that_rg_prints_is_a_result() {
     fs::write(dir.join("blanks.txt"), "\n\n\n").unwrap();
     one_row(
         &dir,
-        "name = \"blank\"\nrun = \"rg -x '' blanks.txt\"\nshows = \"each empty line of the file\"\ncount = 3",
+        "name = \"blank\"\nrun = \"rg -x '' blanks.txt\"\nshows = \"each empty line of the file\"\ncount = 0",
     );
-    assert_eq!(stdout(&ley(&dir, &["check"])), "1 row: 1 holds.\n");
+    assert_eq!(showed(&dir), [3]);
 }
 
 #[test]
@@ -1816,6 +1857,30 @@ fn since_needs_a_git_repository() {
 
 // The next tests come from a third review.
 
+/// For each row, in order, how many results its command showed, where that is not what the
+/// row says.
+fn differs(dir: &Path) -> Vec<Option<u64>> {
+    let glossary = glossary::load(&dir.join("ley.toml")).unwrap_or_else(|_| panic!("not read"));
+    check::pointers(&glossary)
+        .map(
+            |(_, _, pointer)| match check::status(pointer, glossary.dir(), run::LIMIT) {
+                Status::Holds => None,
+                Status::Differs { got, .. } => Some(got),
+                other => panic!("{}: {other:?}", pointer.run),
+            },
+        )
+        .collect()
+}
+
+/// How many results each row's command shows, in order. A row takes no number above 1, so
+/// each row here says `count = 0`.
+fn showed(dir: &Path) -> Vec<u64> {
+    differs(dir)
+        .into_iter()
+        .map(|got| got.unwrap_or(0))
+        .collect()
+}
+
 /// A glossary of several rows, for the tests below. Each entry is one row's lines.
 fn rows(dir: &Path, rows: &[&str]) {
     let blocks: Vec<String> = rows.iter().map(|row| format!("[[row]]\n{row}\n")).collect();
@@ -2351,7 +2416,7 @@ fn show_reads_several_words_as_one_name() {
     // Most names are several words, and `ley show` lists them without quotes.
     let (_holder, dir) = example();
     let quoted = stdout(&ley(&dir, &["show", "package manager"]));
-    assert_eq!(quoted.matches("If you run").count(), 1, "{quoted}");
+    assert_eq!(quoted.matches("If you run").count(), 2, "{quoted}");
     assert_eq!(stdout(&ley(&dir, &["show", "package", "manager"])), quoted);
 
     // "no" is part of "known" and "not". The rule's own rows are all that is printed.
@@ -2485,7 +2550,7 @@ fn a_glob_that_includes_files_is_shown_and_not_run() {
     rows(
         &dir,
         &[
-            "name = \"all\"\nrun = \"rg -l -F Stage -g '*' .\"\nshows = \"the files that mention a stage\"\ncount = 2",
+            "name = \"all\"\nrun = \"rg -l -F Stage -g '*' .\"\nshows = \"the files that mention a stage\"\ncount = \"some\"",
             "name = \"some\"\nrun = \"ast-grep run -l ts -p 'interface $A { $$$ }' --globs '*.ts' .\"\nshows = \"each interface\"",
         ],
     );
@@ -2580,22 +2645,27 @@ fn no_search_reaches_git_a_hidden_directory_or_what_git_ignores() {
     // Four files hold the call, and one is planted in `.git`. No row reaches `.git`,
     // the hidden directory or the ignored one. A type or a language also reads the
     // hidden file that is in no hidden directory. A plain search does not.
-    let rows: Vec<String> = [
+    let searches = [
         ("rg -l -F needle -g '!ley.toml' .", 1),
         ("rg -l -F needle -t js .", 2),
         ("ast-grep run -p 'needle($A)' .", 1),
         ("ast-grep run -p 'needle($A)' -l js --globs '!*.md' .", 2),
-        ("ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}, files: [.git/**, build/**, src/**]}' .", 1),
-    ]
-    .iter()
-    .map(|(run, count)| {
-        format!(
-            "[[row]]\nname = \"calls\"\nrun = \"{run}\"\nshows = \"each call to the function in a file the search reads\"\ncount = {count}\n"
-        )
-    })
-    .collect();
+        (
+            "ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}, files: [.git/**, build/**, src/**]}' .",
+            1,
+        ),
+    ];
+    let rows: Vec<String> = searches
+        .iter()
+        .map(|(run, _)| {
+            format!(
+                "[[row]]\nname = \"calls\"\nrun = \"{run}\"\nshows = \"each call to the function in a file the search reads\"\ncount = 0\n"
+            )
+        })
+        .collect();
     fs::write(history.dir.join("ley.toml"), rows.join("\n")).unwrap();
-    assert_eq!(stdout(&ley(&history.dir, &["check"])), "5 rows: 5 hold.\n");
+    let wanted: Vec<u64> = searches.iter().map(|(_, count)| *count).collect();
+    assert_eq!(showed(&history.dir), wanted);
 }
 
 #[test]
@@ -2609,6 +2679,7 @@ fn no_search_reaches_git_whatever_an_ignore_file_says() {
     // own, a nested repository's, or a submodule's `.git` file.
     let code = "export function needle() { needle(1); }\n";
     let mut checked = Vec::new();
+    let mut all = Vec::new();
     for ignore in [".ignore", ".rgignore", ".gitignore"] {
         let inner = History::new();
         inner.commit("src/notes.txt", "notes\n", "2026-01-01");
@@ -2626,32 +2697,34 @@ fn no_search_reaches_git_whatever_an_ignore_file_says() {
         }
         // Two files hold the function and its call. A row's own glob still leaves
         // files out.
-        let rows: Vec<String> = [
+        let searches = [
             ("rg -l -F needle -g '!ley.toml' .", 2),
             ("rg -l -F needle -g '!ley.toml' -g '!lib' .", 1),
             ("rg -l -F gitdir: -g '!ley.toml' .", 0),
             ("rg --files -t js .", 2),
             ("ast-grep run -p 'needle($A)' .", 2),
             ("ast-grep run -p 'needle($A)' --globs '!lib' .", 1),
-            ("ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}}' .", 2),
+            (
+                "ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}}' .",
+                2,
+            ),
             ("ast-grep outline --match '^needle$' .", 2),
-        ]
-        .iter()
-        .map(|(run, count)| {
-            format!(
-                "[[row]]\nname = \"needle\"\nrun = \"{run}\"\nshows = \"each use of the function in a file the search reads\"\ncount = {count}\n"
-            )
-        })
-        .collect();
+        ];
+        let rows: Vec<String> = searches
+            .iter()
+            .map(|(run, _)| {
+                format!(
+                    "[[row]]\nname = \"needle\"\nrun = \"{run}\"\nshows = \"each use of the function in a file the search reads\"\ncount = 0\n"
+                )
+            })
+            .collect();
         fs::write(history.dir.join("ley.toml"), rows.join("\n")).unwrap();
-        checked.push((ignore, stdout(&ley(&history.dir, &["check"]))));
+        let wanted: Vec<u64> = searches.iter().map(|(_, count)| *count).collect();
+        checked.push((ignore, showed(&history.dir)));
+        all.push((ignore, wanted));
     }
     // Each ignore file is compared, so a failure names every one that fails.
-    let all_hold: Vec<(&str, String)> = checked
-        .iter()
-        .map(|(ignore, _)| (*ignore, "8 rows: 8 hold.\n".to_string()))
-        .collect();
-    assert_eq!(checked, all_hold);
+    assert_eq!(checked, all);
 
     // The glob matches `.git` in any mix of capitals, and nothing else whose name
     // starts with `.git`. Where the file system does not tell capitals apart, git
@@ -2682,22 +2755,27 @@ fn no_search_reaches_git_whatever_an_ignore_file_says() {
         fs::rename(history.dir.join(".GIT"), history.dir.join(".git")).unwrap();
     }
     // `.github`, `.gitignore` and `.gitmodules` are still searched.
-    let rows: Vec<String> = [
+    let searches = [
         ("rg -l -F needle -g '!ley.toml' .", 4),
         ("rg --files -g '!ley.toml' .", 4),
         ("ast-grep run -p 'needle($A)' .", 2),
-        ("ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}}' .", 2),
+        (
+            "ast-grep scan --inline-rules '{id: t, language: js, rule: {pattern: needle($A)}}' .",
+            2,
+        ),
         ("ast-grep outline --match '^needle$' .", 2),
-    ]
-    .iter()
-    .map(|(run, count)| {
-        format!(
-            "[[row]]\nname = \"needle\"\nrun = \"{run}\"\nshows = \"each use of the function in a file the search reads\"\ncount = {count}\n"
-        )
-    })
-    .collect();
+    ];
+    let rows: Vec<String> = searches
+        .iter()
+        .map(|(run, _)| {
+            format!(
+                "[[row]]\nname = \"needle\"\nrun = \"{run}\"\nshows = \"each use of the function in a file the search reads\"\ncount = 0\n"
+            )
+        })
+        .collect();
     fs::write(history.dir.join("ley.toml"), rows.join("\n")).unwrap();
-    assert_eq!(stdout(&ley(&history.dir, &["check"])), "5 rows: 5 hold.\n");
+    let wanted: Vec<u64> = searches.iter().map(|(_, count)| *count).collect();
+    assert_eq!(showed(&history.dir), wanted);
 }
 
 #[test]

@@ -1,0 +1,7 @@
+# refused: type
+# "some" is the only word that `count` can be.
+[[row]]
+name = "stage"
+run = "rg -n -F stage pipeline.toml"
+shows = "the stages"
+count = "many"

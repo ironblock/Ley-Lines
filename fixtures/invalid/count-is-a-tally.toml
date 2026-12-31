@@ -1,0 +1,7 @@
+# refused: count
+# A number above 1 is a tally, and a new stage would make it wrong.
+[[row]]
+name = "stage"
+run = "rg -n -F stage pipeline.toml"
+shows = "the stages"
+count = 2

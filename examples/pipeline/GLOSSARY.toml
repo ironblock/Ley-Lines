@@ -21,7 +21,7 @@ said = [
 name = "stage"
 run = "rg -n -F '[stage.' pipeline.toml"
 shows = "the name of each stage of the billing run, in the order they run"
-count = 3
+count = "some"
 
 [[row]]
 name = "stage"
@@ -32,7 +32,22 @@ shows = "the file, line and fields of interface Stage"
 name = "platform"
 run = "rg -n '^platform' pipeline.toml"
 shows = "the platform each stage runs on"
-count = 3
+count = "some"
+
+[[row]]
+name = "ingest"
+run = "rg -n -F -x '[stage.ingest]' pipeline.toml"
+shows = "the line that declares this stage"
+
+[[row]]
+name = "reconcile"
+run = "rg -n -F -x '[stage.reconcile]' pipeline.toml"
+shows = "the line that declares this stage"
+
+[[row]]
+name = "publish"
+run = "rg -n -F -x '[stage.publish]' pipeline.toml"
+shows = "the line that declares this stage"
 
 [[row]]
 name = "QUILLON-409"
@@ -41,9 +56,13 @@ shows = "the line that raises error QUILLON-409"
 
 [[row]]
 name = "package manager"
-run = "rg -n -F packageManager shell/package.json extensions/package.json"
-shows = "the package manager each of the two repositories declares"
-count = 2
+run = "rg -n -F packageManager shell/package.json"
+shows = "the package manager that the shell repository declares"
+
+[[row]]
+name = "package manager"
+run = "rg -n -F packageManager extensions/package.json"
+shows = "the package manager that the extensions repository declares"
 
 [[row]]
 name = "cutoff_hour"

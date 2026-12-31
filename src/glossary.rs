@@ -128,10 +128,42 @@ pub struct Pointer {
 /// What a pointer says its command does.
 #[derive(Debug, Clone)]
 pub enum Says {
-    /// The command shows this kind of thing, this many times.
-    Shows { shows: String, count: u64 },
+    /// The command shows this kind of thing: none, one, or some.
+    Shows { shows: String, count: Count },
     /// The command's program rejects it. What kind of command that is.
     Rejects(String),
+}
+
+/// How many results a command shows. There is no larger number to give: it would be a
+/// tally of what the command printed on the day the row was written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Count {
+    /// `count = 0`: nothing is there.
+    Zero,
+    /// `count = 1`, or no `count`: the one thing the row names.
+    One,
+    /// `count = "some"`: a set, however many are in it.
+    Some,
+}
+
+impl Count {
+    /// Whether a command that showed this many results shows what the row says.
+    pub fn fits(self, results: u64) -> bool {
+        match self {
+            Count::Zero => results == 0,
+            Count::One => results == 1,
+            Count::Some => results >= 1,
+        }
+    }
+
+    /// The number of results, as a reader is told it.
+    pub fn words(self) -> &'static str {
+        match self {
+            Count::Zero => "0 results",
+            Count::One => "1 result",
+            Count::Some => "1 result or more",
+        }
+    }
 }
 
 impl Pointer {
@@ -651,17 +683,34 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
         }
     }
 
-    let count = match table.get("count") {
+    // A row with `rejects` takes no `count` at all, which is said below.
+    let count = match table
+        .get("count")
+        .filter(|_| !table.contains_key("rejects"))
+    {
         None => None,
-        Some(Value::Integer(n)) if *n >= 0 => Some(*n as u64),
-        Some(Value::Integer(_)) => {
-            problem("count", "`count` is below zero".into());
+        Some(Value::Integer(0)) => Some(Count::Zero),
+        Some(Value::Integer(1)) => Some(Count::One),
+        Some(Value::String(word)) if word == "some" => Some(Count::Some),
+        Some(Value::Integer(n)) => {
+            problem(
+                "count",
+                if *n < 0 {
+                    "`count` is below zero".into()
+                } else {
+                    format!(
+                        "`count` is {n}, and it can be 0, 1 or \"some\". A larger number goes \
+                         out of date when a thing is added. For a set, write `count = \"some\"`, \
+                         and give each thing that must stay a row of its own"
+                    )
+                },
+            );
             None
         }
         Some(_) => {
             problem(
                 "type",
-                "`count` is a whole number, written without quotes".into(),
+                "`count` is 0 or 1, written without quotes, or \"some\"".into(),
             );
             None
         }
@@ -847,7 +896,7 @@ fn row(value: &Value, line: usize, problems: &mut Vec<Problem>) -> Option<Row> {
     let says = match (shows, rejects) {
         (Some(shows), _) => Some(Says::Shows {
             shows,
-            count: count.unwrap_or(1),
+            count: count.unwrap_or(Count::One),
         }),
         (None, Some(rejects)) => Some(Says::Rejects(rejects)),
         (None, None) => None,
