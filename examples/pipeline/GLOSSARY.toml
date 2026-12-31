@@ -68,3 +68,13 @@ shows = "the package manager that the extensions repository declares"
 name = "cutoff_hour"
 run = "ast-grep run -l ts -p 'export const $NAME = \"cutoff_hour\"' services"
 shows = "the constant that declares this config key"
+
+[[row]]
+name = "stage failure"
+is = "what ends the night's run: no later stage starts after it"
+said = [{ by = "maintainer", on = 2026-11-10 }]
+
+[[row]]
+name = "stage failure"
+run = "ast-grep outline --items structure --type function --match '^test_no_stage_starts_after_a_failed_stage$' tests"
+shows = "the test that shows what follows a stage failure"

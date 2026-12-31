@@ -19,6 +19,7 @@ This file lists the changes in each version of `ley` that a user can see, newest
 
 ### Documentation
 
+- `docs/writing.md` says [which facts are worth a row](docs/writing.md#which-facts-are-worth-a-row), and how a row can point at the test that shows what a thing does. The example has one such row and its test. ([#75](https://github.com/ironblock/Ley-Lines/pull/75))
 - The design note on rows for a working tree, `design/working-tree.md`, is shelved. It now says so in its first line, and `docs/status.md` says so too. ([#71](https://github.com/ironblock/Ley-Lines/pull/71))
 - The README is now for a person who is deciding whether to use `ley`, and then for a new user. It is about 1,000 words. Its details moved to the pages in `docs/`, and the full status is on a new page, `docs/status.md`. ([#66](https://github.com/ironblock/Ley-Lines/pull/66))
 - Each page in `docs/` now starts with the common case and an example. Edge cases follow under a heading `Details`. ([#66](https://github.com/ironblock/Ley-Lines/pull/66))
