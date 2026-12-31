@@ -122,13 +122,13 @@ So adding `is` to a row, or taking `is` away, changes what its `said` names. Eac
 
 [What belongs in a glossary](../README.md#what-belongs-in-a-glossary) says what kind of fact fits. This part says when such a fact is worth a row.
 
-Skip a row when one text search for the name already shows the answer, in a few lines that a reader can tell apart. Write the row when the search shows too much, or when the name in the code is another one. In this repository, a search for "status" finds dozens of lines, and the row shows the one that declares it. A search for "glossary" does not lead to the function that reads one, because that function is called `parse`.
+Skip a row when one text search for the name already shows the answer, in a few lines that a reader can tell apart. Write the row when the search shows too much, or when the name in the code is another one. In this repository, a search for "status" finds dozens of lines, and the row shows the one that declares it. A search for "glossary" finds hundreds of lines, and the function that reads one is called `parse`.
 
-A name that a definition relies on still gets its row: see [Names that live in code](#names-that-live-in-code).
+Two kinds of row stay, even when one search would do. One is for a name that a definition relies on: see [Names that live in code](#names-that-live-in-code). The other is a row that a program reads, as `ley rules` reads the rules of this repository.
 
-Point at the declaration of a thing, and not at its uses. A row that lists the uses holds until the last one is gone, so it reports almost nothing. A row that says nothing uses a thing any more is different: see [A count of 0](#a-count-of-0).
+Point at the declaration of a thing, and not at its uses. With `count` left out, a row on the only use differs when somebody rightly adds another. With `count = "some"`, the row holds until the last use is gone. A row that says nothing uses a thing any more is different: see [A count of 0](#a-count-of-0).
 
-A row can also record what a thing does. Say one thing in `is`, name who says so, and add a row that finds the test that shows it:
+A row can also record what a thing does. Name it with the words that a reader of the code or the docs would meet. Say one thing in `is`, name who says so, and add a row that finds the test that shows it:
 
 ```toml
 [[row]]
@@ -144,9 +144,9 @@ shows = "the test that shows what follows a stage failure"
 
 `ley check` reports the second row when the test is removed or renamed. It does not run the test. The row also holds when the test comes to show something else, so a reader must still judge the `is`.
 
-Some test tools name a test with a sentence. Then the command holds the whole sentence, and the row differs when somebody rewords it. Read the test again, and change the row.
+Some test tools name a test with a sentence. Then match the call with the whole sentence, as `ast-grep run -l ts -p 'it("starts no stage after a failed stage", $$$)' tests` does. The row differs when somebody rewords the sentence. Read the test again, and change the row.
 
-The glossary in [`examples/pipeline`](../examples/pipeline/GLOSSARY.toml) shows the form of each kind of row. The place is so small that one search would answer most of them.
+The glossary in [`examples/pipeline`](../examples/pipeline/GLOSSARY.toml) shows the form of the common kinds of row. The place is so small that one search would answer most of them.
 
 ### Names
 

@@ -1,4 +1,5 @@
 # The stages of the nightly billing run, in the order they run.
+# After a stage failure, start the run again from the first stage.
 
 [stage.ingest]
 platform = "larkspur"
